@@ -1,28 +1,26 @@
 import type { LoadBalancer } from "../engine/types.ts";
+import type { Behaviour } from "./behaviour.ts";
 
 const DOCS = "https://docs.aws.amazon.com/elasticloadbalancing/latest";
+const TARGET_HEALTH = `${DOCS}/application/load-balancer-target-groups.html`;
 const HEALTH_CHECKS = `${DOCS}/application/target-group-health-checks.html`;
 
 export const ALB_DEFAULTS: LoadBalancer = {
+  type: "ALB",
   algorithm: "round_robin",
+  crossZone: true,
   healthCheck: {
     HealthCheckIntervalSeconds: 30,
     HealthCheckTimeoutSeconds: 5,
     UnhealthyThresholdCount: 2,
     HealthyThresholdCount: 5,
   },
+  unhealthy_state_routing: { count: 1, percentage: "off" },
+  dns_failover: { count: 1, percentage: "off" },
+  dnsTtl: 60,
   connectTimeout: 10,
   idleTimeout: 60,
 };
-
-export interface Behaviour {
-  /** What the engine does. */
-  rule: string;
-  label: "documented" | "approximated";
-  /** For an approximated rule, the closest page the vendor has. */
-  source: string;
-  checkedOn: string;
-}
 
 const checkedOn = "2026-12-19";
 
@@ -43,6 +41,18 @@ export const ALB_BEHAVIOUR: readonly Behaviour[] = [
     rule: "When every target is unhealthy, requests go to all of them.",
     label: "documented",
     source: HEALTH_CHECKS,
+    checkedOn,
+  },
+  {
+    rule: "When healthy targets fall below unhealthy_state_routing, a node sends requests to all its targets. When they fall below dns_failover, its zone leaves DNS. Cross-zone decides whether targets are counted together or per zone.",
+    label: "documented",
+    source: TARGET_HEALTH,
+    checkedOn,
+  },
+  {
+    rule: "Clients keep a zone's address for up to 60 s after it leaves DNS. When every zone has left, requests go to all of them.",
+    label: "documented",
+    source: TARGET_HEALTH,
     checkedOn,
   },
   {

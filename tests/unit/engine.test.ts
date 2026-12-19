@@ -8,40 +8,19 @@ import type {
   Scenario,
   Stack,
 } from "../../src/engine/types.ts";
-import { ALB_BEHAVIOUR, ALB_DEFAULTS } from "../../src/vendors/aws-alb.ts";
-
-const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-const CRASH: Failure = { kind: "crash", targets: [0], mode: "refuse", at: 60 };
-
-const scenario = (change: Partial<Scenario> = {}): Scenario => ({
-  seed: 1,
-  duration: 300,
-  clients: [
-    { name: "US East", requestsPerSecond: 200 },
-    { name: "US West", requestsPerSecond: 100 },
-  ],
-  failures: [CRASH],
-  ...change,
-});
-
-/** Ten targets in two zones at about 20% load. */
-const stack = (
-  loadBalancer: Partial<LoadBalancer> = {},
-  change: Partial<Stack> = {},
-): Stack => ({
-  loadBalancer: { ...ALB_DEFAULTS, ...loadBalancer },
-  zones: [
-    { name: "us-east-1a", targets: 5 },
-    { name: "us-east-1b", targets: 5 },
-  ],
-  target: { slots: 10, queue: 50, medianMs: 50, p99Ms: 200 },
-  ...change,
-});
-
-const kinds = (result: Result, kind: string) =>
-  result.events.filter((event) => event.kind === kind);
-const sum = (values: ArrayLike<number>) =>
-  Array.from(values).reduce((a, b) => a + b, 0);
+import { ALB_DEFAULTS } from "../../src/vendors/aws-alb.ts";
+import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
+import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
+import {
+  all,
+  CRASH,
+  kinds,
+  region,
+  SEEDS,
+  scenario,
+  stack,
+  sum,
+} from "./fixtures.ts";
 
 test("1: the same scenario and seed give identical output", () => {
   expect(simulate(scenario(), stack())).toEqual(simulate(scenario(), stack()));
@@ -64,11 +43,11 @@ test("1: the output is the same on every machine", () => {
     removedAt: kinds({ events } as Result, "targetRemoved").map((e) => e.at),
   }).toMatchInlineSnapshot(`
     {
-      "engineVersion": 1,
-      "failed": 1341,
+      "engineVersion": 2,
+      "failed": 1333,
       "removedAt": [
-        98.48670231294818,
-        110.73233741917647,
+        92.9636677808594,
+        115.35640249843709,
       ],
       "requests": 90187,
     }
@@ -172,8 +151,16 @@ test.each([
   ],
   [
     "overload",
-    scenario({ clients: [{ name: "All", requestsPerSecond: 900 }] }),
+    scenario({ clients: all(900) }),
     stack({}, { target: { slots: 2, queue: 5, medianMs: 50, p99Ms: 400 } }),
+  ],
+  [
+    "a lost region behind Route 53 and NLBs",
+    scenario({ failures: [{ kind: "regionLoss", region: 0, at: 60 }] }),
+    stack(NLB_DEFAULTS, {
+      global: ROUTE53_DEFAULTS,
+      regions: [region("us-east-1", 2, 8), region("us-west-2", 5, 5)],
+    }),
   ],
 ])("13: every request is accounted for with %s", (_, given, on) => {
   const result = simulate(given, on);
@@ -207,13 +194,19 @@ test("queueing matches theory", () => {
   const result = simulate(
     scenario({
       duration: 1200,
-      clients: [{ name: "All", requestsPerSecond: 150 }],
+      clients: [
+        {
+          name: "All",
+          requestsPerSecond: 150,
+          roundTripMs: { "us-east-1": 0 },
+        },
+      ],
       failures: [],
     }),
     stack(
       {},
       {
-        zones: [{ name: "a", targets: 1 }],
+        regions: [region("us-east-1", 1)],
         target: { slots: 1, queue: 100, medianMs: 100 / 60, p99Ms: 100 / 60 },
       },
     ),
@@ -245,7 +238,7 @@ test("a crashed target attracts traffic under least outstanding requests", () =>
 
 test("a sampled run agrees with a full one", () => {
   const busy = scenario({
-    clients: [{ name: "All", requestsPerSecond: 3000 }],
+    clients: all(3000),
   });
   const on = stack(
     {},
@@ -262,7 +255,7 @@ test("a sampled run agrees with a full one", () => {
 
 test("2: sampling gives stacks of different sizes the same arrivals", () => {
   const busy = scenario({
-    clients: [{ name: "All", requestsPerSecond: 2000 }],
+    clients: all(2000),
   });
   const run = (slots: number) =>
     simulate(
@@ -281,7 +274,7 @@ test.each([1, 0.3, 0.02])(
   (share) => {
     const result = simulate(
       scenario({
-        clients: [{ name: "All", requestsPerSecond: 2000 }],
+        clients: all(2000),
         failures: [],
       }),
       stack(
@@ -304,7 +297,7 @@ test("extreme but valid service times finish", () => {
   const result = simulate(
     scenario({
       duration: 1200,
-      clients: [{ name: "All", requestsPerSecond: 250 }],
+      clients: all(250),
       failures: [],
     }),
     stack(
@@ -320,7 +313,7 @@ test("a total outage under thin traffic never counts as recovered", () => {
   const result = simulate(
     scenario({
       duration: 1200,
-      clients: [{ name: "All", requestsPerSecond: 0.1 }],
+      clients: all(0.1),
       failures: [{ ...CRASH, targets }],
     }),
     stack(),
@@ -374,21 +367,16 @@ test("recovery needs 30 clean seconds", () => {
 
 test.each<[string, Partial<Scenario>, Partial<LoadBalancer>, Partial<Stack>]>([
   [
-    "Number of zones must be a whole number from 1 to 3, not 4.",
+    "Number of zones in us-east-1 must be a whole number from 1 to 3, not 4.",
     {},
     {},
-    { zones: ["a", "b", "c", "d"].map((name) => ({ name, targets: 1 })) },
+    { regions: [region("us-east-1", 1, 1, 1, 1)] },
   ],
   [
     "Number of targets must be a whole number from 1 to 60, not 61.",
     {},
     {},
-    {
-      zones: [
-        { name: "a", targets: 30 },
-        { name: "b", targets: 31 },
-      ],
-    },
+    { regions: [region("us-east-1", 30), region("us-west-2", 31)] },
   ],
   [
     "Duration in seconds must be a whole number from 1 to 1200, not 1201.",
@@ -397,8 +385,8 @@ test.each<[string, Partial<Scenario>, Partial<LoadBalancer>, Partial<Stack>]>([
     {},
   ],
   [
-    "Requests per second from US East must be a number from 0.1 to 1000000, not NaN.",
-    { clients: [{ name: "US East", requestsPerSecond: Number.NaN }] },
+    "Requests per second from All must be a number from 0.1 to 1000000, not NaN.",
+    { clients: all(Number.NaN) },
     {},
     {},
   ],
@@ -447,18 +435,11 @@ test.each<[string, Partial<Scenario>, Partial<LoadBalancer>, Partial<Stack>]>([
   );
 });
 
-test("every ALB rule has an AWS source and a date", () => {
-  for (const { source, checkedOn } of ALB_BEHAVIOUR) {
-    expect(source).toMatch(/^https:\/\/docs\.aws\.amazon\.com\//);
-    expect(checkedOn).toMatch(/^\d{4}-\d\d-\d\d$/);
-  }
-});
-
 // Section 4.3: seven failures on two stacks, each at the full 300,000 requests,
 // within 2 s. One thread here; the interface will share the work between several.
 test("speed: 14 full runs finish within 2 s", { timeout: 20_000 }, () => {
   const full = scenario({
-    clients: [{ name: "All", requestsPerSecond: 1000 }],
+    clients: all(1000),
   });
   const on = stack(
     {},

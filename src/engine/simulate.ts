@@ -1,9 +1,20 @@
 import { Agenda } from "./agenda.ts";
-import { dropUpTo, push } from "./heap.ts";
+import { CLIENTS_PER_GROUP, DnsCaches } from "./clients.ts";
+import { GlobalRouting, RecordHealth } from "./global.ts";
+import { push } from "./heap.ts";
+import {
+  type Checker,
+  createRegions,
+  judge,
+  type Node,
+  pickTarget,
+  type RegionState,
+} from "./load-balancer.ts";
 import { Latencies, timeToRecovery } from "./measure.ts";
-import { ln, logNormal, stream } from "./random.ts";
-import { FULL, Target, type Window } from "./target.ts";
+import { ln, logNormal, type Stream, stream } from "./random.ts";
+import { Target, type Window } from "./target.ts";
 import type {
+  Failure,
   Link,
   Reason,
   Result,
@@ -15,33 +26,21 @@ import { validate } from "./validate.ts";
 import { ENGINE_VERSION } from "./version.ts";
 
 export const SAMPLE_LIMIT = 300_000;
+/** Round trips take up to this much longer than the table says. */
+const JITTER = 0.1;
 
 // One stream each, so a change to routing cannot change the traffic.
 const ARRIVALS = 1;
 const SERVICE = 2;
 const ROUTING = 3;
-const PROBES = 4;
+const NETWORK = 4;
+const CACHES = 5;
+// Checks get a stream per region, so adding a region or changing the global
+// layer does not move the checks in the others.
+const TARGET_CHECKS = 100;
+const RECORD_CHECKS = 200;
 
-type Action =
-  | { do: "fail" | "recover"; target: Target }
-  | { do: "probe"; node: Node; index: number }
-  | { do: "judge"; node: Node; index: number; passed: boolean };
-
-/**
- * One load balancer node. It checks every target itself, so two nodes can
- * disagree about a target for a while.
- */
-interface Node {
-  id: number;
-  healthy: boolean[];
-  /** Checks in a row that disagree with the current state. */
-  streak: number[];
-  /** Where it may send requests. */
-  routable: number[];
-  turn: number;
-  /** Per target, when each of this node's open requests will end. */
-  open: number[][];
-}
+type Action = (now: number) => void;
 
 export function simulate(
   scenario: Scenario,
@@ -50,8 +49,8 @@ export function simulate(
 ): Result {
   validate(scenario, stack);
   const { duration, clients } = scenario;
-  const { algorithm, healthCheck, connectTimeout, idleTimeout } =
-    stack.loadBalancer;
+  const { global, loadBalancer } = stack;
+  const { algorithm, healthCheck, connectTimeout, idleTimeout } = loadBalancer;
 
   const rates = clients.map((group) => group.requestsPerSecond);
   const totalRate = rates.reduce((sum, rate) => sum + rate, 0);
@@ -66,45 +65,166 @@ export function simulate(
   // Checks are never thinned out, so each takes a smaller part of a slot.
   const probeHold = keptSlots / slots;
 
+  const arrivals = stream(scenario.seed, ARRIVALS);
+  const routing = stream(scenario.seed, ROUTING);
+  const network = stream(scenario.seed, NETWORK);
+  const serviceMs = logNormal(stream(scenario.seed, SERVICE), medianMs, p99Ms);
+
   const agenda = new Agenda<Action>();
-  const targetCount = stack.zones.reduce((sum, zone) => sum + zone.targets, 0);
+  const events: TimelineEvent[] = [];
+  const regions = createRegions(stack.regions, loadBalancer, routing);
+  const nodes = regions.flatMap((region) => region.nodes);
+  const regionOfNode = regions.flatMap((r) => r.nodes.map(() => r.id));
+  const targetCount = regions.reduce((sum, r) => sum + r.targets.length, 0);
+  const groupCount = clients.length;
+  const nodeCount = nodes.length;
+
   const failures = [...scenario.failures].sort((a, b) => a.at - b.at);
+  const hits = (failure: Failure, target: number) =>
+    failure.kind === "crash"
+      ? failure.targets.includes(target)
+      : (regions[failure.region] as RegionState).targets.includes(target);
   const targets = Array.from({ length: targetCount }, (_, index) => {
-    const own: Window[] = failures.filter((f) => f.targets.includes(index));
+    const own = failures
+      .filter((failure) => hits(failure, index))
+      .map(
+        (failure): Window => ({
+          at: failure.at,
+          until: failure.until,
+          mode: failure.kind === "crash" ? failure.mode : "hang",
+        }),
+      );
     const target = new Target(keptSlots, keptQueue, [...own]);
     for (const { at, until } of own) {
-      agenda.add(at, { do: "fail", target });
-      if (until !== undefined) agenda.add(until, { do: "recover", target });
+      agenda.add(at, () => target.fail());
+      if (until !== undefined) agenda.add(until, (now) => target.recover(now));
     }
     return target;
   });
-
-  const arrivals = stream(scenario.seed, ARRIVALS);
-  const routing = stream(scenario.seed, ROUTING);
-  const probes = stream(scenario.seed, PROBES);
-  const serviceMs = logNormal(stream(scenario.seed, SERVICE), medianMs, p99Ms);
-  const probeMs = logNormal(probes, medianMs, p99Ms);
-
-  const everyTarget = targets.map((_, index) => index);
-  const nodes = stack.zones.map((_, id): Node => {
-    const node: Node = {
-      id,
-      healthy: targets.map(() => true),
-      streak: targets.map(() => 0),
-      routable: everyTarget,
-      turn: Math.floor(routing() * targetCount),
-      open: targets.map(() => []),
+  for (const failure of failures) {
+    if (failure.kind !== "regionLoss") continue;
+    const lost = (regions[failure.region] as RegionState).nodes;
+    const set = (down: boolean) => () => {
+      for (const node of lost) node.down = down;
     };
-    for (const index of everyTarget) {
-      // Checks are not synchronised, so each one starts at its own moment.
-      const at = probes() * healthCheck.HealthCheckIntervalSeconds;
-      agenda.add(at, { do: "probe", node, index });
-    }
-    return node;
-  });
+    agenda.add(failure.at, set(true));
+    if (failure.until !== undefined) agenda.add(failure.until, set(false));
+  }
 
-  const nodeCount = nodes.length;
-  const groupCount = clients.length;
+  /** Runs `check` at a steady interval from a random start. */
+  function repeat(interval: number, random: Stream, check: Action): void {
+    const run: Action = (now) => {
+      check(now);
+      agenda.add(now + interval, run);
+    };
+    // Checks are not synchronised, so each one starts at its own moment.
+    agenda.add(random() * interval, run);
+  }
+
+  const globalRouting = new GlobalRouting(stack, clients);
+  const caches = new DnsCaches(
+    stack,
+    groupCount,
+    scenario.ignoresTtl,
+    globalRouting,
+    regions,
+    stream(scenario.seed, CACHES),
+  );
+
+  const healthySince = regions.map(() => 0);
+  /** The accelerator follows the load balancer's own view of its targets. */
+  function updateAccelerator(now: number, region: RegionState): void {
+    if (global?.type !== "GlobalAccelerator") return;
+    const { returnDelay } = global;
+    const settle = (at: number) => {
+      const up = region.healthy;
+      // The region failed again in the meantime, so a later call decides.
+      if (up && at < (healthySince[region.id] as number) + returnDelay) return;
+      if (!globalRouting.set(region.id, up)) return;
+      const setting = up ? "HealthyThresholdCount" : "UnhealthyThresholdCount";
+      events.push({
+        at,
+        kind: up ? "endpointHealthy" : "endpointUnhealthy",
+        region: region.id,
+        node: null,
+        target: null,
+        setting,
+        value: healthCheck[setting],
+      });
+    };
+    if (region.healthy) {
+      healthySince[region.id] = now;
+      agenda.add(now + returnDelay, settle);
+    } else {
+      settle(now);
+    }
+  }
+
+  /** Sends one check through the target's own queue, then books its verdict. */
+  function checkTarget(
+    now: number,
+    checker: Checker,
+    index: number,
+    serviceTime: number,
+  ): void {
+    const target = targets[index] as Target;
+    const limit = now + healthCheck.HealthCheckTimeoutSeconds;
+    const hold = serviceTime * probeHold;
+    const end = target.attempt(now, serviceTime, hold, limit, limit);
+    const passed = target.reason === null;
+    agenda.add(end, (at) => {
+      const before = checker.region.healthy;
+      judge(checker, index, passed, loadBalancer, at, events);
+      if (checker.region.healthy !== before) {
+        updateAccelerator(at, checker.region);
+      }
+    });
+  }
+
+  for (const region of regions) {
+    const checks = stream(scenario.seed, TARGET_CHECKS + region.id);
+    const checkMs = logNormal(checks, medianMs, p99Ms);
+    for (const checker of region.checkers) {
+      for (const index of region.targets) {
+        repeat(healthCheck.HealthCheckIntervalSeconds, checks, (now) =>
+          checkTarget(now, checker, index, checkMs() / 1000),
+        );
+      }
+    }
+    if (global?.type !== "Route53") continue;
+    const record = new RecordHealth(region, global);
+    const { responseTimeout } = global;
+    const probes = stream(scenario.seed, RECORD_CHECKS + region.id);
+    const probeMs = logNormal(probes, medianMs, p99Ms);
+    for (let checker = 0; checker < global.checkers; checker++) {
+      repeat(global.RequestInterval, probes, (now) => {
+        const { answer } = region;
+        const node = answer[Math.floor(probes() * answer.length)] as Node;
+        const time = probeMs() / 1000;
+        let end = now + global.connectTimeout;
+        let passed = false;
+        if (!node.down) {
+          const index = pickTarget(node, algorithm, now, probes);
+          const target = targets[index] as Target;
+          const answerBy = now + responseTimeout;
+          // An ALB accepts the connection itself. An NLB passes it through.
+          const connectBy = loadBalancer.type === "ALB" ? answerBy : end;
+          end = target.attempt(
+            now,
+            time,
+            time * probeHold,
+            connectBy,
+            answerBy,
+          );
+          passed = target.reason === null;
+        }
+        agenda.add(end, (at) =>
+          record.judge(checker, passed, at, globalRouting, events),
+        );
+      });
+    }
+  }
+
   const link = (from: number, to: number): Link => ({
     from,
     to,
@@ -119,133 +239,54 @@ export function simulate(
     targetFull: new Uint32Array(duration),
   };
   const latencies = new Latencies();
-  const events: TimelineEvent[] = [];
 
-  function pickTarget(node: Node, now: number): number {
-    const { routable, open } = node;
-    const size = routable.length;
-    node.turn = node.turn + 1 >= size ? 0 : node.turn + 1;
-    if (algorithm === "round_robin") return routable[node.turn] as number;
-    let best = 0;
-    let fewest = Number.POSITIVE_INFINITY;
-    // Starting at this node's turn spreads ties evenly.
-    for (let i = 0; i < size; i++) {
-      const at = node.turn + i;
-      const index = routable[at >= size ? at - size : at] as number;
-      const requests = open[index] as number[];
-      dropUpTo(requests, now);
-      if (requests.length < fewest) {
-        fewest = requests.length;
-        best = index;
-      }
-    }
-    return best;
-  }
+  const roundTrips = clients.map((group) =>
+    stack.regions.map((region) => group.roundTripMs[region.name] as number),
+  );
 
-  function request(now: number, group: number, serviceTime: number): void {
-    const node = nodes[Math.floor(routing() * nodeCount)] as Node;
-    const index = pickTarget(node, now);
-    const target = targets[index] as Target;
-
-    let end = now;
-    let failure: Reason | null = null;
-    if (target.down) {
-      failure = target.down.mode === "refuse" ? "refused" : "timedOut";
-      if (failure === "timedOut") end = now + connectTimeout;
-    } else {
-      const deadline = now + idleTimeout;
-      end = target.serve(now, serviceTime, serviceTime * requestHold);
-      const crash = target.next;
-      const cutOff = crash !== undefined && end > crash.at;
-      if (end === FULL) {
-        failure = "targetFull";
-        end = now;
-      } else if (cutOff && crash.mode === "refuse" && crash.at <= deadline) {
-        // A dying process closes its connections, so the client hears at once.
-        failure = "refused";
-        end = crash.at;
-      } else if (cutOff || end > deadline) {
-        failure = "timedOut";
-        end = deadline;
-      }
-    }
-
-    if (algorithm !== "round_robin") push(node.open[index] as number[], end);
+  function request(
+    now: number,
+    group: number,
+    client: number,
+    serviceTime: number,
+  ): void {
+    const jitter = 1 + network() * JITTER;
+    // An accelerator has fixed addresses, so nothing about it is cached.
+    const reachable =
+      global?.type === "GlobalAccelerator"
+        ? (regions[globalRouting.choice[group] as number] as RegionState).answer
+        : caches.resolve(group, client, now);
+    const node = reachable[Math.floor(routing() * reachable.length)] as Node;
     const step = Math.floor(now);
     const first = (step * groupCount + group) * nodeCount + node.id;
-    const second = (step * nodeCount + node.id) * targetCount + index;
     toNodes.sent[first] = (toNodes.sent[first] as number) + 1;
+
+    const index = pickTarget(node, algorithm, now, routing);
+    const second = (step * nodeCount + node.id) * targetCount + index;
     toTargets.sent[second] = (toTargets.sent[second] as number) + 1;
-    if (failure === null) {
-      latencies.add((end - now) * 1000);
+
+    const target = targets[index] as Target;
+    const end = target.attempt(
+      now,
+      serviceTime,
+      serviceTime * requestHold,
+      now + connectTimeout,
+      now + idleTimeout,
+    );
+    if (algorithm === "least_outstanding_requests") {
+      push(node.open[index] as number[], end);
+    }
+    const { reason } = target;
+    if (reason === null) {
+      const region = regionOfNode[node.id] as number;
+      const roundTrip = (roundTrips[group] as number[])[region] as number;
+      latencies.add((end - now) * 1000 + roundTrip * jitter);
     } else {
       toNodes.failed[first] = (toNodes.failed[first] as number) + 1;
       toTargets.failed[second] = (toTargets.failed[second] as number) + 1;
-      const steps = failedPerStep[failure];
+      const steps = failedPerStep[reason];
       steps[step] = (steps[step] as number) + 1;
     }
-  }
-
-  /** Sends one check through the target's own queue and books its verdict. */
-  function probe(now: number, node: Node, index: number): void {
-    const target = targets[index] as Target;
-    const limit = now + healthCheck.HealthCheckTimeoutSeconds;
-    const serviceTime = probeMs() / 1000;
-    let end = now;
-    let passed = false;
-    if (target.down) {
-      if (target.down.mode === "hang") end = limit;
-    } else {
-      const finish = target.serve(now, serviceTime, serviceTime * probeHold);
-      const crash = target.next;
-      if (finish !== FULL) {
-        passed = finish <= limit && !(crash && finish > crash.at);
-        const cut = crash && crash.mode === "refuse" ? crash.at : limit;
-        end = passed ? finish : Math.min(limit, cut);
-      }
-    }
-    agenda.add(end, { do: "judge", node, index, passed });
-    agenda.add(now + healthCheck.HealthCheckIntervalSeconds, {
-      do: "probe",
-      node,
-      index,
-    });
-  }
-
-  function judge(
-    now: number,
-    node: Node,
-    index: number,
-    passed: boolean,
-  ): void {
-    const report = (
-      kind: TimelineEvent["kind"],
-      target: number | null,
-      setting: TimelineEvent["setting"],
-    ) => {
-      const value = healthCheck[setting];
-      events.push({ at: now, kind, node: node.id, target, setting, value });
-    };
-
-    if (passed === node.healthy[index]) {
-      node.streak[index] = 0;
-      return;
-    }
-    if (!passed) report("probeFailed", index, "UnhealthyThresholdCount");
-    const streak = (node.streak[index] as number) + 1;
-    node.streak[index] = streak;
-    const setting = passed
-      ? "HealthyThresholdCount"
-      : "UnhealthyThresholdCount";
-    if (streak < healthCheck[setting]) return;
-
-    node.healthy[index] = passed;
-    node.streak[index] = 0;
-    report(passed ? "targetReturned" : "targetRemoved", index, setting);
-    const healthy = everyTarget.filter((i) => node.healthy[i]);
-    if (healthy.length === 0) report("failOpenEntered", null, setting);
-    node.routable = healthy.length === 0 ? everyTarget : healthy;
-    if (node.turn >= node.routable.length) node.turn = 0;
   }
 
   // Clients of every group arrive as one stream, and each request then belongs
@@ -262,16 +303,14 @@ export function simulate(
         left -= rates[group] as number;
         group++;
       }
-      request(now, group, serviceMs() / 1000);
+      // What is left is spread evenly, so it also picks the client.
+      const share = Math.min(left / (rates[group] as number), 1 - 1e-9);
+      const client = Math.floor(share * CLIENTS_PER_GROUP);
+      request(now, group, client, serviceMs() / 1000);
       arrival -= ln(arrivals()) / rate;
       continue;
     }
-    const action = agenda.take();
-    if (action?.do === "probe") probe(now, action.node, action.index);
-    else if (action?.do === "judge")
-      judge(now, action.node, action.index, action.passed);
-    else if (action?.do === "fail") action.target.fail();
-    else action?.target.recover(now);
+    agenda.take()?.(now);
   }
 
   const { timedOut, refused, targetFull } = failedPerStep;
@@ -298,13 +337,19 @@ export function simulate(
   const failed = total(errorsPerStep);
 
   const failedAt = failures[0]?.at;
-  // Overload can remove other targets at the same time, so look for these only.
+  // Overload can change routing at the same time, so look only for changes
+  // about what failed.
   const change = events.find(
     (event) =>
-      event.kind === "targetRemoved" &&
+      event.kind !== "probeFailed" &&
       failures.some(
-        ({ at, targets: hit }) =>
-          event.at >= at && event.target !== null && hit.includes(event.target),
+        (failure) =>
+          event.at >= failure.at &&
+          (event.target !== null
+            ? hits(failure, event.target)
+            : (regions[event.region] as RegionState).targets.some((target) =>
+                hits(failure, target),
+              )),
       ),
   );
   return {

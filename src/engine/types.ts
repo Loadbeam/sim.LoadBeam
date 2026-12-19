@@ -1,34 +1,57 @@
-// Times are in seconds unless the name says otherwise. Targets are numbered
-// across zones in order: zone 0's targets first, then zone 1's.
+// Times are in seconds unless the name says otherwise. Targets and
+// load balancer nodes are numbered in order across zones, then across regions.
 
 /** What happens to both stacks: the same clients and the same failures. */
 export interface Scenario {
   seed: number;
   duration: number;
   clients: readonly ClientGroup[];
+  /** Share of clients that keep a DNS answer for good, from 0 to 1. */
+  ignoresTtl: number;
   failures: readonly Failure[];
 }
 
 export interface ClientGroup {
   name: string;
   requestsPerSecond: number;
+  /** To each region, by name. It also decides which region is nearest. */
+  roundTripMs: Readonly<Record<string, number>>;
 }
 
-export interface Failure {
+export type Failure = Crash | RegionLoss;
+
+interface Outage {
+  at: number;
+  /** When it ends. Left out, it never does. */
+  until?: number;
+}
+
+export interface Crash extends Outage {
   kind: "crash";
   targets: readonly number[];
   /** A dead process refuses connections. A dead host never answers. */
   mode: "refuse" | "hang";
-  at: number;
-  /** When the targets come back. Left out, they stay down. */
-  until?: number;
 }
 
-/** One load balancer in front of targets in one region. */
+/** Every target and load balancer node in the region stops answering. */
+export interface RegionLoss extends Outage {
+  kind: "regionLoss";
+  region: number;
+}
+
+/** Every region has the same load balancer settings and target size. */
 export interface Stack {
+  /** Needed when there is more than one region. */
+  global: Route53 | GlobalAccelerator | null;
   loadBalancer: LoadBalancer;
-  zones: readonly Zone[];
+  /** The first one is the main region. */
+  regions: readonly Region[];
   target: TargetSize;
+}
+
+export interface Region {
+  name: string;
+  zones: readonly Zone[];
 }
 
 export interface Zone {
@@ -45,14 +68,50 @@ export interface TargetSize {
   p99Ms: number;
 }
 
+// Below, names in AWS's own spelling are settings a user can change.
+
+export interface Route53 {
+  type: "Route53";
+  policy: "failover" | "latency";
+  /** How long clients keep the answer, in seconds. */
+  TTL: number;
+  RequestInterval: number;
+  FailureThreshold: number;
+  /** Health checkers around the world. */
+  checkers: number;
+  /** The record stays while more than this share of checkers sees it healthy. */
+  healthyShare: number;
+  connectTimeout: number;
+  responseTimeout: number;
+}
+
+export interface GlobalAccelerator {
+  type: "GlobalAccelerator";
+  /** From a region being healthy again to traffic returning. */
+  returnDelay: number;
+}
+
 export interface LoadBalancer {
-  algorithm: "round_robin" | "least_outstanding_requests";
+  type: "ALB" | "NLB";
+  algorithm: "round_robin" | "least_outstanding_requests" | "flow_hash";
+  crossZone: boolean;
   healthCheck: HealthCheck;
+  /** With fewer healthy targets than this, unhealthy ones get traffic too. */
+  unhealthy_state_routing: MinimumHealthy;
+  /** With fewer healthy targets than this, the zone leaves DNS. */
+  dns_failover: MinimumHealthy;
+  /** How long clients keep the load balancer's addresses, in seconds. */
+  dnsTtl: number;
   connectTimeout: number;
   idleTimeout: number;
 }
 
-/** Field names are the ones AWS uses. */
+/** If both are set, falling below either one counts. */
+export interface MinimumHealthy {
+  count: number | "off";
+  percentage: number | "off";
+}
+
 export interface HealthCheck {
   HealthCheckIntervalSeconds: number;
   HealthCheckTimeoutSeconds: number;
@@ -66,12 +125,24 @@ export type Reason = (typeof REASONS)[number];
 /** A decision, with the setting that caused it and that setting's value. */
 export interface TimelineEvent {
   at: number;
-  kind: "probeFailed" | "targetRemoved" | "targetReturned" | "failOpenEntered";
-  /** Each zone has one load balancer node, which decides alone. */
-  node: number;
-  /** Null when the event is about every target. */
+  kind:
+    | "probeFailed"
+    | "targetRemoved"
+    | "targetReturned"
+    | "routingFailoverEntered"
+    | "failOpenEntered"
+    | "recordWithdrawn"
+    | "recordRestored"
+    | "endpointUnhealthy"
+    | "endpointHealthy";
+  region: number;
+  /**
+   * The load balancer node it is about, numbered across regions. Null when it
+   * is about the whole region, or when all nodes decided together.
+   */
+  node: number | null;
   target: number | null;
-  setting: keyof HealthCheck;
+  setting: string;
   value: number;
 }
 
@@ -100,7 +171,7 @@ export interface Result {
   peakErrorRate: number;
   /** Successful requests only. Null when there were none. */
   latencyMs: { p50: number; p95: number; p99: number } | null;
-  /** From the first failure to the first removal of a target that failed. */
+  /** From the first failure to the first routing change about what failed. */
   timeToDetection: number | null;
   /** Null when it did not recover, or nothing failed. */
   timeToRecovery: number | null;

@@ -1,10 +1,14 @@
 import { replaceSmallest } from "./heap.ts";
-import type { Failure } from "./types.ts";
+import type { Reason } from "./types.ts";
 
 /** What `serve` returns when the request was turned away. */
-export const FULL = -1;
+const FULL = -1;
 
-export type Window = Pick<Failure, "at" | "mode" | "until">;
+export interface Window {
+  at: number;
+  until?: number | undefined;
+  mode: "refuse" | "hang";
+}
 
 /**
  * A server with a fixed number of slots and a first-come, first-served queue.
@@ -30,11 +34,6 @@ export class Target {
     this.failures = failures;
   }
 
-  /** The failure that will cut off work in progress, if one is coming. */
-  get next(): Window | undefined {
-    return this.failures[0];
-  }
-
   fail(): void {
     this.down = this.failures.shift() ?? null;
   }
@@ -50,7 +49,7 @@ export class Target {
    * Returns the finish time, or FULL. `hold` is how long the slot stays busy,
    * which differs from the service time when only a sample is simulated.
    */
-  serve(now: number, serviceTime: number, hold: number): number {
+  private serve(now: number, serviceTime: number, hold: number): number {
     while (this.waiting > 0 && (this.starts[this.first] as number) <= now) {
       this.first = this.first + 1 === this.queue ? 0 : this.first + 1;
       this.waiting--;
@@ -66,5 +65,41 @@ export class Target {
     }
     replaceSmallest(this.free, this.free.length, start + hold);
     return start + serviceTime;
+  }
+
+  /** Why the last `attempt` failed, or null. A field, to avoid an object each. */
+  reason: Reason | null = null;
+
+  /** Sends one request. Returns when the caller learns how it ended. */
+  attempt(
+    now: number,
+    serviceTime: number,
+    hold: number,
+    connectBy: number,
+    answerBy: number,
+  ): number {
+    if (this.down) {
+      const refused = this.down.mode === "refuse";
+      this.reason = refused ? "refused" : "timedOut";
+      return refused ? now : connectBy;
+    }
+    const finish = this.serve(now, serviceTime, hold);
+    if (finish === FULL) {
+      this.reason = "targetFull";
+      return now;
+    }
+    const crash = this.failures[0];
+    const cutOff = crash !== undefined && finish > crash.at;
+    if (cutOff && crash.mode === "refuse" && crash.at <= answerBy) {
+      // A dying process closes its connections, so the caller hears at once.
+      this.reason = "refused";
+      return crash.at;
+    }
+    if (cutOff || finish > answerBy) {
+      this.reason = "timedOut";
+      return answerBy;
+    }
+    this.reason = null;
+    return finish;
   }
 }
