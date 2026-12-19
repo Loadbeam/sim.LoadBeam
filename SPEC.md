@@ -293,8 +293,10 @@ under the timeline states the finding from the results, never from fixed text.
 **Finish.** A summary lists what to change, what still misses, and the monthly
 cost of both stacks. It copies a share link and downloads a report.
 
-**Report.** One HTML file that works offline and prints well, with no scripts and
-no outside files. It holds the goal and traffic, every failure with both outage
+**Report.** One HTML file that works offline, fits a phone and prints one topic to a
+page, with no scripts and no outside files. It looks like the cockpit: the chosen
+failure opens it, both topologies show moving traffic with a way to pause it, and
+the changes read as a diff. It holds the goal and traffic, every failure with both outage
 plots, both configurations with the changes marked, and each line of both bills
 with its quantity and price. It also holds the share link, the date, the engine
 version, what is not counted and the sources.
