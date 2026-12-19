@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: build }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+    ignore:
+      # 26 and later need Node 26. Remove this when the project moves.
+      - dependency-name: semantic-release
+        update-types: ["version-update:semver-major"]
+      # 10 and later cannot render release notes with semantic-release 25.
+      - dependency-name: conventional-changelog-conventionalcommits
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: ci }
