@@ -13,5 +13,5 @@ export default defineConfig({
     rolldownOptions: { input: ["index.html", "docs/index.html"] },
   },
   worker: { format: "es" },
-  test: { include: ["tests/unit/**/*.test.ts"] },
+  test: { include: ["tests/{unit,speed}/**/*.test.ts"] },
 });

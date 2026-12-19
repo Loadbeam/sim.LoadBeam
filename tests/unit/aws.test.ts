@@ -361,17 +361,6 @@ test("every rule has an AWS source and a date", () => {
   }
 });
 
-test("speed: 14 full runs across two regions finish within 2 s", () => {
-  const busy = scenario({ clients: all(1000), failures: [LOSS] });
-  const on = across(ROUTE53, {
-    target: { slots: 20, queue: 100, medianMs: 50, p99Ms: 400 },
-  });
-  simulate(busy, on);
-  const started = performance.now();
-  for (let i = 0; i < 14; i++) simulate(busy, on);
-  expect(performance.now() - started).toBeLessThan(2000);
-}, 20_000);
-
 test("thresholds: breaching the count alone is enough", () => {
   const both = { count: 5, percentage: 10 };
   const result = simulate(
