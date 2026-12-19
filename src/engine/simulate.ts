@@ -9,18 +9,23 @@ import {
   type Node,
   pickTarget,
   type RegionState,
+  updateDns,
 } from "./load-balancer.ts";
 import { Latencies, timeToRecovery } from "./measure.ts";
 import { ln, logNormal, type Stream, stream } from "./random.ts";
 import { Target, type Window } from "./target.ts";
-import type {
-  Failure,
-  Link,
-  Reason,
-  Result,
-  Scenario,
-  Stack,
-  TimelineEvent,
+import { Traffic } from "./traffic.ts";
+import {
+  type Failure,
+  type Link,
+  REASONS,
+  type Reason,
+  type RegionLoss,
+  type Result,
+  type Scenario,
+  type Stack,
+  type TimelineEvent,
+  type ZoneLoss,
 } from "./types.ts";
 import { validate } from "./validate.ts";
 import { ENGINE_VERSION } from "./version.ts";
@@ -28,6 +33,10 @@ import { ENGINE_VERSION } from "./version.ts";
 export const SAMPLE_LIMIT = 300_000;
 /** Round trips take up to this much longer than the table says. */
 const JITTER = 0.1;
+/** A target that stays full is reported once, not for every request. */
+const STILL_FULL_FOR = 30;
+const CANNOT_EXPIRE =
+  "ACM renews this certificate by itself, as long as it is in use and its DNS validation record is in place.";
 
 // One stream each, so a change to routing cannot change the traffic.
 const ARRIVALS = 1;
@@ -58,7 +67,11 @@ export function simulate(
   // Only the traffic decides the share to simulate, so both stacks get the same
   // arrivals. Slots are whole and cannot shrink by exactly that share, so each
   // request holds its slot for longer or shorter to make up the difference.
-  const ratio = Math.min(1, sampleLimit / (totalRate * duration));
+  const traffic = new Traffic(
+    totalRate,
+    scenario.failures.filter((failure) => failure.kind === "surge"),
+  );
+  const ratio = Math.min(1, sampleLimit / traffic.expected(duration));
   const keptSlots = Math.max(1, Math.round(slots * ratio));
   const keptQueue = queue === 0 ? 0 : Math.max(1, Math.round(queue * ratio));
   const requestHold = keptSlots / (slots * ratio);
@@ -80,13 +93,36 @@ export function simulate(
   const nodeCount = nodes.length;
 
   const failures = [...scenario.failures].sort((a, b) => a.at - b.at);
-  const hits = (failure: Failure, target: number) =>
-    failure.kind === "crash"
-      ? failure.targets.includes(target)
-      : (regions[failure.region] as RegionState).targets.includes(target);
+  const hits = (failure: Failure, target: number): boolean => {
+    switch (failure.kind) {
+      case "crash":
+      case "slow":
+        return failure.targets.includes(target);
+      case "zoneLoss":
+        return lostNodes(failure).some((node) => node.own.includes(target));
+      case "regionLoss":
+        return (regions[failure.region] as RegionState).targets.includes(
+          target,
+        );
+      case "surge":
+        return true;
+      case "certificateExpiry":
+        return false;
+    }
+  };
+  const lostNodes = (failure: RegionLoss | ZoneLoss): Node[] => {
+    const own = (regions[failure.region] as RegionState).nodes;
+    return failure.kind === "zoneLoss"
+      ? own.slice(failure.zone, failure.zone + 1)
+      : own;
+  };
+  const isOutage = (failure: Failure) =>
+    failure.kind === "crash" ||
+    failure.kind === "zoneLoss" ||
+    failure.kind === "regionLoss";
   const targets = Array.from({ length: targetCount }, (_, index) => {
     const own = failures
-      .filter((failure) => hits(failure, index))
+      .filter((failure) => isOutage(failure) && hits(failure, index))
       .map(
         (failure): Window => ({
           at: failure.at,
@@ -101,14 +137,51 @@ export function simulate(
     }
     return target;
   });
+  let certificateValid = true;
+  const during = ({ at, until }: Failure, set: (active: boolean) => void) => {
+    agenda.add(at, () => set(true));
+    if (until !== undefined) agenda.add(until, () => set(false));
+  };
   for (const failure of failures) {
-    if (failure.kind !== "regionLoss") continue;
-    const lost = (regions[failure.region] as RegionState).nodes;
-    const set = (down: boolean) => () => {
-      for (const node of lost) node.down = down;
-    };
-    agenda.add(failure.at, set(true));
-    if (failure.until !== undefined) agenda.add(failure.until, set(false));
+    if (failure.kind === "slow") {
+      during(failure, (active) => {
+        for (const index of failure.targets) {
+          (targets[index] as Target).pace = active ? failure.factor : 1;
+        }
+      });
+    } else if (failure.kind === "certificateExpiry") {
+      during(failure, (active) => {
+        certificateValid = !active || stack.certificate === "acm";
+      });
+    } else if (failure.kind === "regionLoss" || failure.kind === "zoneLoss") {
+      during(failure, (active) => {
+        for (const node of lostNodes(failure)) {
+          node.down = active;
+          if (active) node.deaths.shift();
+        }
+      });
+      for (const node of lostNodes(failure)) node.deaths.push(failure.at);
+    }
+    // When a whole region is lost, all its addresses are equally dead, so
+    // taking some out of DNS would change nothing.
+    if (failure.kind === "zoneLoss") {
+      const region = regions[failure.region] as RegionState;
+      const [node] = lostNodes(failure) as [Node];
+      const settle = (down: boolean) => (now: number) => {
+        if (node.down !== down || node.lost === down) return;
+        const cause = {
+          setting: "nodeFailover",
+          value: loadBalancer.nodeFailover,
+        };
+        node.lost = down;
+        if (down) node.absence = cause;
+        updateDns(region, cause, now, events);
+      };
+      agenda.add(failure.at + loadBalancer.nodeFailover, settle(true));
+      if (failure.until !== undefined) {
+        agenda.add(failure.until + loadBalancer.nodeFailover, settle(false));
+      }
+    }
   }
 
   /** Runs `check` at a steady interval from a random start. */
@@ -170,8 +243,12 @@ export function simulate(
     const target = targets[index] as Target;
     const limit = now + healthCheck.HealthCheckTimeoutSeconds;
     const hold = serviceTime * probeHold;
-    const end = target.attempt(now, serviceTime, hold, limit, limit);
-    const passed = target.reason === null;
+    // A dead node reaches nothing, so to it every target looks dead.
+    const dead = checker.nodes.every((node) => node.down);
+    const end = dead
+      ? limit
+      : target.attempt(now, serviceTime, hold, limit, limit);
+    const passed = !dead && target.reason === null;
     agenda.add(end, (at) => {
       const before = checker.region.healthy;
       judge(checker, index, passed, loadBalancer, at, events);
@@ -237,7 +314,10 @@ export function simulate(
     timedOut: new Uint32Array(duration),
     refused: new Uint32Array(duration),
     targetFull: new Uint32Array(duration),
+    certificate: new Uint32Array(duration),
   };
+  const stopped = new Uint32Array(duration * nodeCount);
+  const lastFull = targets.map(() => Number.NEGATIVE_INFINITY);
   const latencies = new Latencies();
 
   const roundTrips = clients.map((group) =>
@@ -261,6 +341,16 @@ export function simulate(
     const first = (step * groupCount + group) * nodeCount + node.id;
     toNodes.sent[first] = (toNodes.sent[first] as number) + 1;
 
+    if (node.down || !certificateValid) {
+      // Nothing behind the node sees this request.
+      const at = step * nodeCount + node.id;
+      stopped[at] = (stopped[at] as number) + 1;
+      toNodes.failed[first] = (toNodes.failed[first] as number) + 1;
+      const steps = failedPerStep[node.down ? "timedOut" : "certificate"];
+      steps[step] = (steps[step] as number) + 1;
+      return;
+    }
+
     const index = pickTarget(node, algorithm, now, routing);
     const second = (step * nodeCount + node.id) * targetCount + index;
     toTargets.sent[second] = (toTargets.sent[second] as number) + 1;
@@ -276,7 +366,9 @@ export function simulate(
     if (algorithm === "least_outstanding_requests") {
       push(node.open[index] as number[], end);
     }
-    const { reason } = target;
+    // Answers come back through the node, so they are lost when it dies.
+    const cutOff = (node.deaths[0] ?? Number.POSITIVE_INFINITY) < end;
+    const reason = cutOff ? "timedOut" : target.reason;
     if (reason === null) {
       const region = regionOfNode[node.id] as number;
       const roundTrip = (roundTrips[group] as number[])[region] as number;
@@ -287,12 +379,25 @@ export function simulate(
       const steps = failedPerStep[reason];
       steps[step] = (steps[step] as number) + 1;
     }
+    if (reason === "targetFull") {
+      if (now - (lastFull[index] as number) > STILL_FULL_FOR) {
+        events.push({
+          at: now,
+          kind: "capacityExceeded",
+          region: regionOfNode[node.id] as number,
+          node: node.id,
+          target: index,
+          setting: "queue",
+          value: queue,
+        });
+      }
+      lastFull[index] = now;
+    }
   }
 
   // Clients of every group arrive as one stream, and each request then belongs
   // to a group in proportion to its rate. That equals one stream per group.
-  const rate = totalRate * ratio;
-  let arrival = -ln(arrivals()) / rate;
+  let arrival = traffic.after(0, -ln(arrivals()) / ratio);
   for (;;) {
     const now = Math.min(arrival, agenda.nextAt);
     if (now >= duration) break;
@@ -307,30 +412,30 @@ export function simulate(
       const share = Math.min(left / (rates[group] as number), 1 - 1e-9);
       const client = Math.floor(share * CLIENTS_PER_GROUP);
       request(now, group, client, serviceMs() / 1000);
-      arrival -= ln(arrivals()) / rate;
+      arrival = traffic.after(arrival, -ln(arrivals()) / ratio);
       continue;
     }
     agenda.take()?.(now);
   }
 
-  const { timedOut, refused, targetFull } = failedPerStep;
   const sentPerStep = new Uint32Array(duration);
-  const errorsPerStep = new Uint32Array(duration);
+  toNodes.sent.forEach((sent, i) => {
+    const step = Math.floor(i / (groupCount * nodeCount));
+    sentPerStep[step] = (sentPerStep[step] as number) + sent;
+  });
   const perTarget = targets.map(() => 0);
   toTargets.sent.forEach((sent, i) => {
-    const step = Math.floor(i / (nodeCount * targetCount));
-    sentPerStep[step] = (sentPerStep[step] as number) + sent;
     const index = i % targetCount;
     perTarget[index] = (perTarget[index] as number) + sent;
   });
   let peakErrorRate = 0;
-  sentPerStep.forEach((sent, step) => {
-    const errors =
-      (timedOut[step] as number) +
-      (refused[step] as number) +
-      (targetFull[step] as number);
-    errorsPerStep[step] = errors;
+  const errorsPerStep = sentPerStep.map((sent, step) => {
+    const errors = REASONS.reduce(
+      (sum, reason) => sum + (failedPerStep[reason][step] as number),
+      0,
+    );
     if (sent > 0) peakErrorRate = Math.max(peakErrorRate, errors / sent);
+    return errors;
   });
   const total = (steps: Uint32Array) => steps.reduce((sum, n) => sum + n, 0);
   const requests = total(sentPerStep);
@@ -342,6 +447,7 @@ export function simulate(
   const change = events.find(
     (event) =>
       event.kind !== "probeFailed" &&
+      event.kind !== "capacityExceeded" &&
       failures.some(
         (failure) =>
           event.at >= failure.at &&
@@ -358,12 +464,19 @@ export function simulate(
     requests,
     failed,
     failedByReason: {
-      timedOut: total(timedOut),
-      refused: total(refused),
-      targetFull: total(targetFull),
+      timedOut: total(failedPerStep.timedOut),
+      refused: total(failedPerStep.refused),
+      targetFull: total(failedPerStep.targetFull),
+      certificate: total(failedPerStep.certificate),
     },
     errorRate: requests === 0 ? 0 : failed / requests,
     peakErrorRate,
+    cannotHappen:
+      failures.length > 0 &&
+      stack.certificate === "acm" &&
+      failures.every((failure) => failure.kind === "certificateExpiry")
+        ? CANNOT_EXPIRE
+        : null,
     latencyMs: latencies.summary(),
     timeToDetection:
       failedAt === undefined || !change ? null : change.at - failedAt,
@@ -374,6 +487,7 @@ export function simulate(
     perTarget,
     failedPerStep,
     links: [toNodes, toTargets],
+    stopped,
     events,
   };
 }

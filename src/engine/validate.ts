@@ -1,4 +1,10 @@
-import type { LoadBalancer, MinimumHealthy, Scenario, Stack } from "./types.ts";
+import type {
+  Failure,
+  LoadBalancer,
+  MinimumHealthy,
+  Scenario,
+  Stack,
+} from "./types.ts";
 
 /** A configuration the engine will not run. The message is shown to users. */
 export class InvalidScenario extends Error {
@@ -7,7 +13,7 @@ export class InvalidScenario extends Error {
 
 export const LIMITS = { regions: 4, zones: 3, targets: 60, duration: 20 * 60 };
 
-function range(
+export function range(
   name: string,
   value: number,
   min: number,
@@ -52,6 +58,7 @@ function validateLoadBalancer(loadBalancer: LoadBalancer) {
   }
   range("Idle timeout in seconds", loadBalancer.idleTimeout, 1, 4000, "whole");
   range("Connect timeout in seconds", loadBalancer.connectTimeout, 1, 60);
+  range("Node failover in seconds", loadBalancer.nodeFailover, 0, 600);
   range("Load balancer DNS TTL", loadBalancer.dnsTtl, 1, 3600, "whole");
 
   const { dns_failover: dns, unhealthy_state_routing: routing } = loadBalancer;
@@ -101,6 +108,28 @@ function validateGlobal({ global, regions }: Stack) {
   }
 }
 
+/** The targets a failure takes down or slows. */
+function affected(
+  failure: Failure,
+  targetsOf: readonly (readonly number[][])[],
+): readonly number[] {
+  switch (failure.kind) {
+    case "crash":
+    case "slow":
+      return failure.targets;
+    case "regionLoss":
+    case "zoneLoss": {
+      range("Lost region", failure.region, 0, targetsOf.length - 1, "whole");
+      const zones = targetsOf[failure.region] ?? [];
+      if (failure.kind === "regionLoss") return zones.flat();
+      range("Lost zone", failure.zone, 0, zones.length - 1, "whole");
+      return zones[failure.zone] ?? [];
+    }
+    default:
+      return [];
+  }
+}
+
 export function validate(scenario: Scenario, stack: Stack): void {
   const { loadBalancer, regions, target } = stack;
   range("Seed", scenario.seed, 0, 0xffffffff, "whole");
@@ -143,13 +172,19 @@ export function validate(scenario: Scenario, stack: Stack): void {
   }
 
   let first = 0;
-  const targetsOf = regions.map(({ zones }) => {
-    const count = zones.reduce((sum, zone) => sum + zone.targets, 0);
-    const own = Array.from({ length: count }, (_, i) => first + i);
-    first += count;
-    return own;
-  });
-  const downUntil = new Map<number, number>();
+  const targetsOf = regions.map(({ zones }) =>
+    zones.map((zone) => Array.from({ length: zone.targets }, () => first++)),
+  );
+  // Two failures of the same thing at once would end each other early.
+  const busyUntil = new Map<string, number>();
+  const occupy = (thing: string, { at, until }: Failure) => {
+    if (at <= (busyUntil.get(thing) ?? -1)) {
+      throw new InvalidScenario(
+        `${thing} fails again at ${at} s, before its last failure is over.`,
+      );
+    }
+    busyUntil.set(thing, until ?? Number.POSITIVE_INFINITY);
+  };
   for (const failure of [...scenario.failures].sort((a, b) => a.at - b.at)) {
     const { at, until } = failure;
     range("Failure start", at, 0, scenario.duration);
@@ -158,21 +193,17 @@ export function validate(scenario: Scenario, stack: Stack): void {
         `A failure must end after it starts, not at ${until} when it starts at ${at}.`,
       );
     }
-    if (failure.kind === "regionLoss") {
-      range("Lost region", failure.region, 0, regions.length - 1, "whole");
+    if (failure.kind === "surge") {
+      range("Surge factor", failure.factor, 1, 100);
+    } else if (failure.kind === "certificateExpiry") {
+      occupy("The certificate", failure);
+    } else if (failure.kind === "slow") {
+      range("Slowdown factor", failure.factor, 1, 1000);
     }
-    const hit =
-      failure.kind === "crash"
-        ? failure.targets
-        : (targetsOf[failure.region] ?? []);
-    for (const index of hit) {
+    const slow = failure.kind === "slow";
+    for (const index of affected(failure, targetsOf)) {
       range("Failed target", index, 0, targets - 1, "whole");
-      if (at <= (downUntil.get(index) ?? -1)) {
-        throw new InvalidScenario(
-          `Target ${index} fails again at ${at} s while it is still down.`,
-        );
-      }
-      downUntil.set(index, until ?? Number.POSITIVE_INFINITY);
+      occupy(slow ? `Slow target ${index}` : `Target ${index}`, failure);
     }
   }
 }

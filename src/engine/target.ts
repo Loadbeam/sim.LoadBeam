@@ -26,6 +26,8 @@ export class Target {
   private readonly queue: number;
   /** The failure in progress, if any. */
   down: Window | null = null;
+  /** Above 1, every new request takes this many times longer. */
+  pace = 1;
 
   constructor(slots: number, queue: number, failures: Window[]) {
     this.free = new Float64Array(slots);
@@ -83,7 +85,7 @@ export class Target {
       this.reason = refused ? "refused" : "timedOut";
       return refused ? now : connectBy;
     }
-    const finish = this.serve(now, serviceTime, hold);
+    const finish = this.serve(now, serviceTime * this.pace, hold * this.pace);
     if (finish === FULL) {
       this.reason = "targetFull";
       return now;

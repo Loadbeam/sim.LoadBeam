@@ -21,11 +21,20 @@ export interface Checker {
   healthy: boolean[];
   /** Checks in a row that disagree with the current state. */
   streak: number[];
+  /** Targets it gave up on while its nodes were dead, which nobody saw. */
+  unseen: Set<number>;
+}
+
+export interface Cause {
+  setting: string;
+  value: number;
 }
 
 /** The load balancer's presence in one zone. */
 export interface Node {
   id: number;
+  /** Targets in its zone. */
+  own: number[];
   /** Targets it may use: its region's, or its zone's without cross-zone. */
   scope: number[];
   /** Where it sends requests now. */
@@ -33,6 +42,14 @@ export interface Node {
   state: "normal" | "routingFailover" | "failOpen";
   inDns: boolean;
   down: boolean;
+  /** Dead for long enough that DNS no longer gives out its address. */
+  lost: boolean;
+  /** Whether the timeline last said that DNS gives out this address. */
+  listed: boolean;
+  /** Why it is not in DNS. */
+  absence: Cause;
+  /** When it will die, soonest first. */
+  deaths: number[];
   turn: number;
   /** By target number, when each of this node's open requests will end. */
   open: number[][];
@@ -65,11 +82,16 @@ export function createRegions(
       const scope = loadBalancer.crossZone ? targets : own;
       return {
         id: nextNode++,
+        own,
         scope,
         routable: scope,
         state: "normal",
         inDns: true,
         down: false,
+        lost: false,
+        listed: true,
+        absence: { setting: "", value: 0 },
+        deaths: [],
         turn: Math.floor(routing() * scope.length),
         open: [],
       };
@@ -91,6 +113,7 @@ export function createRegions(
       targets,
       healthy: [],
       streak: [],
+      unseen: new Set(),
     }));
     for (const checker of region.checkers) {
       for (const target of targets) {
@@ -147,7 +170,7 @@ function missed(
   loadBalancer: LoadBalancer,
   healthy: number,
   total: number,
-): { setting: string; value: number } | null {
+): Cause | null {
   const { count, percentage }: MinimumHealthy = loadBalancer[name];
   const setting = `${name}.minimum_healthy_targets`;
   if (count !== "off" && healthy < count) {
@@ -157,6 +180,38 @@ function missed(
     return { setting: `${setting}.percentage`, value: percentage };
   }
   return null;
+}
+
+/** Works out which addresses DNS gives out, and reports what changed. */
+export function updateDns(
+  region: RegionState,
+  restoredBy: Cause,
+  now: number,
+  events: TimelineEvent[],
+): void {
+  // In a lost region every address is dead, so which ones DNS gives out does
+  // not matter.
+  if (region.nodes.every((node) => node.down)) return;
+  const present = region.nodes.filter((node) => node.inDns && !node.lost);
+  if (present.length === 0) {
+    // With every zone out of DNS, AWS sends traffic to all of them.
+    region.answer = region.nodes;
+    return;
+  }
+  region.answer = present;
+  for (const node of region.nodes) {
+    const listed = present.includes(node);
+    if (listed === node.listed) continue;
+    node.listed = listed;
+    events.push({
+      at: now,
+      kind: listed ? "recordRestored" : "recordWithdrawn",
+      region: region.id,
+      node: node.id,
+      target: null,
+      ...(listed ? restoredBy : node.absence),
+    });
+  }
 }
 
 /** Records one health check and changes the routing if it was decisive. */
@@ -176,8 +231,10 @@ export function judge(
   // Without cross-zone, an ALB node still checks targets it never uses. What it
   // learns about those changes no routing, so it stays off the timeline.
   const used = checker.nodes.some((node) => node.scope.includes(target));
+  // A dead node decides nothing either.
+  const silent = !used || checker.nodes.every((node) => node.down);
   const report: Report = (event) => {
-    if (!used) return;
+    if (silent) return;
     events.push({ at: now, region: region.id, node: checker.node, ...event });
   };
   const setting = passed ? "HealthyThresholdCount" : "UnhealthyThresholdCount";
@@ -188,8 +245,11 @@ export function judge(
 
   healthy[target] = passed;
   streak[target] = 0;
+  if (!passed && silent) checker.unseen.add(target);
+  const known = !checker.unseen.has(target);
+  if (passed) checker.unseen.delete(target);
   const kind = passed ? "targetReturned" : "targetRemoved";
-  report({ kind, target, setting, value });
+  if (known) report({ kind, target, setting, value });
 
   for (const node of checker.nodes) {
     const up = node.scope.filter((index) => healthy[index]);
@@ -208,7 +268,7 @@ export function judge(
         : up.length === 0
           ? "failOpen"
           : "routingFailover";
-    if (routing && state !== node.state) {
+    if (routing && state !== node.state && !node.down) {
       report({ kind: `${state as "failOpen"}Entered`, ...about, ...routing });
     }
     node.state = state;
@@ -216,16 +276,10 @@ export function judge(
     if (node.turn >= node.routable.length) node.turn = 0;
 
     const dns = missed("dns_failover", loadBalancer, up.length, total);
-    if ((dns === null) !== node.inDns) {
-      node.inDns = dns === null;
-      const cause = dns ?? { setting, value };
-      const change = dns ? "recordWithdrawn" : "recordRestored";
-      report({ kind: change, ...about, ...cause });
-    }
+    node.inDns = dns === null;
+    if (dns && !node.lost) node.absence = dns;
   }
-  const listed = region.nodes.filter((node) => node.inDns);
-  // With every zone out of DNS, AWS sends traffic to all of them.
-  region.answer = listed.length === 0 ? region.nodes : listed;
+  updateDns(region, { setting, value }, now, events);
   region.healthy = region.checkers.some((one) =>
     one.targets.some((index) => one.healthy[index]),
   );

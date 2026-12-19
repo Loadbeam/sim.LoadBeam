@@ -31,29 +31,28 @@ export const RECOVERED_BELOW = 0.01;
 export const STAYS_RECOVERED_FOR = 30;
 
 /**
- * Seconds from the failure until the error rate stays under 1% for 30 s, or
- * null if it never does. A second with no requests proves nothing, so it counts
- * as the same state as the second before it.
+ * Seconds from the failure until the error rate stays under 1%, with at least
+ * 30 s to prove it, or null if it does not. A second with no requests proves
+ * nothing, so it counts as the same state as the second before it.
  */
 export function timeToRecovery(
   sent: ArrayLike<number>,
   failed: ArrayLike<number>,
   failedAt: number,
 ): number | null {
-  let clean = 0;
+  let cleanFrom: number | null = null;
   let failedYet = false;
   for (let step = Math.floor(failedAt); step < sent.length; step++) {
     const requests = sent[step] ?? 0;
-    if (requests > 0) {
-      const bad = (failed[step] ?? 0) / requests >= RECOVERED_BELOW;
-      clean = bad ? 0 : clean + 1;
-      failedYet ||= bad;
-    } else if (clean > 0) {
-      clean++;
-    }
-    if (clean === STAYS_RECOVERED_FOR) {
-      return failedYet ? Math.max(0, step + 1 - clean - failedAt) : 0;
+    if (requests === 0) continue;
+    if ((failed[step] ?? 0) / requests >= RECOVERED_BELOW) {
+      failedYet = true;
+      cleanFrom = null;
+    } else {
+      cleanFrom ??= step;
     }
   }
-  return null;
+  if (cleanFrom === null) return null;
+  if (sent.length - cleanFrom < STAYS_RECOVERED_FOR) return null;
+  return failedYet ? Math.max(0, cleanFrom - failedAt) : 0;
 }

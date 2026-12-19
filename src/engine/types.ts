@@ -18,7 +18,8 @@ export interface ClientGroup {
   roundTripMs: Readonly<Record<string, number>>;
 }
 
-export type Failure = Crash | RegionLoss;
+export type Failure =
+  Crash | SlowTargets | ZoneLoss | RegionLoss | Surge | CertificateExpiry;
 
 interface Outage {
   at: number;
@@ -33,10 +34,36 @@ export interface Crash extends Outage {
   mode: "refuse" | "hang";
 }
 
+/** The targets still answer, but each request takes `factor` times longer. */
+export interface SlowTargets extends Outage {
+  kind: "slow";
+  targets: readonly number[];
+  factor: number;
+}
+
+/** Every target in the zone and its load balancer node stop answering. */
+export interface ZoneLoss extends Outage {
+  kind: "zoneLoss";
+  region: number;
+  /** Counted within the region. */
+  zone: number;
+}
+
 /** Every target and load balancer node in the region stops answering. */
 export interface RegionLoss extends Outage {
   kind: "regionLoss";
   region: number;
+}
+
+/** Every client group sends `factor` times as much. */
+export interface Surge extends Outage {
+  kind: "surge";
+  factor: number;
+}
+
+/** Clients refuse to connect. ACM renews its own, so those never expire. */
+export interface CertificateExpiry extends Outage {
+  kind: "certificateExpiry";
 }
 
 /** Every region has the same load balancer settings and target size. */
@@ -47,6 +74,7 @@ export interface Stack {
   /** The first one is the main region. */
   regions: readonly Region[];
   target: TargetSize;
+  certificate: "acm" | "imported";
 }
 
 export interface Region {
@@ -100,6 +128,8 @@ export interface LoadBalancer {
   unhealthy_state_routing: MinimumHealthy;
   /** With fewer healthy targets than this, the zone leaves DNS. */
   dns_failover: MinimumHealthy;
+  /** From a node dying to its address leaving DNS, in seconds. */
+  nodeFailover: number;
   /** How long clients keep the load balancer's addresses, in seconds. */
   dnsTtl: number;
   connectTimeout: number;
@@ -119,7 +149,12 @@ export interface HealthCheck {
   HealthyThresholdCount: number;
 }
 
-export const REASONS = ["timedOut", "refused", "targetFull"] as const;
+export const REASONS = [
+  "timedOut",
+  "refused",
+  "targetFull",
+  "certificate",
+] as const;
 export type Reason = (typeof REASONS)[number];
 
 /** A decision, with the setting that caused it and that setting's value. */
@@ -134,7 +169,8 @@ export interface TimelineEvent {
     | "recordWithdrawn"
     | "recordRestored"
     | "endpointUnhealthy"
-    | "endpointHealthy";
+    | "endpointHealthy"
+    | "capacityExceeded";
   region: number;
   /**
    * The load balancer node it is about, numbered across regions. Null when it
@@ -169,6 +205,8 @@ export interface Result {
   errorRate: number;
   /** The worst single second. */
   peakErrorRate: number;
+  /** Why none of the failures can happen to this stack, or null if one can. */
+  cannotHappen: string | null;
   /** Successful requests only. Null when there were none. */
   latencyMs: { p50: number; p95: number; p99: number } | null;
   /** From the first failure to the first routing change about what failed. */
@@ -180,5 +218,10 @@ export interface Result {
   failedPerStep: Record<Reason, Uint32Array>;
   /** In the order traffic crosses them. */
   links: Link[];
+  /**
+   * Requests that failed at a load balancer node and never reached a target.
+   * Index with `step * nodes + node`.
+   */
+  stopped: Uint32Array;
   events: TimelineEvent[];
 }

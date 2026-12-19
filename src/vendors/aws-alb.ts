@@ -3,6 +3,8 @@ import type { Behaviour } from "./behaviour.ts";
 
 const DOCS = "https://docs.aws.amazon.com/elasticloadbalancing/latest";
 const TARGET_HEALTH = `${DOCS}/application/load-balancer-target-groups.html`;
+const NODE_CHECKS =
+  "https://aws.amazon.com/blogs/networking-and-content-delivery/rapidly-recover-from-application-failures-in-a-single-az";
 const HEALTH_CHECKS = `${DOCS}/application/target-group-health-checks.html`;
 
 export const ALB_DEFAULTS: LoadBalancer = {
@@ -17,6 +19,7 @@ export const ALB_DEFAULTS: LoadBalancer = {
   },
   unhealthy_state_routing: { count: 1, percentage: "off" },
   dns_failover: { count: 1, percentage: "off" },
+  nodeFailover: 30,
   dnsTtl: 60,
   connectTimeout: 10,
   idleTimeout: 60,
@@ -101,6 +104,12 @@ export const ALB_BEHAVIOUR: readonly Behaviour[] = [
     rule: "A health check takes as long as a normal request and waits in the same queue.",
     label: "approximated",
     source: HEALTH_CHECKS,
+    checkedOn,
+  },
+  {
+    rule: "When a zone is lost, its address leaves DNS after 30 s. AWS says Route 53 checks every node and removes a dead one, but not how fast.",
+    label: "approximated",
+    source: NODE_CHECKS,
     checkedOn,
   },
 ];
