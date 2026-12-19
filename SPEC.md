@@ -1,12 +1,16 @@
 # sim.loadbeam.io: v0.1 specification
 
-Status: approved 2026-12-19. Vendor facts checked 2026-12-19.
+Status: approved 2026-12-19, revised the same day for AWS first and the
+cockpit interface. Vendor facts checked 2026-12-19.
 
 ## 1. What it is
 
 A browser simulator that lets infrastructure engineers break a load balancer
-configuration before production does. Pick a topology, a load balancer and a
-failure, then see who gets errors, for how long, and which setting caused it.
+configuration before production does. They describe the stack they run today and
+the one they are considering, set a goal, and run the same failures against both.
+Then they tune until the proposed stack meets the goal, or learn that it cannot.
+
+It starts with AWS, modelled properly, then grows to other vendors (section 11).
 
 It runs entirely in the browser: no backend, no API calls, no accounts, no
 tracking.
@@ -17,13 +21,12 @@ says so.
 
 ### A successful v0.1
 
-An engineer who has never seen the site can, within 60 seconds and without
-reading docs:
+An engineer who has never seen the site can, without reading docs:
 
-1. Run a preset failure.
-2. Compare two configurations under the same traffic and failure.
-3. Name the setting that made the difference.
-4. Send a colleague a link that reproduces the same result.
+1. Run the example and see a failure play within 60 seconds.
+2. Describe their own stack in about two minutes.
+3. Turn a missed goal into a met one, and name the setting that did it.
+4. Leave with a list of changes, and a link that reproduces the result.
 
 ## 2. Scope
 
@@ -31,14 +34,16 @@ reading docs:
 |---|---|
 | Topologies | Single-AZ, multi-AZ, multi-region, global anycast |
 | Global routing | Route 53, AWS Global Accelerator |
-| Regional load balancers | AWS ALB, AWS NLB, Envoy |
-| Failures | Target crash, slow target, AZ loss, region loss, traffic spike |
-| Main view | A/B comparison |
-| Output | Metrics, charts, per-target load, cause timeline, share link |
+| Regional load balancers | AWS ALB, AWS NLB |
+| Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, the main region is lost, traffic doubles, an imported certificate expires |
+| Regions | One or two per stack in the interface; the engine supports four |
+| Main view | One-screen cockpit comparing two stacks, Today and Proposed |
+| Import | Simple Terraform files, read in the browser |
+| Output | Metrics, traffic flow, outage plot, cause timeline, share link, Markdown summary |
 
-**Not in v0.1:** multi-cloud, hybrid, Google Cloud, Azure, Cloudflare, NGINX,
-HAProxy, F5, drag-and-drop topologies, Terraform export, cost estimates,
-connection draining, retries, Envoy zone-aware routing, saved accounts.
+**Not in v0.1:** anything outside AWS, security groups, attacks, WAF, retries,
+multi-cloud, hybrid, drag-and-drop topologies, Terraform export, cost estimates,
+connection draining, saved accounts. Section 11 says when most of these arrive.
 
 Regional topologies (single-AZ, multi-AZ) have no global layer. Multi-region
 uses Route 53. Global anycast uses Global Accelerator.
@@ -63,14 +68,8 @@ Every behaviour in the product carries one of two labels, shown in the UI:
 | NLB | Cross-zone | Off |
 | Route 53 | Check interval / failure threshold | 30 s / 3 |
 | Global Accelerator | Check interval / threshold | 30 s / 3, **unused in v0.1**, see 3.2 |
-| Envoy | Panic threshold | 50% |
-| Envoy | Outlier: consecutive 5xx | 5 |
-| Envoy | Outlier: sweep interval / base ejection | 10 s / 30 s |
-| Envoy | Outlier: max ejected | 10%, but always at least one host |
-
-Envoy has no active health checks or outlier detection until they are
-configured. The Envoy profile starts with outlier detection on and active
-checks off, and the UI states that this is our choice, not an Envoy default.
+| ALB | Routing failover: `unhealthy_state_routing.minimum_healthy_targets` | count 1, percentage off |
+| ALB | DNS failover: `dns_failover.minimum_healthy_targets` | count 1, percentage off |
 
 The Route 53 TTL has no default. We start at 60 s, which AWS describes as
 typical for failover.
@@ -92,10 +91,21 @@ typical for failover.
    offer accelerator check settings here, because changing them does nothing.
 7. **Global Accelerator with no healthy endpoints** sends traffic to all
    endpoints in the group.
-8. **Envoy panic mode.** Below the threshold, Envoy ignores health and uses all
-   hosts.
-9. **Envoy outlier ejection** lasts the base time multiplied by the number of
-   times the host has been ejected.
+8. **ALB routing failover.** When healthy targets fall below the threshold, a
+   node sends traffic to all its targets, healthy or not. If count and
+   percentage are both set, breaching either triggers it.
+9. **ALB DNS failover.** When healthy targets in a zone fall below its own
+   threshold, that zone's nodes leave DNS, and clients may keep the old address
+   for up to 60 s. If every zone is unhealthy, traffic goes to all of them.
+10. **Threshold scope and order.** With cross-zone on, thresholds count targets in
+    all zones. With it off, they count each zone alone. The DNS threshold must be
+    at least the routing threshold, so the UI rejects any other combination.
+
+11. **Certificates ACM issued renew themselves.** Imported ones do not, so only an
+    imported certificate can expire here.
+12. **An expired certificate does not trigger failover.** Clients refuse to
+    connect, but Route 53 HTTPS checks do not validate certificates. Target
+    health is unaffected, so Global Accelerator does not move traffic either.
 
 ### 3.3 To confirm before coding the rule
 
@@ -106,6 +116,7 @@ a source, or it ships labelled "approximated":
 - NLB flow hash inputs.
 - How long Global Accelerator takes to move traffic after health changes.
 - What happens to open connections when Global Accelerator changes endpoint.
+- How long a load balancer node in a lost zone stays in DNS.
 
 ## 4. Simulation engine
 
@@ -134,63 +145,134 @@ dependencies. It runs in a Web Worker.
 | Crash | Connections fail immediately or hang until timeout, selectable |
 | Slow target | Service time multiplied by a factor |
 | AZ / region loss | All targets and load balancer nodes there stop responding |
+| Failure window | Every failure has a start and an optional end, so recovery is simulated too |
 | Health probe | Occupies the same queue as real traffic, so overload can fail probes |
 | Network | Fixed round-trip table between regions, plus small jitter |
 
 Probes sharing the queue is deliberate: it lets overload cascade.
 
-### 4.3 Limits
+A request passes through an ordered list of stages, and traffic comes from a list
+of client groups. v0.1 has only the stages and groups AWS needs. Section 11 adds
+more of both, so neither list may be hard-coded.
+
+### 4.3 Speed
+
+A change must feel live, and one change means up to 14 runs: seven failures on
+two stacks. So:
+
+- **While dragging,** only the selected failure on the changed stack reruns, with
+  fewer sampled requests. The plot updates within 100 ms.
+- **On release,** every failure reruns at full size, selected one first. The
+  scorecard is complete within 2 s on the CI runner.
+- **A newer change cancels older work.** Results never arrive out of order.
+- The unchanged stack is never rerun.
+
+### 4.4 Limits
 
 Maximum 4 regions, 3 zones per region, 60 targets, 20 simulated minutes. The
 engine rejects anything larger with a specific message.
 
-### 4.4 Results
+### 4.5 Results
 
 Per side: total and failed requests, error rate, p50 / p95 / p99, time to
 detection, time to recovery, peak error rate, and load per target.
+
+Every failed request has one reason: timed out, connection refused, or target
+full. Results break failures down by reason.
+
+A failure **meets the goal** when recovery time is within the user's limit. One
+that cannot happen to a stack counts as met, and says why. The share of a month's
+error budget used comes from failed requests, normal traffic and the availability
+target. When a stack does not recover, the result is the time until the budget
+runs out.
+
+For drawing, each side also reports, per time step, the traffic and failures on
+every link in the topology and for every client and target row.
 
 - **Time to detection:** from the failure to the first routing change it causes.
 - **Time to recovery:** from the failure until the error rate stays under 1% for
   30 s. If it never does, the result reads "Did not recover".
 
-### 4.5 Cause timeline
+### 4.6 Cause timeline
 
 The engine emits a structured event for every decision that changes routing:
-probe failed, target removed, record withdrawn, panic entered, fail-open
-entered, host ejected, capacity exceeded. Each names its target, the setting
+probe failed, target removed, target returned, record withdrawn, record restored,
+routing failover entered, fail-open entered, capacity exceeded. Each names its target, the setting
 responsible and its value. The UI writes sentences from these events and never
 infers a cause on its own.
 
 ## 5. Interface
 
-1. **First visit** opens on a finished run, not an empty form: region loss,
-   Route 53 (A) against Global Accelerator (B).
-2. **A and B sit side by side**, with differing settings highlighted.
-3. **One shared clock.** Scrubbing moves both topologies, charts and timelines
-   together.
-4. **Presets come first.** Detailed settings are one click away.
-5. **Settings use vendor names**, such as `UnhealthyThresholdCount`, with a
-   plain explanation and a docs link.
+Agreed from a working prototype on 2026-12-19, kept as
+`docs/cockpit-prototype.html`. It shows layout and behaviour only. Its model is
+simplified, and none of its code is reused without tests.
 
-On phones, A and B stack and the metrics lead.
+Everything happens on one screen that never scrolls as a page:
+
+| Area | Holds |
+|---|---|
+| Top | The result as a headline, the goal, Finish |
+| Left | Customers and traffic, then Today and Proposed side by side |
+| Centre | Live topology for Today above Proposed, with the settings that matter |
+| Right | Every failure with a pass or miss for each stack, and a fix to try |
+| Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
+
+**Start.** An example is loaded and traffic is already drawn. Proposed copies
+Today, so users enter only what they would change, and differences are
+highlighted. A stack can also come from an example or pasted Terraform. The
+interface says what it read and what it could not, and warns against pasting state
+files, which can contain secrets.
+
+**Run.** The selected failure plays on both stacks on one clock. The headline
+states the finding from the results, never from fixed text.
+
+**Tune.**
+
+1. Settings that can change the selected failure sit above the Proposed diagram.
+   They use vendor names, with a plain explanation and a docs link. Dragging one
+   reruns as it moves (section 4.3).
+2. A dashed outline shows the outage before the change. A dotted line marks the
+   goal.
+3. Every failure is rechecked, so a fix that breaks something else is visible.
+4. A missed failure offers one change that fixes it. The change is found by
+   simulating, so it always works in the model. If none works, it says so.
+5. Each settled change is saved as an attempt with its score and target count.
+   Selecting one restores it.
+6. Clicking a target, zone or region breaks it on both stacks, and clicking again
+   brings it back, even partway through a run.
+
+**Finish.** A summary lists what to change, what still misses, and the target
+count of both stacks. It copies as Markdown and as a share link.
+
+Rules for drawing:
+
+- Ribbon width is requests per second and colour is the outcome.
+- Only components in the traffic path are drawn in it. Global Accelerator is;
+  Route 53 is not, because it only answers lookups.
+- Failure is the only loud colour. Failure reasons also differ by pattern and
+  label.
+- No metric tiles, gauges, tours or decorative animation.
+
+Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 
 **Accessibility:** WCAG 2.2 AA, full keyboard use, no meaning carried by colour
-alone, a table for every chart, reduced motion respected.
+alone, a table for every chart. Under reduced motion, nothing plays by itself.
 
-### 5.1 Presets
+### 5.1 Examples
 
-| Preset | A | B | Shows |
-|---|---|---|---|
-| Lose a region | Route 53 | Global Accelerator | DNS caching delays recovery |
-| The third region | 3 regions at 70% | 3 regions at 60% | Surviving regions can overload |
-| Uneven zones | NLB, cross-zone off | NLB, cross-zone on | Small zones get overloaded |
-| Most hosts down | Envoy, panic 50% | Envoy, panic 0% | Panic mode trades errors for spread |
-| One dead target | ALB, defaults | ALB, 5 s checks | Interval drives error time |
-| One slow target | ALB, round robin | ALB, least outstanding | Algorithm choice under a slow host |
+Examples fill in both stacks and select a failure. Each one teaches one thing.
+
+| Example | Today | Proposed | Failure | Shows |
+|---|---|---|---|---|
+| First visit | One region | Two regions, Global Accelerator | Lose the main region | What a second region buys |
+| DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose the main region | DNS caching delays recovery |
+| Uneven zones | NLB, cross-zone off | NLB, cross-zone on | Traffic doubles | Small zones get overloaded |
+| Most targets down | ALB, defaults | ALB, routing and DNS failover at 50% | Most targets fail | Using dead targets trades errors for spread |
+| Slow target | ALB, round robin | ALB, least outstanding | One target slows down | Algorithm choice under a slow host |
 
 ### 5.2 Share links
 
-The scenario lives in the URL fragment as `#v1.<payload>`, so it is never sent
+Both stacks, customers, goal and selected failure live in the URL fragment as `#v1.<payload>`, so it is never sent
 to the server. Links are untrusted input: maximum 4 KB, parsed against a strict
 schema, range-checked, unknown fields rejected, never rendered as HTML. An
 invalid link shows what is wrong and loads the default scenario.
@@ -210,11 +292,18 @@ Defaults apply unless stated. These run in CI.
 | 5 | Same as 4, cross-zone on | All targets equal, within 5% |
 | 6 | Route 53, region loss, TTL 60 s, all clients obey TTL | Withdrawn at 60 to 95 s (three checks plus timeout); no client uses it after 155 s |
 | 7 | 3 equal regions at 70%, lose one | Survivors are offered 105% of capacity |
-| 8 | Envoy, active checks on, 6 of 10 hosts down, panic 50% | Panic entered; about 60% of requests fail |
-| 9 | Same as 8, 4 of 10 down | No panic; errors stop once hosts are marked down |
-| 10 | Envoy, outlier detection only, 4 of 10 down, max 10% | No more than one host ejected at a time |
+| 8 | ALB, 6 of 10 targets refuse connections, routing and DNS failover at 50% | Routing failover entered; about 60% of requests fail |
+| 9 | Same as 8, 4 of 10 targets | No routing failover; errors stop once targets are removed |
+| 10 | ALB, a removed target recovers | Returns after five passing checks, 120 to 150 s later |
 | 11 | ALB, every target unhealthy | Fail-open event; traffic reaches all targets |
 | 12 | Malformed, oversized or out-of-range share link | Rejected safely with a specific message |
+| 13 | Any scenario | Failures by reason add up to total failures; traffic into every stage equals traffic out |
+| 14 | DNS failover threshold set below the routing threshold | Rejected with a message naming both settings |
+| 15 | Imported certificate expires, two healthy regions | Every request fails in both; no failover event |
+| 16 | Same as 15 with an ACM-issued certificate | Reported as unable to happen; goal met |
+| 17 | Suggested fix applied to a missed failure | That failure meets the goal at full sample size |
+| 18 | Hostile or malformed Terraform pasted | Nothing executes or leaves the page; unread settings are listed |
+| 19 | Keyboard only: start, run, tune, restore an attempt, finish | Completes |
 
 ## 7. Engineering
 
@@ -229,7 +318,7 @@ Defaults apply unless stated. These run in CI.
 ```
 src/engine/     simulation, no imports from ui/
 src/vendors/    one profile per product: defaults, sources, dates, labels
-src/scenarios/  presets and share-link encoding
+src/scenarios/  examples, share links and Terraform import
 src/ui/         React interface
 tests/          acceptance tests, numbered as in section 6
 ```
@@ -239,8 +328,8 @@ scripts, styles, images and worker allowed, and `connect-src 'none'`. No inline
 scripts. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI.
 
 **Budgets, enforced in CI:** under 150 KB of gzipped JavaScript, Lighthouse
-performance 95+, default scenario under 1 s on the CI runner, and no main-thread
-task over 50 ms while simulating.
+performance 95+, the speeds in section 4.3, and no main-thread task over
+50 ms while simulating.
 
 ## 8. Release and deployment
 
@@ -266,8 +355,10 @@ deployment.
 Each ends with a local review.
 
 1. **Foundation:** Claude Code rules, CI, security headers, empty page live.
-2. **Engine:** simulation, five vendor profiles, acceptance tests 1 to 11.
-3. **Interface:** A/B view, presets, timeline, share links, test 12.
+2. **Engine:** simulation, four AWS profiles, acceptance tests 1 to 11 and 13
+   to 17.
+3. **Interface:** the cockpit, Terraform import, share links, Markdown summary,
+   tests 12, 18 and 19.
 4. **Hardening:** performance, accessibility, security review, `v0.1.0`.
 
 ## 10. Decisions
@@ -276,6 +367,22 @@ Each ends with a local review.
 |---|---|
 | Visibility and licence | Decided: public, Apache-2.0, so engineers can check and correct vendor rules |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
+| Interface | Decided: one-screen cockpit, Today against Proposed |
+| First vendor | Decided: AWS only for v0.1. Envoy moves to v0.3 |
+
+## 11. After v0.1
+
+Each version keeps the rules in section 3: every behaviour has a source, or it is
+labelled approximated. Contents may change; the order should not.
+
+| Version | Adds | New to the engine |
+|---|---|---|
+| v0.2 | More AWS scenarios: attacks, AWS WAF, retries, security groups | A hostile client group, a filtering stage, repeat attempts |
+| v0.3 | Other load balancers and clouds: Envoy, NGINX, HAProxy, Google Cloud, Azure, Cloudflare, then multi-cloud | Vendor profiles, several clouds in one topology |
+| v0.4 | Edge and appliances: Akamai, Palo Alto NGFW, F5, AWS Gateway Load Balancer, then hybrid | Stateful inspection stages, appliance pairs, links to a data centre |
+
+Appliance and edge vendors publish less about internal behaviour than the clouds
+do, so more of v0.4 is likely to be approximated.
 
 ## Sources
 
@@ -284,7 +391,7 @@ Each ends with a local review.
 - NLB health checks: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html
 - Route 53 health: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html
 - Route 53 thresholds: https://docs.aws.amazon.com/Route53/latest/APIReference/API_HealthCheckConfig.html
+- ACM imported certificates: https://docs.aws.amazon.com/acm/latest/userguide/import-certificate.html
 - DNS caching and TTL: https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/route-53-request-routing.html
 - Global Accelerator health: https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html
-- Envoy panic threshold: https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/panic_threshold
-- Envoy outlier detection: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/cluster/v3/outlier_detection.proto
+- ALB target group health: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html

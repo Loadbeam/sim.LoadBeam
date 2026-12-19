@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loadbeam cockpit</title>
+<meta name="claude:search" content="Interactive one-screen cockpit mock-up for a cloud resilience simulator. Two stacks are set up on the left, live traffic flows in the middle, a scorecard of six failures sits on the right, and a bottom deck runs, pauses and scrubs time, keeps a history of attempts and finishes with a summary.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Red+Hat+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#101114);--ink:light-dark(#111214,#f1f1ee);--soft:light-dark(#5c5f66,#a6a9b0);--line:light-dark(#d9dade,#34363c);
+--empty:light-dark(#f1f1f3,#1b1d21);--blue:light-dark(#86a1ef,#4c66c9);--gold:light-dark(#ffdc73,#a98719);--fail:light-dark(#d3123f,#ff4667);--focus:light-dark(#2b50d8,#8fa6ff);--hit:light-dark(#fff0b8,#4a3c08)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.wrap{max-width:1480px;margin:auto;padding:0 max(16px,3vw)}
+</style></head>
+<body>
+<style>
+html,body{height:100%}body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100dvh;font-size:15px;overflow:hidden}
+header{display:flex;gap:6px 26px;align-items:center;flex-wrap:wrap;padding:7px 16px;border-bottom:2px solid var(--ink)}
+header b{font:700 1.15rem "Barlow Semi Condensed",sans-serif}
+h1{font:700 1.45rem/1.1 "Barlow Semi Condensed",sans-serif;margin:0;flex:1;min-width:12em}
+.go{background:var(--ink);color:var(--bg);font-weight:600;min-height:40px;padding:0 18px}.go:disabled{opacity:.35;cursor:default}
+.ln{min-height:32px;text-decoration:underline;text-underline-offset:4px;font-weight:500}
+.goal{display:flex;gap:6px;align-items:baseline;font-size:.9375rem;white-space:nowrap}
+input,select{font:600 .9rem Barlow,system-ui,sans-serif;color:inherit;background:transparent;border:0;border-bottom:2px dotted var(--ink);border-radius:0;padding:2px 1px;min-height:26px;max-width:100%}
+select{appearance:none;width:100%;text-overflow:ellipsis;cursor:pointer;padding-right:14px;background:linear-gradient(45deg,#0000 50%,currentColor 50%) right 5px center/4px 4px no-repeat,linear-gradient(-45deg,#0000 50%,currentColor 50%) right 1px center/4px 4px no-repeat}select option{background:var(--bg);color:var(--ink)}
+input[type=number]{width:4.6em;font-family:"Red Hat Mono",monospace;font-size:.85rem;appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{display:none}
+#views{display:none}
+main{display:grid;grid-template-columns:318px minmax(0,1fr) 316px;min-height:0}
+main>section{overflow-y:auto;padding:10px 16px 16px;min-height:0}
+h2{font:700 1.1rem/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 4px}
+.note{font-size:.8125rem;color:var(--soft);line-height:1.35}
+</style>
+<header><b>Loadbeam</b><h1 id="h" aria-live="polite"></h1><label class="goal" for="goal">Goal: recover within <input type="number" id="goal" min="1" max="300" style="width:3em"> s</label><button class="ln" id="finish" hidden>Finish</button></header>
+<nav id="views" aria-label="Panels"><button data-v="set">Stacks</button><button data-v="live">Live</button><button data-v="fails">Failures</button></nav>
+<style>
+#set{border-right:1px solid var(--line)}#fails h2{padding-top:0}#fails{border-left:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+#set td,#set th{padding:2px 8px 2px 0;text-align:left;font-weight:400;border-top:1px solid var(--line);height:33px}
+#set th[scope=row]{width:37%;color:var(--soft);font-size:.8125rem;line-height:1.2}
+#set .sec th,#set .sec td{font:700 1rem "Barlow Semi Condensed",sans-serif;border:0;padding-top:10px;height:auto;color:var(--ink);vertical-align:bottom}
+#set td.same input,#set td.same select{color:var(--soft);font-weight:400;border-bottom-color:var(--line)}#set td.diff{background:var(--hit);padding-left:5px}
+.cust{display:flex;gap:8px;align-items:center}.cust select{width:9.2em}.x{min-width:24px;min-height:28px;color:var(--soft)}
+.read{display:block;margin:2px 0 4px}
+#live{display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);padding:0!important;overflow:hidden!important}
+.pane{display:grid;grid-template-rows:auto minmax(0,1fr);padding:8px 18px 4px;min-height:0}.pane+.pane{border-top:1px solid var(--line)}
+.ph{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;min-height:28px}.ph h2{margin:0}.ph .st{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}.ph .st.bad{color:var(--fail)}
+.tune{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline}.tune label,.tune span.k{display:inline-flex;gap:6px;align-items:baseline;font-size:.8125rem;color:var(--soft);white-space:nowrap}.tune select{width:auto;color:var(--ink)}
+.num{font:600 .9rem "Red Hat Mono",monospace;color:var(--ink);border-bottom:2px dotted var(--ink);cursor:ew-resize;touch-action:pan-y;user-select:none;padding:3px 2px 1px}.num:hover,.num.drag{border-bottom-style:solid}
+.fl{min-height:0;position:relative}.fl canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.fail{display:block;width:100%;text-align:left;padding:7px 8px;margin-inline:-8px;width:calc(100% + 16px);border-top:1px solid var(--line)}
+.fail[aria-pressed=true]{background:var(--hit)}.fail:hover:not([aria-pressed=true]){background:var(--empty)}
+.fail strong{display:block;font-weight:600;line-height:1.25;margin-bottom:2px}
+.fail .r{display:grid;grid-template-columns:4.6em 1em minmax(0,1fr);gap:0 5px;font-size:.8125rem;line-height:1.4}.fail .r span:first-child{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fail i{font-style:normal;font-weight:600}.fail i.bad{color:var(--fail)}
+.fix{font-size:.8125rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-align:left;padding:0 0 7px;line-height:1.35}.fixed{background:var(--hit);margin-inline:-8px;padding-inline:8px}
+</style>
+<main><section id="set" aria-label="Stacks"></section>
+<section id="live" aria-label="Live traffic"><div class="pane"><div class="ph"></div><div class="fl"><canvas role="img"></canvas></div></div><div class="pane"><div class="ph"></div><div class="fl"><canvas role="img"></canvas></div></div></section>
+<section id="fails" aria-label="Failures"></section></main>
+<style>
+#deck{border-top:2px solid var(--ink);background:var(--empty);display:grid;grid-template-columns:318px minmax(0,1fr) 316px}
+#deck>div{padding:10px 16px 10px;min-width:0}#tl{padding-inline:18px!important}#att{border-left:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#play{min-width:104px;font-size:1.0625rem}.ctl .sq{min-height:40px;min-width:40px;border:2px solid var(--ink);font-weight:600;padding:0 8px}
+#now{font:600 1.5rem/1 "Red Hat Mono",monospace;margin-top:10px;display:block;font-variant-numeric:tabular-nums}
+#cap{margin:4px 0 0;font-size:.8125rem;color:var(--soft);line-height:1.35}
+#track{display:block;width:100%;height:104px;cursor:crosshair;touch-action:pan-y}
+#say{margin:4px 0 0;font-size:.9375rem;line-height:1.3}
+#att h2{display:flex;justify-content:space-between;align-items:baseline}
+#list{list-style:none;margin:0;padding:0;max-height:112px;overflow-y:auto}
+#list button{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;width:100%;text-align:left;font-size:.8125rem;padding:4px 6px}#list button:hover{background:var(--line)}#list button[aria-current=true]{background:var(--ink);color:var(--bg)}#list span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+dialog{border:2px solid var(--ink);background:var(--bg);color:var(--ink);padding:20px 22px;width:min(660px,94vw);max-height:90vh}dialog::backdrop{background:#0008}dialog h2{font-size:1.6rem;line-height:1.1;margin-bottom:8px}dialog p{margin:0 0 10px;color:var(--soft)}dialog td,dialog th{padding:5px 10px 5px 0;text-align:left;border-bottom:1px solid var(--line);font-weight:400}dialog h3{font:700 1.1rem "Barlow Semi Condensed",sans-serif;margin:14px 0 2px}
+textarea{width:100%;height:240px;font:400 .85rem/1.45 "Red Hat Mono",monospace;background:var(--empty);color:var(--ink);border:0;padding:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:12px}
+@media(max-width:1120px){#views{display:flex;gap:22px;padding:0 16px;border-bottom:1px solid var(--line)}#views button{min-height:40px;font-weight:500;color:var(--soft);border-bottom:3px solid transparent}#views button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
+main{grid-template-columns:minmax(0,1fr)}main>section{display:none;border:0!important}body[data-v=set] #set,body[data-v=fails] #fails{display:block}body[data-v=live] #live{display:grid}
+#deck{grid-template-columns:auto minmax(0,1fr)}#att{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}#list{max-height:58px}}
+@media(min-width:1121px){body{grid-template-rows:auto minmax(0,1fr) auto}}
+@media(max-width:640px){h1{font-size:1.15rem;flex-basis:100%;order:3}header{padding:5px 14px}.goal{margin-left:auto;font-size:.8125rem}#deck{grid-template-columns:minmax(0,1fr)}#deck>div{padding:7px 14px}#xport{display:flex;gap:14px;align-items:center;padding-bottom:0!important}#now{margin:0;font-size:1.2rem}#cap,#att{display:none}#track{height:80px}#say span{display:none}body[data-v=live] #live{overflow-y:auto!important;grid-template-rows:auto auto}.fl{height:190px}#finish{order:2}.pane{padding:6px 14px 2px}.num,select,input{font-size:1rem}#set td,#set th{height:42px}}
+</style>
+<div id="deck"><div id="xport"><div class="ctl"><button class="go" id="play"></button><button class="sq" id="back" aria-label="Back to the start">↺</button><button class="sq" id="speed" aria-label="Playback speed"></button></div><span id="now"></span><p id="cap"></p></div>
+<div id="tl"><canvas id="track" role="slider" tabindex="0" aria-label="Time" aria-valuemin="-30" aria-valuemax="299"></canvas><p id="say"></p></div>
+<div id="att"><h2>Attempts</h2><ul id="list"></ul></div></div>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Read a stack from Terraform</h2><p>Paste .tf files, not state files, which can contain secrets. Everything is read in this page and nothing is uploaded.</p><textarea id="tf" spellcheck="false" aria-label="Terraform"></textarea><div class="row"><button class="go" id="read">Read stack</button><button class="ln" id="sample">Use a sample</button><button class="ln" data-close>Cancel</button></div></dialog>
+<dialog id="end" aria-labelledby="et"></dialog>
+<span id="probe" hidden></span>
+<script>
+{
+const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)],esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sum=a=>a.reduce((x,y)=>x+y,0),range=n=>[...Array(n).keys()];
+const T0=-30,T1=300,DT=3,N=(T1-T0)/DT,TM=i=>T0+(i+.5)*DT;
+const rnd=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},R0=rnd(5),PH=range(90).map(()=>R0()),CK=range(16).map(()=>R0());
+const LOC={use:['US East',40.7,-74],usw:['US West',37.4,-122],ca:['Canada',43.6,-79.4],br:['Brazil',-23.5,-46.6],eu:['Western Europe',50.1,8.7],uk:['UK and Ireland',51.5,-.1],ind:['India',19,72.8],sg:['Southeast Asia',1.35,103.8],jp:['Japan',35.7,139.7],au:['Australia',-33.9,151.2]};
+const REG={'us-east-1':[38.9,-77.4],'us-east-2':[40,-83],'us-west-2':[45.8,-119.7],'ca-central-1':[45.5,-73.6],'sa-east-1':[-23.5,-46.6],'eu-west-1':[53.3,-6.3],'eu-central-1':[50.1,8.7],'ap-south-1':[19,72.8],'ap-southeast-1':[1.35,103.8],'ap-northeast-1':[35.7,139.7],'ap-southeast-2':[-33.9,151.2]};
+const km=(a,b)=>{const r=Math.PI/180,h=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(h))},rtt=(l,r)=>Math.round((km(LOC[l].slice(1),REG[r])/100*1.5+4)/5)*5||5;
+const FAIL={target:['One target crashes','Only the load balancer’s health checks matter here. Until they notice, it keeps sending a share of requests to the dead target.'],
+az:['Lose an availability zone','Requests fail while the load balancer’s node in that zone leaves DNS. After that, the question is whether the remaining zones can carry the load.'],
+region:['Lose the main region','With one region there is nowhere to go. With two, the time to recover is how long it takes to notice, plus how long clients keep the old address.'],
+spike:['Traffic doubles','No health check helps here. Either the targets have room or they do not.'],
+cert:['Certificate expires','Every client refuses to connect, but Route 53’s HTTPS checks do not validate certificates, so nothing fails over. ACM renews certificates it issued, not ones you imported.'],
+sg:['Security group blocks targets','The load balancer can no longer reach its targets in the main region, so this looks like a regional outage even though everything is running.']};
+const base={name:'Today',entry:'simple',r1:'us-east-1',r2:'',az:2,tpz:4,cap:220,lb:'alb',iv:30,th:2,ttl:60,r53:30,cert:'imported',sg:'yes'};
+const PAT={one:['Single region web app',base],two:['Two regions, Global Accelerator',{...base,entry:'ga',r2:'us-west-2',tpz:5}],dns:['Two regions, Route 53 failover',{...base,entry:'r53',r2:'us-west-2',tpz:5}],nlb:['Single region behind NLB',{...base,lb:'nlb',az:3,tpz:2}]};
+
+let Q={loc:[['use',500],['usw',250],['eu',250]],peak:1.3,goal:60,slo:99.9,on:Object.keys(FAIL),A:{...base},ov:{name:'Proposed',entry:'ga',r2:'us-west-2',tpz:5},view:'s',sel:'region',t:-30,read:['',''],tries:[],cur:-1,sp:1};
+const side=k=>k?{...Q.A,...Q.ov}:Q.A,regs=s=>s.r2&&s.r2!==s.r1?[s.r1,s.r2]:[s.r1];
+const near=(l,rs)=>[...rs].sort((a,b)=>km(LOC[l].slice(1),REG[a])-km(LOC[l].slice(1),REG[b]));
+function sim(s,f){
+ const rs=regs(s),L=Q.loc.map(([l,q])=>[near(l,rs).map(r=>rs.indexOf(r)),q*Q.peak]),q0=rs.map((_,r)=>sum(L.filter(x=>x[0][0]===r).map(x=>x[1]))),m=q0.indexOf(Math.max(...q0)),nt=s.az*s.tpz,to=s.lb==='nlb'?10:5,xz=s.lb==='alb';
+ const D=range(nt).map(i=>f==='region'||f==='sg'||f==='az'&&i<s.tpz||f==='target'&&!i),mark=D.map((d,i)=>d?PH[i]*s.iv+(s.th-1)*s.iv+to:1e9),mm=Math.max(...mark.map((x,i)=>D[i]?x:0)),all=f==='region'||f==='sg',two=rs.length>1;
+ const wd=CK.map(p=>p*s.r53+2*s.r53+4).sort((a,b)=>a-b)[13],stay=t=>!all||!two||t<0||s.entry==='simple'?1:s.entry==='ga'?(t<mm+2?1:0):t<wd?1:Math.max(0,1-(t-wd)/Math.max(1,s.ttl));
+ const fr=range(N).map(n=>{const t=TM(n),k=f==='spike'&&t>=0?2:1,c0=stay(t),G=[],q=rs.map(()=>0);
+  L.forEach(([o,w],g)=>{const h=o[0];[[h,h===m?c0:1],[o[1],h===m?1-c0:0]].forEach(([r,p])=>{if(p>0&&r!==undefined){G.push([g,r,w*k*p]);q[r]+=w*k*p}})});
+  const Z=rs.map(()=>range(s.az).map(()=>({k:0,bad:0}))),bs=rs.map((_,r)=>{const dead=i=>r===m&&t>=0&&D[i],gone=f==='cert'&&t>=0||f==='region'&&r===m&&t>=0;if(!q[r]||gone)return gone?1:0;
+   const node=f==='az'&&r===m&&t>=0?(t<mm?1:Math.max(0,1-(t-mm)/60))/s.az:0,Y=q[r]*(1-node),ok=i=>r!==m||mark[i]>t,zi=i=>Math.floor(i/s.tpz);let pools=xz?[range(nt)]:range(s.az).map(z=>range(nt).filter(i=>zi(i)===z)),live=pools.map(p=>p.filter(ok));if(live.some(p=>p.length))pools=live.filter(p=>p.length);
+   let lost=q[r]*node;pools.forEach(p=>{const l=Y/pools.length/p.length;p.forEach(i=>{const b=dead(i)?1:l>s.cap?1-s.cap/l:0,z=Z[r][zi(i)];z.k+=l;z.bad+=l*b;lost+=l*b})});Z[r].forEach(z=>z.bad=z.k?z.bad/z.k:0);return lost/q[r]});
+  const tot=sum(q);return{G,q,Z,bs,tot,fail:sum(q.map((x,r)=>x*bs[r]))}});
+ const bad=fr.map(x=>x.fail/x.tot>.01),l=bad.lastIndexOf(true),failed=sum(fr.map((x,i)=>TM(i)>0?x.fail*DT:0)),bud=sum(Q.loc.map(x=>x[1]))*2592000*(1-Q.slo/100),e=fr[N-1];
+ const na=f==='cert'&&s.cert!=='imported'?(s.cert==='acm'?'Can’t happen. ACM renews it':'No certificate in this stack'):f==='sg'&&s.sg!=='yes'?'No security group in this stack':'';
+ const rec=l<0?0:l===N-1?null:Math.round(TM(l)+DT/2);return{fr,s,rs,m,rec:na?0:rec,failed,bud,end:e.fail/e.tot,rate:e.fail,na,ok:!!na||rec!==null&&rec<=Q.goal}}
+const still=(s,f)=>sim(s,f).ok;
+// Tries real changes, smallest first, and returns the first one that meets the goal.
+function fix(s,f){const alt=Object.keys(REG).filter(r=>r!==s.r1).sort((a,b)=>km(REG[s.r1],REG[a])-km(REG[s.r1],REG[b])).find(r=>km(REG[s.r1],REG[r])>1500),c=[[{cert:'acm'},'use an ACM-issued certificate'],[{iv:10},'check targets every 10 s'],[{iv:5},'check targets every 5 s'],[{r53:10},'check Route 53 every 10 s'],[{r53:10,ttl:20},'10 s Route 53 checks and a 20 s TTL'],...range(12).map(i=>[{tpz:s.tpz+i+1},`run ${s.tpz+i+1} targets per zone`]),[{az:3},'use 3 zones'],[{entry:'ga'},'use Global Accelerator'],[{entry:'ga',iv:10},'Global Accelerator with 10 s checks']];
+ for(const[p,t]of c)if(Object.keys(p).some(k=>s[k]!==p[k])&&(!p.ttl||s.entry==='r53')&&(!p.r53||s.entry==='r53')&&still({...s,...p},f))return[p,t];
+ for(const n of range(12)){const p={entry:'ga',iv:10,r2:s.r2||alt,tpz:s.tpz+n};if(still({...s,...p},f))return[p,`${s.r2?'':'add '+alt+', '}Global Accelerator, 10 s checks${n?`, ${p.tpz} targets per zone`:''}`]}return null}
+const nt=s=>regs(s).length*s.az*s.tpz,pc=x=>x===null?'No capacity':Math.round(x*100)+'%',nf=x=>Math.round(x).toLocaleString('en');
+function caps(s){const a=sim(s,'spike').fr[2],m=a.q.indexOf(Math.max(...a.q)),c=s.az*s.tpz*s.cap;return[a.q[m]/c,s.az>1?a.q[m]/(c*(s.az-1)/s.az):null,regs(s).length>1?a.tot/c:null]}
+
+const O={entry:[['simple','Route 53'],['r53','Route 53 + checks'],['ga','Global Accelerator']],lb:[['alb','ALB'],['nlb','NLB']],cert:[['imported','Imported'],['acm','ACM issued'],['none','None']],sg:[['yes','Yes'],['no','No']],r53:[[30,'30 s'],[10,'10 s']],r1:Object.keys(REG).map(r=>[r,r]),r2:[['','None'],...Object.keys(REG).map(r=>[r,r])]};
+const ROWS=[['sec','Where it runs'],['r1','Main region'],['r2','Second region'],['az','Zones per region',1,3,1],['sec','Stack'],['entry','Entry point'],['lb','Load balancer'],['tpz','Targets per zone',1,30,1],['cap','Requests/s per target',10,100000,10],['cert','Certificate'],['sg','Security groups'],['sec','Health checks'],['iv','Check interval, s',5,300,5],['th','Failures to remove',2,10,1],['r53','Route 53 interval'],['ttl','DNS TTL, s',0,3600,10]];
+const RW=Object.fromEntries(ROWS.filter(r=>r[0]!=='sec').map(r=>[r[0],r])),R53=['r53','ttl'],opt=(a,v)=>a.map(([x,t])=>`<option value="${esc(x)}"${String(x)===String(v)?' selected':''}>${esc(t)}</option>`).join('');
+// The settings that can change the outcome of each failure, offered next to the diagram.
+const TUNE={target:['iv','th'],az:['az','tpz','iv'],region:['r2','entry','iv','th','r53','ttl'],spike:['tpz','cap'],cert:['cert'],sg:['entry','iv','th','r53','ttl']};
+const show=(f,v)=>O[f]?(O[f].find(o=>String(o[0])===String(v))||['',v])[1]:String(v);
+function cell(k,r){const f=r[0],v=side(k)[f],d=k&&f in Q.ov;if(R53.includes(f)&&side(k).entry!=='r53')return'<td><span class="note">Not used</span></td>';
+ return`<td class="${k?(d?'diff':'same'):''}">${O[f]?`<select id="${f}${k}" data-k="${k}" data-f="${f}" aria-label="${r[1]}, ${esc(side(k).name)}">${opt(O[f],v)}</select>`:`<input type="number" id="${f}${k}" data-k="${k}" data-f="${f}" min="${r[2]}" max="${r[3]}" value="${v}" aria-label="${r[1]}, ${esc(side(k).name)}">`}</td>`}
+function panel(){$('#set').innerHTML=`<table><tbody><tr class="sec"><th colspan="2">Customers</th><td style="text-align:right"><span class="note">AWS</span></td></tr>
+${Q.loc.map(([l,q],i)=>`<tr><td colspan="3"><div class="cust"><select id="l${i}" data-l="${i}" aria-label="Customer location">${opt(Object.entries(LOC).map(([a,b])=>[a,b[0]]),l)}</select><input type="number" id="q${i}" data-q="${i}" min="1" max="1000000" value="${q}" aria-label="Requests a second"><span class="note">/s</span>${Q.loc.length>1?`<button class="x" id="x${i}" data-x="${i}" aria-label="Remove ${LOC[l][0]}">✕</button>`:''}</div></td></tr>`).join('')}
+<tr><td colspan="3"><div class="cust"><button class="ln note" id="add"${Q.loc.length>4?' hidden':''}>Add a location</button><label class="note" for="peak" style="margin-left:auto">Peak, times normal</label><input type="number" id="peak" step="0.1" min="1" max="20" value="${Q.peak}" style="width:3em"></div></td></tr>
+<tr class="sec"><td></td>${[0,1].map(k=>`<td>${esc(side(k).name)}</td>`).join('')}</tr><tr><th scope="row">Start from</th>${[0,1].map(k=>`<td><select id="load${k}" data-load="${k}" aria-label="Load a stack into ${esc(side(k).name)}"><option value="">Load…</option><option value="tf">Paste Terraform</option>${k?'<option value="copy">Copy '+esc(Q.A.name)+'</option>':''}${Object.entries(PAT).map(([a,b])=>`<option value="${a}">${b[0]}</option>`).join('')}</select></td>`).join('')}</tr>
+${Q.read.some(Boolean)?`<tr><td colspan="3"><span class="note read">${esc(Q.read.filter(Boolean).join(' '))}</span></td></tr>`:''}
+${ROWS.map(r=>r[0]==='sec'?`<tr class="sec"><th colspan="3">${r[1]}</th></tr>`:`<tr><th scope="row">${r[1]}</th>${cell(0,r)}${cell(1,r)}</tr>`).join('')}</tbody></table>`}
+let res={};const calc=()=>{res={};Object.keys(FAIL).forEach(f=>res[f]=[0,1].map(k=>sim(side(k),f)))};
+const short=x=>x.na?'Can’t happen':!x.failed?'No failed requests':x.rec===null?`Fails ${pc(x.end)} until fixed`:`Recovers in ${x.rec} s`,score=k=>Q.on.filter(f=>res[f][k].ok).length,ran=()=>Q.view==='r';
+function board(){const r=ran();$('#fails').innerHTML=`<h2>Failures</h2><p class="note" style="margin:0 0 6px">${r?'Pick one to watch. All are rechecked as you tune.':'Pick one to watch first. All six run together.'}</p>`+Q.on.map(f=>{const on=f===Q.sel,bad=r&&!res[f][1].ok,fx=bad&&on?fix(side(1),f):null;
+ return`<button class="fail" id="s_${f}" data-s="${f}" aria-pressed="${on}"><strong>${FAIL[f][0]}</strong>${r?[0,1].map(k=>{const x=res[f][k];return`<span class="r"><span>${esc(side(k).name)}</span><i class="${x.ok?'':'bad'}">${x.ok?'✓':'✕'}</i><span>${short(x)}</span></span>`}).join(''):''}</button>${bad&&on?`<div class="fixed">${fx?`<button class="fix" id="fx" data-fix="${f}">Try: ${esc(fx[1])}</button>`:`<p class="note" style="margin:0;padding-bottom:7px">No setting here meets the goal${f==='az'?'. Clients keep the dead zone’s address for up to 60 s':''}.</p>`}</div>`:''}`}).join('')}
+function heads(){const s=side(1),ph=$$('.ph');ph.forEach((p,k)=>{const t=k?`<span class="tune">${TUNE[Q.sel].filter(f=>!R53.includes(f)||s.entry==='r53').map(f=>O[f]?`<label>${RW[f][1]} <select id="t_${f}" data-k="1" data-f="${f}">${opt(O[f],s[f])}</select></label>`:`<span class="k">${RW[f][1]} <span class="num" id="t_${f}" data-n="${f}" tabindex="0" role="spinbutton" aria-label="${RW[f][1]}, ${esc(s.name)}" aria-valuenow="${s[f]}" aria-valuemin="${RW[f][2]}" aria-valuemax="${RW[f][3]}">${s[f]}</span></span>`).join('')}</span>`:'';p.innerHTML=`<h2>${esc(side(k).name)}</h2><span class="note">${nt(side(k))} targets</span><span class="st"></span>${t}`})}
+let C={};const colours=()=>{const p=$('#probe');for(const n of['blue','gold','fail','empty','ink','bg','soft','line'])p.style.color=`var(--${n})`,C[n]=getComputedStyle(p).color};
+let play=false,ph=0,raf=0,last=0,hits=[[],[]];
+function flow(k){const c=$$('.fl canvas')[k],W=c.clientWidth,H=c.clientHeight,D=devicePixelRatio||1;if(!W)return;if(c.width!==Math.round(W*D)||c.height!==Math.round(H*D)){c.width=Math.round(W*D);c.height=Math.round(H*D)}
+ hits[k]=[];const f=Q.sel,x=res[f][k],t=Q.t,F=x.fr[x.na?2:Math.max(0,Math.min(N-1,Math.floor((t-T0)/DT)))],s=x.s,g=c.getContext('2d');g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);
+ const gl=Q.loc.length,rl=x.rs.length,spike=f==='spike'?2:1,sc=(H-24-gl*9)/(sum(Q.loc.map(l=>l[1]))*Q.peak*spike),ga=s.entry==='ga',X=[8,W*.33,W*(ga?.56:.5),W*.78],P={},HU=['blue','gold'],E=[],cw=F.tot/(sum(Q.loc.map(l=>l[1]))*Q.peak);
+ let y=0;const hs=Q.loc.map(l=>l[1]*Q.peak*cw*sc),pad=(H-sum(hs))/(gl+1);Q.loc.forEach((l,i)=>{y+=pad;P['c'+i]={x:X[0],y:y+hs[i]/2};y+=hs[i]});if(ga)P.ga={x:X[1],y:H/2};
+ const zh=Math.min(22,(H-rl*24)/(rl*s.az)-3),bh=s.az*(zh+3),gap=(H-rl*(bh+18))/(rl+1);x.rs.forEach((r,i)=>{const top=gap+(bh+18+gap)*i+18;P['l'+i]={x:X[2],y:top+bh/2};range(s.az).forEach(z=>P[`z${i}.${z}`]={x:X[3],y:top+z*(zh+3)+zh/2,z:1})});
+ F.G.forEach(([a,r,q])=>E.push(['c'+a,ga?'ga':'l'+r,q,F.bs[r],HU[r]]));if(ga)F.q.forEach((q,r)=>q&&E.push(['ga','l'+r,q,F.bs[r],HU[r]]));F.Z.forEach((Z,r)=>Z.forEach((z,i)=>z.k&&E.push(['l'+r,`z${r}.${i}`,z.k,z.bad,HU[r]])));
+ const I={},U={};E.forEach(([a,b,q])=>{U[a]=(U[a]||0)+q;I[b]=(I[b]||0)+q});for(const n in P)if(!P[n].z){const h=Math.max(I[n]||0,U[n]||0)*sc/2;P[n].y=Math.max(h,Math.min(H-h,P[n].y))}
+ const io={},oo={},lanes=[];E.forEach(([a,b,q,bad,hue])=>{const w=q*sc,p=P[a],d=P[b];oo[a]??=p.y-U[a]*sc/2;let y1=oo[a];oo[a]+=w;const w2=d.z?Math.min(w,zh):w;io[b]??=d.y-(d.z?w2:I[b]*sc)/2;let y2=io[b];io[b]+=w2;const x1=p.x+6,x2=d.x,m=(x1+x2)/2;
+  (bad>=.999?[[1,'fail']]:bad>.001?[[1-bad,hue],[bad,'fail']]:[[1,hue]]).forEach(([u,h])=>{const A=w*u,B=w2*u;g.fillStyle=C[h];g.globalAlpha=h==='fail'?.9:.62;g.beginPath();g.moveTo(x1,y1);g.bezierCurveTo(m,y1,m,y2,x2,y2);g.lineTo(x2,y2+B);g.bezierCurveTo(m,y2+B,m,y1+A,x1,y1+A);g.fill();g.globalAlpha=1;const L=Math.max(1,Math.round(A/7));for(let l=0;l<L;l++)lanes.push([x1,y1+A*(l+.5)/L,m,x2,y2+B*(l+.5)/L,h]);y1+=A;y2+=B})});
+ g.lineWidth=2;g.lineCap='round';g.setLineDash([1.5,17]);lanes.forEach(([a,b,m,e,d,h],i)=>{g.strokeStyle=h==='fail'?C.bg:C.ink;g.lineDashOffset=-(ph+i*7.3);g.beginPath();g.moveTo(a,b);g.bezierCurveTo(m,b,m,d,e,d);g.stroke()});g.setLineDash([]);
+ const tag=(l,a,b,w=600)=>{g.font=w+' 13px Barlow,system-ui,sans-serif';const z=g.measureText(l).width;g.fillStyle=C.bg;g.globalAlpha=.85;g.fillRect(a-4,b-13,z+8,17);g.globalAlpha=1;g.fillStyle=C.ink;g.fillText(l,a,b)};
+ for(const n in P)if(!P[n].z){const h=Math.max(4,Math.max(I[n]||0,U[n]||0)*sc);g.fillStyle=C.ink;g.fillRect(P[n].x,P[n].y-h/2,6,h)}
+ Q.loc.forEach((l,i)=>tag(W<420?LOC[l[0]][0]:`${LOC[l[0]][0]} ${nf(l[1]*Q.peak*cw)}/s`,P['c'+i].x+13,P['c'+i].y+4));if(ga&&W>420)tag('Global Accelerator',Math.min(P.ga.x+10,X[2]-112),14,500);
+ x.rs.forEach((r,i)=>{const top=P[`z${i}.0`].y-zh/2;g.font='600 13px Barlow,system-ui,sans-serif';g.fillStyle=C.ink;g.fillText(r,X[3],top-5);if(i===x.m)hits[k].push([X[3],top-20,W,top-1,'region'],[X[3],top,W,top+bh,'az']);range(s.az).forEach(z=>{const q=F.Z[i][z],yy=P[`z${i}.${z}`].y-zh/2,gw=W-X[3]-18,l=Math.min(1,q.k/(s.tpz*s.cap));g.fillStyle=C.empty;g.fillRect(X[3],yy,gw,zh);g.fillStyle=C[q.bad>=.999?'fail':HU[i]];g.fillRect(X[3],yy,gw*l,zh);if(q.bad&&q.bad<.999){g.fillStyle=C.fail;g.fillRect(X[3]+gw*l*(1-q.bad),yy,gw*l*q.bad,zh)}g.fillStyle=C.soft;g.font='13px Barlow,system-ui,sans-serif';g.fillText('abc'[z],W-12,yy+zh/2+4)})});
+
+ const st=$$('.ph .st')[k],q=F.fail/F.tot;st.textContent=t<0?(Q.view==='s'?'Ready':'Healthy'):q<.005?'Serving everyone':pc(q)+' failing';st.classList.toggle('bad',t>=0&&q>=.005);c.setAttribute('aria-label',`${s.name}: ${x.rs.join(' and ')}, ${pc(q)} of requests failing`)}
+function track(){const c=$('#track'),W=c.clientWidth,H=c.clientHeight,D=devicePixelRatio||1;if(!W)return;c.width=W*D;c.height=H*D;const g=c.getContext('2d');g.scale(D,D);const lw=W<500?0:78,px=v=>lw+(v-T0)/(T1-T0)*(W-lw),sh=(H-22-8)/2;
+ [0,1].forEach(k=>{const x=res[Q.sel][k],y=k*(sh+8);g.fillStyle=C.ink;g.font='600 13px Barlow,system-ui,sans-serif';if(lw)g.fillText(side(k).name.slice(0,10),0,y+sh/2+4);g.fillStyle=ran()&&!x.na?C.blue:C.line;g.fillRect(lw,y,W-lw,sh);if(!ran()||x.na)return;
+  g.fillStyle=C.fail;x.fr.forEach((e,i)=>{const h=sh*e.fail/e.tot,a=Math.round(px(T0+i*DT)),b=Math.round(px(T0+(i+1)*DT));if(h>.2)g.fillRect(a,y+sh-Math.max(1,h),b-a,Math.max(1,h))});
+  const gh=k&&Q.ghost?sim(Q.ghost,Q.sel):null;if(gh&&!gh.na){g.strokeStyle=C.ink;g.lineWidth=1.5;g.setLineDash([4,3]);let pen=0;g.beginPath();gh.fr.forEach((e,i)=>{const h=sh*e.fail/e.tot,a=px(T0+i*DT),b=px(T0+(i+1)*DT),Y=Math.min(y+sh-.75,y+sh-h+.75);if(h<1){pen=0;return}pen?g.lineTo(a,Y):g.moveTo(a,Y);pen=1;g.lineTo(b,Y)});g.stroke();g.setLineDash([])}});
+ const bh=2*sh+8,tick=(v,l)=>{g.fillStyle=C.soft;g.font='13px Barlow,system-ui,sans-serif';const w=g.measureText(l).width;g.fillText(l,Math.min(W-w,px(v)-w/2),H-5)};
+ g.fillStyle=C.ink;g.fillRect(px(0)-1,0,2,bh);tick(0,'Failure');[120,180,240].forEach(v=>Math.abs(v-Q.goal)>25&&tick(v,'+'+v+'s'));
+ g.strokeStyle=C.ink;g.lineWidth=2;g.setLineDash([2,4]);g.beginPath();g.moveTo(px(Q.goal),0);g.lineTo(px(Q.goal),bh+5);g.stroke();g.setLineDash([]);g.fillStyle=C.ink;g.font='600 13px Barlow,system-ui,sans-serif';const l='Goal +'+Q.goal+'s',w=g.measureText(l).width;g.fillText(l,Math.max(px(0)+28,Math.min(W-w,px(Q.goal)-w/2)),H-5);
+ g.fillStyle=C.bg;g.fillRect(px(Q.t)-3,0,6,bh);g.fillStyle=C.ink;g.fillRect(px(Q.t)-1.5,0,3,bh);c.setAttribute('aria-valuenow',Math.round(Q.t));c.setAttribute('aria-valuetext',clock())}
+const clock=()=>(Q.t>=0?'+':'−')+Math.abs(Math.round(Q.t))+'s';
+function words(){const n=Q.on.length,[a,b]=[0,1].map(side),r=ran(),x=res[Q.sel][1],w=score(1);
+ $('#h').textContent=!r?`Ready to test ${a.name} against ${b.name}`:w===n?`${b.name} meets the goal in all ${n} failures`:`${b.name} meets the goal in ${w} of ${n} failures, ${a.name} in ${score(0)}`;
+ const gap=x.rec===null?`${b.name} never recovers on its own.`:x.na||!x.failed?`${b.name} loses nothing here.`:x.ok?`${b.name} recovers at +${x.rec}s, ${Q.goal-x.rec} s inside the goal.`:`${b.name} recovers at +${x.rec}s, ${x.rec-Q.goal} s over the goal.`;
+ $('#say').innerHTML=r?`<strong>${esc(gap)}</strong> <span>${FAIL[Q.sel][1]}</span>`:`<strong>${FAIL[Q.sel][0]} is up first.</strong> Change anything on the left, then press Run.`;
+ $('#cap').textContent=r?FAIL[Q.sel][0]:'Both stacks, same traffic, same failures';$('#finish').hidden=!r;
+ $('#list').innerHTML=r?Q.tries.map((t,i)=>`<li><button data-t="${i}" aria-current="${i===Q.cur}"><span>${esc(t.l)}</span><span>${t.w} of ${n}</span><span>${t.n} targets</span></button></li>`).reverse().join(''):'<li class="note">Each change you keep is saved here, so you can go back to your best one.</li>'}
+const deck=()=>{$('#play').textContent=play?'Pause':ran()?'Play':'Run';$('#speed').textContent=Q.sp+'×';$('#now').textContent=clock()};
+const draw=()=>{flow(0);flow(1);track();deck()};
+function render(){const id=document.activeElement?.id;calc();panel();board();heads();words();$('#goal').value=Q.goal;draw();if(id){const e=document.getElementById(id);e&&e!==document.activeElement&&e.focus({preventScroll:true})}}
+const soft=()=>{calc();board();words();draw()};
+// Keeps each settled change as an attempt, unless that exact setup is already there.
+function keep(l){if(!ran())return;const j=JSON.stringify([Q.A,Q.ov,Q.loc,Q.peak,Q.goal]),i=Q.tries.findIndex(t=>t.j===j);calc();if(i>=0)Q.cur=i;else{Q.tries.push({j,l,w:score(1),n:nt(side(1)),s:side(1)});Q.cur=Q.tries.length-1;Q.ghost=Q.cur?Q.tries[Q.cur-1].s:null}}
+const tick=n=>{const d=Math.min(.05,(n-last)/1000);last=n;ph+=d*46;if(ran()){Q.t+=d*16*Q.sp;if(Q.t>=T1-1){Q.t=T1-1;draw();go(false);return}}draw();if(play)raf=requestAnimationFrame(tick)};
+const go=p=>{play=p;cancelAnimationFrame(raf);deck();if(p){last=performance.now();raf=requestAnimationFrame(tick)}},calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const run=()=>{if(!ran()){Q.view='r';keep('First run');Q.t=calm?Q.goal:-10;document.body.dataset.v='live';tabs();render();go(!calm)}else{if(Q.t>=T1-2)Q.t=-10;go(!play)}};
+const pick=f=>{Q.sel=f;if(ran())Q.t=calm?Q.goal:-10;render();if(ran())go(!calm)};
+const put=(k,f,v)=>{if(k){if(v===Q.A[f])delete Q.ov[f];else Q.ov[f]=v}else{Q.A[f]=v;if(Q.ov[f]===v&&f!=='name')delete Q.ov[f]}};
+const load=(k,s,msg)=>{Object.keys(base).forEach(f=>f!=='name'&&put(k,f,s[f]??base[f]));Q.read[k]=msg||''};
+const lab=(f,v,k)=>(k?'':side(0).name+': ')+RW[f][1].replace(', s','')+' '+show(f,v)+(/, s$/.test(RW[f][1])?' s':'');
+const num=(e,v)=>{const n=parseFloat(v);return Number.isFinite(n)?Math.max(+e.min,Math.min(+e.max,e.step==='0.1'?n:Math.round(n))):null};
+let dk=0;
+function change(e,done){const d=e.dataset,v=e.type==='number'?num(e,e.value):e.value;let l='Settings changed';if(v===null){if(done)render();return}
+ if(d.load!==undefined){const k=+d.load;if(v==='tf'){e.value='';dk=k;$('#dlg').showModal();return}if(v==='copy'){Q.ov={name:Q.ov.name};Q.read[1]='';l='Copied '+Q.A.name}else if(PAT[v]){load(k,PAT[v][1]);l=side(k).name+': '+PAT[v][0]}}
+ else if(d.f){const w=d.f==='r53'?+v:v;put(+d.k,d.f,w);l=lab(d.f,w,+d.k)}else if(d.l!==undefined){Q.loc[d.l][0]=v;l='Customers changed'}else if(d.q!==undefined){Q.loc[d.q][1]=v;l='Traffic changed'}else if(e.id==='peak'){Q.peak=v;l='Peak '+v+'×'}else if(e.id==='goal'){Q.goal=v;l='Goal '+v+' s'}else return;
+ if(done){keep(l);render()}else soft()}
+const SAMPLE=`provider "aws" {
+  region = "us-east-1"
+}
+
+resource "aws_lb" "web" {
+  load_balancer_type = "application"
+  subnets            = [aws_subnet.a.id, aws_subnet.b.id, aws_subnet.c.id]
+}
+
+resource "aws_lb_target_group" "web" {
+  health_check {
+    interval            = 15
+    unhealthy_threshold = 3
+  }
+}
+
+resource "aws_autoscaling_group" "web" {
+  desired_capacity = 9
+}
+
+resource "aws_acm_certificate" "web" {
+  domain_name       = "shop.example.com"
+  validation_method = "DNS"
+}
+
+resource "aws_security_group" "targets" {}
+
+resource "aws_route53_record" "web" {
+  ttl = 300
+}`;
+function parse(t){t=t.replace(/(#|\/\/).*$/gm,'');const n=r=>{const m=t.match(r);return m?+m[1]:null},s={...base},got=[],miss=[],rg=[...new Set([...t.matchAll(/region\s*=\s*"([a-z]{2}-[a-z]+-\d)"/g)].map(m=>m[1]))].filter(r=>REG[r]);
+ if(rg.length){s.r1=rg[0];s.r2=rg[1]||'';got.push(rg.slice(0,2).join(' and '))}else miss.push('region');
+ if(/load_balancer_type\s*=\s*"network"/.test(t)){s.lb='nlb';got.push('NLB')}else if(/"aws_(lb|alb)"/.test(t))got.push('ALB');else miss.push('load balancer');
+ const z=new Set([...t.matchAll(/"[a-z]{2}-[a-z]+-\d([a-f])"/g)].map(m=>m[1])).size||(t.match(/subnets\s*=\s*\[([^\]]+)\]/)?.[1].split(',').filter(x=>x.trim()).length??0);if(z){s.az=Math.min(3,z);got.push(s.az+' zones')}else miss.push('zones');
+ const c=n(/(?:desired_capacity|desired_count)\s*=\s*(\d+)/);if(c){s.tpz=Math.max(1,Math.round(c/s.az));got.push(s.tpz+' targets per zone')}else miss.push('number of targets');
+ const hc=t.match(/health_check\s*\{([^}]*)\}/)?.[1]||'',i=+(hc.match(/interval\s*=\s*(\d+)/)?.[1]||0),u=+(hc.match(/unhealthy_threshold\s*=\s*(\d+)/)?.[1]||0);if(i)s.iv=i;if(u)s.th=u;if(i||u)got.push('health checks');
+ const l=n(/\bttl\s*=\s*(\d+)/);if(l!==null)s.ttl=l;if(/"aws_globalaccelerator_accelerator"/.test(t)){s.entry='ga';got.push('Global Accelerator')}else if(/"aws_route53_health_check"/.test(t)){s.entry='r53';got.push('Route 53 health checks')}else if(/"aws_route53_record"/.test(t))got.push('Route 53');
+ if(/"aws_acm_certificate"/.test(t)){s.cert=/validation_method/.test(t)?'acm':'imported';got.push(s.cert==='acm'?'ACM certificate':'imported certificate')}else s.cert='none';s.sg=/"aws_security_group"/.test(t)?'yes':'no';miss.push('requests a target can serve');
+ return[s,`Read: ${got.join(', ')||'nothing'}. Check these yourself: ${miss.join(', ')}.`]}
+
+const tabs=()=>$$('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===document.body.dataset.v));
+const md=()=>{const[a,b]=[0,1].map(side),ch=Object.keys(Q.ov).filter(f=>RW[f]);return`## ${$('#h').textContent}\n\nGoal: recover within ${Q.goal} s at ${Q.peak}x normal traffic. Targets: ${nt(a)} to ${nt(b)}.\n\n### Changes\n${ch.map(f=>`- ${RW[f][1]}: ${show(f,a[f])} to ${show(f,b[f])}`).join('\n')||'- None'}\n\n| Failure | ${a.name} | ${b.name} |\n|---|---|---|\n`+Q.on.map(f=>`| ${FAIL[f][0]} | ${res[f].map(x=>(x.ok?'Meets: ':'Misses: ')+short(x)).join(' | ')} |`).join('\n')};
+function finish(){go(false);const[a,b]=[0,1].map(side),ch=Object.keys(Q.ov).filter(f=>RW[f]),miss=Q.on.filter(f=>!res[f][1].ok);$('#end').innerHTML=`<h2 id="et">${esc($('#h').textContent)}</h2><p>${esc(b.name)} runs ${nt(b)} targets. ${esc(a.name)} runs ${nt(a)}.</p><h3>What to change</h3><table>${ch.map(f=>`<tr><th scope="row">${RW[f][1]}</th><td>${esc(show(f,a[f]))}</td><td><strong>${esc(show(f,b[f]))}</strong></td></tr>`).join('')||'<tr><td>Nothing. Both stacks are the same.</td></tr>'}</table>${miss.length?`<h3>Still misses the goal</h3><table>${miss.map(f=>`<tr><th scope="row">${FAIL[f][0]}</th><td>${short(res[f][1])}</td></tr>`).join('')}</table>`:''}<div class="row"><button class="go" id="copy">Copy as Markdown</button><button class="ln" data-close>Keep tuning</button><span class="note" id="said" role="status"></span></div>`;$('#end').showModal()}
+document.addEventListener('input',e=>{if(e.target.type==='number')change(e.target,false)});document.addEventListener('change',e=>{if(e.target.id!=='tf')change(e.target,true)});
+const nudge=(f,n,v0)=>{const r=RW[f];return Math.max(r[2],Math.min(r[3],(v0??side(1)[f])+n*r[4]))};
+let drag=null,scrub=false;const seek=e=>{const c=$('#track'),r=c.getBoundingClientRect(),lw=r.width<500?0:78;go(false);Q.t=Math.max(T0,Math.min(T1-1,T0+(e.clientX-r.left-lw)/(r.width-lw)*(T1-T0)));draw()};
+document.addEventListener('pointerdown',e=>{const n=e.target.closest('.num');if(n){drag={f:n.dataset.n,x:e.clientX,v:side(1)[n.dataset.n],n};if(ran())Q.ghost=side(1);n.setPointerCapture(e.pointerId);n.classList.add('drag')}else if(e.target.id==='track'&&ran()){scrub=true;e.target.setPointerCapture(e.pointerId);seek(e)}});
+document.addEventListener('pointermove',e=>{if(drag){const v=nudge(drag.f,Math.round((e.clientX-drag.x)/9),drag.v);if(v!==side(1)[drag.f]){put(1,drag.f,v);drag.n.textContent=v;soft()}}else if(scrub)seek(e);else if(e.target.matches?.('.fl canvas'))e.target.style.cursor=hit(e)?'pointer':''});
+const up=()=>{scrub=false;if(drag){drag.n.classList.remove('drag');const f=drag.f,m=side(1)[f]!==drag.v;drag=null;if(m){keep(lab(f,side(1)[f],1));render()}}};document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+const hit=e=>{const k=$$('.fl canvas').indexOf(e.target),r=e.target.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return hits[k]?.find(h=>x>=h[0]&&y>=h[1]&&x<=h[2]&&y<=h[3])?.[4]};
+document.addEventListener('click',e=>{if(e.target.matches('.fl canvas')){const f=hit(e);if(f)pick(f);return}const b=e.target.closest('button');if(!b)return;
+ if(b.id==='play')run();else if(b.id==='back'){Q.t=-10;draw()}else if(b.id==='speed'){Q.sp=Q.sp===4?1:Q.sp*2;deck()}else if(b.dataset.s)pick(b.dataset.s);
+ else if(b.dataset.fix){const p=fix(side(1),b.dataset.fix);if(p){Object.entries(p[0]).forEach(([f,v])=>put(1,f,v));keep(p[1][0].toUpperCase()+p[1].slice(1));pick(Q.sel)}}
+ else if(b.dataset.t){const i=+b.dataset.t,[A,ov,loc,pk,gl]=JSON.parse(Q.tries[i].j);Q.ghost=side(1);Object.assign(Q,{A,ov,loc,peak:pk,goal:gl,cur:i});render()}
+ else if(b.dataset.v){document.body.dataset.v=b.dataset.v;tabs();draw()}else if(b.id==='finish')finish();else if('close'in b.dataset)b.closest('dialog').close();
+ else if(b.id==='add'){Q.loc.push([Object.keys(LOC).find(l=>!Q.loc.some(x=>x[0]===l)),100]);keep('Customers changed');render()}else if(b.dataset.x){Q.loc.splice(+b.dataset.x,1);keep('Customers changed');render()}
+ else if(b.id==='sample')$('#tf').value=SAMPLE;else if(b.id==='read'){const[s,m]=parse($('#tf').value);load(dk,s,m);keep(side(dk).name+': from Terraform');$('#dlg').close();render()}
+ else if(b.id==='copy')navigator.clipboard.writeText(md()).then(()=>$('#said').textContent='Copied',()=>$('#said').textContent='Copying is blocked here')});
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest('dialog'))return;const n=e.target.closest?.('.num'),d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];
+ if(n&&d){e.preventDefault();const f=n.dataset.n,v=nudge(f,d);if(v!==side(1)[f]){put(1,f,v);keep(lab(f,v,1));render()}}else if(e.target.matches('input,select'))return;else if(d&&/Left|Right/.test(e.key)&&ran()){e.preventDefault();go(false);Q.t=Math.max(T0,Math.min(T1-1,Math.round(Q.t)+d*3));draw()}else if(e.key===' '&&!e.target.closest('button')){e.preventDefault();run()}});
+const start=d=>{if(d.Q)Q={...Q,...d.Q};document.body.dataset.v=d.v||'live';tabs();colours();render();window.claude?.hot?.snapshot(()=>({Q,v:document.body.dataset.v}))};
+const ro=new ResizeObserver(()=>res.region&&draw());ro.observe(document.body);$$('.fl').forEach(e=>ro.observe(e));const theme=()=>{colours();draw()},mo=new MutationObserver(theme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
