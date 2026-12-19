@@ -89,6 +89,37 @@ p {
   min-height: 1.5em;
 }
 
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1rem;
+}
+
+.key li::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.45em;
+  background: var(--swatch);
+}
+
+.key-east {
+  --swatch: var(--blue);
+}
+
+.key-west {
+  --swatch: var(--gold);
+}
+
+.key-fail {
+  --swatch: var(--fail);
+}
+
 .clock {
   min-width: 4.2em;
   font:

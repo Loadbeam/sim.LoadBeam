@@ -8,7 +8,6 @@ import { TuneDemo } from "./TuneDemo.tsx";
 
 const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
 const DOCS = "/docs/";
-const LINKEDIN = "https://ca.linkedin.com/in/mrudul-kandoth";
 const ISSUES = `${REPOSITORY}/issues/new`;
 const CERTIFICATE_SOURCE =
   "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
@@ -16,26 +15,26 @@ const CERTIFICATE_SOURCE =
 const STEPS = [
   [
     "Describe",
-    "Enter the stack you run today and the one you are considering. Paste Terraform if you have it.",
+    "Define the stack you run today and the one you propose. Paste Terraform to skip the typing.",
   ],
   [
     "Run",
-    "The same failure hits both at your peak traffic. Watch who gets errors, and for how long.",
+    "Inject the same failure into both at peak load. Compare error rates and time to recover.",
   ],
   [
     "Tune",
-    "Drag a setting and the outage changes shape. Every other failure is rechecked as you go.",
+    "Drag an interval, a threshold or a TTL and the plot updates. Every other failure is scored again as you go.",
   ],
   [
     "Finish",
-    "Leave with the list of changes, what still misses your goal, and a link that replays it.",
+    "Leave with the config changes, the goals you still miss, and a link that replays the run.",
   ],
 ] as const;
 
 const ROADMAP = [
   {
     title: "AWS, end to end",
-    goal: "Follow one outage from the first request to the database, and name the bottleneck.",
+    goal: "Trace one outage from DNS to the database, and name the bottleneck.",
     releases: [
       [
         "v0.1",
@@ -71,19 +70,19 @@ const ROADMAP = [
     releases: [
       [
         "v0.5",
-        "Azure, Google Cloud and Cloudflare",
-        "Each one end to end, then stacks that span several clouds",
+        "Other cloud providers",
+        "Network, compute and storage on each, then multi-cloud stacks",
       ],
     ],
   },
   {
     title: "Edge and appliances",
-    goal: "Add the hardware and networks in front of the cloud.",
+    goal: "Add what sits between your users and the cloud.",
     releases: [
       [
         "v0.6",
-        "Akamai, Palo Alto and F5",
-        "Firewalls, appliance pairs and links to your own data centre",
+        "CDNs, firewalls and appliances",
+        "Stateful inspection, active/passive pairs and hybrid links to your data centre",
       ],
     ],
   },
@@ -106,15 +105,6 @@ const ASKS = [
 
 /** Enough marks to fill a wide screen at both ends of the scroll. */
 const BEATS = Array.from({ length: 44 }, (_, index) => `beat-${index}`);
-
-function LinkedIn() {
-  return (
-    <a className="social" href={LINKEDIN}>
-      <i aria-hidden="true" />
-      <span className="hidden">LinkedIn</span>
-    </a>
-  );
-}
 
 export function Landing({ version }: { version: string }) {
   const theme = useSyncExternalStore(onThemeChange, currentTheme);
@@ -153,8 +143,8 @@ export function Landing({ version }: { version: string }) {
             </h1>
             <p>
               Loadbeam is an outage simulator for your whole infrastructure
-              stack. Kill a region, see who gets errors and for how long, and
-              find what breaks next. Network first, then compute and storage.
+              stack. Kill a region, watch the failover, and find the bottleneck.
+              Network first, then compute and storage.
             </p>
           </div>
           <HeroFlow />
@@ -162,15 +152,15 @@ export function Landing({ version }: { version: string }) {
 
         <section className="band split" aria-labelledby="tune-title">
           <div className="prose">
-            <h2 id="tune-title">How long you are down is a number you chose</h2>
+            <h2 id="tune-title">Your downtime is a config value</h2>
             <p>
-              Or one that was chosen for you. When a server dies, people get
-              errors until enough health checks have failed. When a region dies,
-              add the time their devices remember the old address.
+              Or a default nobody changed. When a target dies, its requests fail
+              until the unhealthy threshold trips. When a region dies behind
+              DNS, add the record&rsquo;s TTL.
             </p>
             <p>
-              Do that sum before the day you need it. Drag the setting and watch
-              the outage shrink.
+              Do that math before the incident. Drag the interval and watch the
+              outage shrink.
             </p>
           </div>
           <TuneDemo />
@@ -202,12 +192,12 @@ export function Landing({ version }: { version: string }) {
           </div>
           <div className="band">
             <p className="blind-copy">
-              An expired certificate does this. Browsers refuse to connect, but{" "}
+              An expired TLS certificate does this. Clients abort the handshake,
+              but{" "}
               <a href={CERTIFICATE_SOURCE}>
                 Route 53 health checks do not validate certificates
               </a>
-              , so nothing fails over and your second region sits idle. This is
-              the kind of thing you want to learn from a simulator.
+              , so nothing fails over and your second region sits idle.
             </p>
           </div>
         </section>
@@ -215,7 +205,7 @@ export function Landing({ version }: { version: string }) {
         <Layers />
 
         <section className="band cockpit" aria-labelledby="cockpit-title">
-          <h2 id="cockpit-title">One screen, from question to answer</h2>
+          <h2 id="cockpit-title">The cockpit: control your sim</h2>
           <figure>
             <img
               src={dark ? cockpitDark : cockpitLight}
@@ -250,13 +240,13 @@ export function Landing({ version }: { version: string }) {
               simulator says &ldquo;approximated&rdquo;.
             </p>
             <p>
-              <strong>Your stack never leaves your browser.</strong> There is no
-              server, no account and no tracking, and the page is not allowed to
-              send anything out.
+              <strong>Your stack never leaves your browser.</strong> No backend,
+              no account, no tracking, and the page&rsquo;s content security
+              policy blocks every outbound request.
             </p>
             <p>
-              <strong>It shows behaviour, not prophecy.</strong> You learn how a
-              design reacts and why. It will not promise an exact millisecond.
+              <strong>It models behaviour, not your exact latency.</strong> You
+              see how a config reacts and why. It will not predict your p99.
             </p>
             <p>
               <strong>It is open source.</strong> Found a wrong default? Send
@@ -266,7 +256,7 @@ export function Landing({ version }: { version: string }) {
         </section>
 
         <section className="band" aria-labelledby="road-title">
-          <h2 id="road-title">One cloud, top to bottom. Then the next.</h2>
+          <h2 id="road-title">Our roadmap</h2>
           <ol className="road">
             {ROADMAP.map(({ title, goal, releases }, index) => (
               <li className="milestone" key={title}>
@@ -318,7 +308,6 @@ export function Landing({ version }: { version: string }) {
               <a className="outline" href={DOCS}>
                 Read the docs
               </a>
-              <LinkedIn />
             </div>
           </div>
         </section>
@@ -332,7 +321,6 @@ export function Landing({ version }: { version: string }) {
           Product names belong to their owners. Loadbeam is not affiliated with
           any vendor it simulates.
         </p>
-        <LinkedIn />
       </footer>
     </>
   );

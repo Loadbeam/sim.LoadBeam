@@ -44,9 +44,9 @@ export function TuneDemo() {
         onChange={(event) => setInterval(Number(event.target.value))}
       />
       <p className="small">
-        Longest wait before an ALB stops using a dead target: two failed checks
-        and a five second timeout. Checking more often also means more checks,
-        and a busy target is easier to mistake for a dead one.
+        Worst case before an ALB stops routing to a dead target: 2 failed checks
+        at this interval, plus a 5 s timeout. Shorter intervals add check
+        traffic, and make a slow target easier to mistake for a dead one.
       </p>
     </div>
   );

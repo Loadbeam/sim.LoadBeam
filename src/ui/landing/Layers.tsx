@@ -4,21 +4,21 @@ const LAYERS = [
   {
     name: "Network",
     status: "v0.1, building now",
-    text: "A region dies and its traffic moves to the healthy one. The load balancer did its job.",
+    text: "A region dies and traffic fails over to the healthy one. This layer did its job.",
     healthy: "M0 0H100V100H0Z",
     failing: "",
   },
   {
     name: "Compute",
     status: "v0.2, next",
-    text: "Twice the traffic lands on one region. Kubernetes or EC2 needs minutes to add capacity, and requests start to queue.",
+    text: "One region now takes every request. Autoscaling needs minutes to add pods or instances, so requests queue and time out.",
     healthy: "M0 0H100C100 50 64 50 64 100H0Z",
     failing: "M100 0C100 50 64 50 64 100H100Z",
   },
   {
     name: "Storage",
     status: "v0.3, after that",
-    text: "The new servers all open connections to the same database. It runs out, and that is your real bottleneck.",
+    text: "Every new pod opens its own connection pool to the same database. It hits max_connections, and that is your bottleneck.",
     healthy: "M0 0H64C64 50 22 50 22 100H0Z",
     failing: "M64 0C64 50 22 50 22 100H100V0Z",
   },
@@ -28,11 +28,11 @@ export function Layers() {
   return (
     <section className="band" aria-labelledby="layers-title">
       <div className="layers-copy">
-        <h2 id="layers-title">An outage moves through your whole stack</h2>
+        <h2 id="layers-title">Failures cascade down the stack</h2>
         <p>
-          Surviving the first failure is only half of it. The traffic you saved
-          has to land somewhere, and the next layer may not be ready. Loadbeam
-          will follow it all the way down and show you where it gets stuck.
+          Failover is only half the job. The surviving region takes the full
+          load, and the next layer may not scale in time. Loadbeam will trace
+          the request path and show you which layer saturates first.
         </p>
       </div>
       <ol className="layers">

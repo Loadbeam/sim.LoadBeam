@@ -117,18 +117,6 @@ test("the docs page shows the specification", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-for (const path of ["/", "/docs/"]) {
-  test(`${path} links to LinkedIn with an icon`, async ({ page }) => {
-    await page.goto(path);
-    const link = page.getByRole("link", { name: "LinkedIn" }).first();
-    await expect(link).toHaveAttribute(
-      "href",
-      "https://ca.linkedin.com/in/mrudul-kandoth",
-    );
-    await expect(page.locator("body")).not.toContainText("Mrudul");
-  });
-}
-
 test("a region stays down until the visitor brings it back", async ({
   page,
 }) => {
@@ -138,14 +126,14 @@ test("a region stays down until the visitor brings it back", async ({
   const revive = page.getByRole("button", { name: "Bring us-east-1 back" });
 
   await page.clock.runFor(30_000);
-  await expect(page.getByText("everyone served")).toBeVisible();
+  await expect(page.getByText("One app, live in two regions")).toBeVisible();
   await kill.click();
   await page.clock.runFor(30_000);
-  await expect(page.getByText("Traffic moved to us-west-2")).toBeVisible();
+  await expect(page.getByText("Failed over in 63 s")).toBeVisible();
   await expect(page.getByText("+63s")).toBeVisible();
   await revive.click();
   await page.clock.runFor(30_000);
-  await expect(page.getByText("everyone served")).toBeVisible();
+  await expect(page.getByText("One app, live in two regions")).toBeVisible();
   await expect(kill).toBeVisible();
 });
 
@@ -153,9 +141,9 @@ test("visitors can kill a region and bring it back", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Pause" }).click();
   await page.getByRole("button", { name: "Kill us-east-1" }).click();
-  await expect(page.getByText("us-east-1 is gone")).toBeVisible();
+  await expect(page.getByText("us-east-1 is down")).toBeVisible();
   await page.getByRole("button", { name: "Bring us-east-1 back" }).click();
-  await expect(page.getByText("everyone served")).toBeVisible();
+  await expect(page.getByText("One app, live in two regions")).toBeVisible();
 });
 
 test("the outage shrinks from the keyboard", async ({ page }) => {
@@ -235,7 +223,7 @@ test("a kill in the first moments still starts the outage", async ({
   await page.evaluate(() =>
     document.querySelector<HTMLButtonElement>(".flow-deck button")?.click(),
   );
-  await expect(page.getByText("us-east-1 is gone")).toBeVisible();
+  await expect(page.getByText("us-east-1 is down")).toBeVisible();
 });
 
 test("the page presents the whole stack, not only load balancers", async ({

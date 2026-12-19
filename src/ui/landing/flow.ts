@@ -32,7 +32,10 @@ export function readPalette(canvas: HTMLCanvasElement): Palette {
   return palette;
 }
 
-/** Draws customers, Global Accelerator, two regions and their targets. */
+/**
+ * One app, live in two regions. Global Accelerator sends each client to the
+ * nearest healthy region, and a ribbon's colour is the region that serves it.
+ */
 export function drawFlow(
   canvas: HTMLCanvasElement,
   palette: Palette,
@@ -137,11 +140,16 @@ export function drawFlow(
     (height - scale - gap * (CLIENTS.length - 1)) / 2 + height * 0.02;
   const gateTop = gate.y - scale / 2;
   let gateY = gateTop;
+  const clientTop = clientY;
   const labels: Array<{ name: string; y: number }> = [];
 
   for (const client of CLIENTS) {
     const size = client.share * scale;
-    labels.push({ name: client.name, y: clientY + size / 2 });
+    const percent = `${client.share * 100}%`;
+    labels.push({
+      name: small ? client.name : `${client.name} clients, ${percent}`,
+      y: clientY + size / 2,
+    });
     for (const load of loads.filter((item) => item.client === client)) {
       const h = load.share * scale;
       ribbon(
@@ -180,8 +188,10 @@ export function drawFlow(
     const top = home - step * 2 + 8;
     pen.fillStyle = palette.ink;
     pen.font = `600 ${small ? 13 : 16}px Barlow, system-ui, sans-serif`;
+    const name = region === 0 ? "us-east-1" : "us-west-2";
+    const role = dead ? "down" : `${Math.round(share * 100)}%`;
     pen.fillText(
-      region === 0 ? "us-east-1" : "us-west-2",
+      small ? name : `${name}, ${role}`,
       racks,
       top - (small ? 6 : 10),
     );
@@ -200,7 +210,7 @@ export function drawFlow(
       pen.fillStyle = palette.empty;
       pen.fillRect(racks, y, width - racks, rackHeight);
       pen.fillStyle = dead ? palette.fail : colors[region];
-      const full = (width - racks) * Math.min(1, share * 0.82 + 0.06);
+      const full = (width - racks) * share * 0.88;
       pen.fillRect(racks, y, dead ? 6 : full, rackHeight);
     }
   }
@@ -219,11 +229,27 @@ export function drawFlow(
   pen.fillRect(gate.x, gateTop, 8, scale);
   for (const region of [0, 1] as const) {
     const door = doors[region];
-    const h = Math.max(6, regionShare(region) * scale);
+    const h = regionShare(region) * scale;
+    // A drained region has no traffic left to show.
+    if (h < 1) continue;
     pen.fillRect(door.x, door.y - h / 2, 8, h);
   }
 
   pen.font = `600 ${small ? 13 : 16}px Barlow, system-ui, sans-serif`;
+  pen.textAlign = "right";
+  pen.fillText(
+    "Global Accelerator",
+    gate.x + 8,
+    Math.min(clientTop, gateTop) - 9,
+  );
+  pen.textAlign = "left";
+  for (const region of [0, 1] as const) {
+    const door = doors[region];
+    const half = (regionShare(region) * scale) / 2;
+    if (half < 0.5) continue;
+    const below = door.y + half + 20;
+    pen.fillText("ALB", door.x, below < height ? below : door.y - half - 9);
+  }
   for (const label of labels) {
     const x = small ? 12 : Math.max(16, width * 0.03);
     const size = pen.measureText(label.name).width;

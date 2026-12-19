@@ -13,10 +13,11 @@ const prefersStill = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function describe(time: number): string {
-  if (time < 0) return "Two regions, everyone served.";
+  if (time < 0)
+    return "One app, live in two regions. Global Accelerator sends each client to the nearest healthy one.";
   if (time < RECOVERED_AT)
-    return "us-east-1 is gone. Three in four requests fail while health checks catch up.";
-  return "Traffic moved to us-west-2. Was 63 seconds good enough?";
+    return "us-east-1 is down. 75% of requests fail until health checks mark it unhealthy.";
+  return "Failed over in 63 s. us-west-2 now takes 100% of traffic, four times its normal load.";
 }
 
 export function HeroFlow() {
@@ -105,7 +106,7 @@ export function HeroFlow() {
         <canvas
           ref={canvas}
           role="img"
-          aria-label="Traffic from customers flowing through Global Accelerator to two AWS regions"
+          aria-label="One app in two AWS regions. Global Accelerator sends US East and Western Europe clients to us-east-1, and US West clients to us-west-2."
         />
       </div>
       <div className="flow-deck">
@@ -123,6 +124,11 @@ export function HeroFlow() {
           +0s
         </strong>
         <p aria-live={playing ? "off" : "polite"}>{status}</p>
+        <ul className="key">
+          <li className="key-east">Served by us-east-1</li>
+          <li className="key-west">Served by us-west-2</li>
+          <li className="key-fail">Failing</li>
+        </ul>
       </div>
     </div>
   );
