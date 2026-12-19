@@ -97,8 +97,9 @@ typical for failover.
    endpoints its own interval and threshold do not apply. An ALB is healthy
    while every target group has at least one healthy target. The UI must not
    offer accelerator check settings here, because changing them does nothing.
-7. **Global Accelerator with no healthy endpoints** sends traffic to all
-   endpoints in the group.
+7. **Global Accelerator fails over to the nearest healthy region.** It tries the
+   three nearest. If none is healthy, traffic goes to the nearest one. Once a
+   region is healthy again, traffic returns after about 30 s.
 8. **ALB routing failover.** When healthy targets fall below the threshold, a
    node sends traffic to all its targets, healthy or not. If count and
    percentage are both set, breaching either triggers it.
@@ -111,7 +112,12 @@ typical for failover.
 
 11. **Certificates ACM issued renew themselves.** Imported ones do not, so only an
     imported certificate can expire here.
-12. **An expired certificate does not trigger failover.** Clients refuse to
+12. **ALB nodes judge targets alone, NLB nodes together.** Each ALB node checks
+    every target itself, so nodes can disagree for a while. NLB nodes reach a
+    consensus.
+13. **Route 53 with no healthy record** answers as if all were healthy. Failover
+    routing returns the primary.
+14. **An expired certificate does not trigger failover.** Clients refuse to
     connect, but Route 53 HTTPS checks do not validate certificates. Target
     health is unaffected, so Global Accelerator does not move traffic either.
 
@@ -120,10 +126,7 @@ typical for failover.
 These are believed correct but not yet checked against a vendor page. Each needs
 a source, or it ships labelled "approximated":
 
-- Route 53 behaviour when every record is unhealthy.
-- NLB flow hash inputs.
-- How long Global Accelerator takes to move traffic after health changes.
-- What happens to open connections when Global Accelerator changes endpoint.
+- How long Global Accelerator takes to notice an unhealthy load balancer.
 - How long a load balancer node in a lost zone stays in DNS.
 
 ### 3.4 Prices
@@ -237,8 +240,8 @@ every link in the topology and for every client and target row.
 
 The engine emits a structured event for every decision that changes routing:
 probe failed, target removed, target returned, record withdrawn, record restored,
-routing failover entered, fail-open entered, capacity exceeded. Each names its target, the setting
-responsible and its value. The UI writes sentences from these events and never
+routing failover entered, fail-open entered, endpoint unhealthy, endpoint healthy,
+capacity exceeded. Each names its target, the setting responsible and its value. The UI writes sentences from these events and never
 infers a cause on its own.
 
 ## 5. Interface
@@ -470,6 +473,9 @@ do, so more of v0.6 is likely to be approximated.
 
 - ALB health checks: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/target-group-health-checks.html
 - ALB attributes: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/edit-target-group-attributes.html
+- Route 53 record choice: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/health-checks-how-route-53-chooses-records.html
+- Global Accelerator failover: https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoints-endpoint-weights.unhealthy-endpoints.html
+- NLB flow hash: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/introduction.html
 - NLB health checks: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html
 - Route 53 health: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html
 - Route 53 thresholds: https://docs.aws.amazon.com/Route53/latest/APIReference/API_HealthCheckConfig.html
