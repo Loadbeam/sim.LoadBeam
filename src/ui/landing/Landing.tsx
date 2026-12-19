@@ -64,6 +64,15 @@ const ASKS = [
 /** Enough marks to fill a wide screen at both ends of the scroll. */
 const BEATS = Array.from({ length: 44 }, (_, index) => `beat-${index}`);
 
+function LinkedIn() {
+  return (
+    <a className="social" href={LINKEDIN}>
+      <i aria-hidden="true" />
+      <span className="hidden">LinkedIn</span>
+    </a>
+  );
+}
+
 export function Landing({ version }: { version: string }) {
   const theme = useSyncExternalStore(onThemeChange, currentTheme);
   const dark = theme === "dark";
@@ -240,15 +249,13 @@ export function Landing({ version }: { version: string }) {
               ))}
             </ul>
             <div className="actions">
-              <a className="solid" href={LINKEDIN}>
-                Message Mrudul on LinkedIn
-              </a>
-              <a className="outline" href={ISSUES}>
+              <a className="solid" href={ISSUES}>
                 Open a GitHub issue
               </a>
               <a className="outline" href={DOCS}>
                 Read the docs
               </a>
+              <LinkedIn />
             </div>
           </div>
         </section>
@@ -256,13 +263,13 @@ export function Landing({ version }: { version: string }) {
 
       <footer className="band">
         <p>
-          Built by <a href={LINKEDIN}>Mrudul Kandoth</a>. Version {version}.{" "}
-          <a href={REPOSITORY}>Source code</a>, Apache-2.0.
+          Version {version}. <a href={REPOSITORY}>Source code</a>, Apache-2.0.
         </p>
         <p>
           Product names belong to their owners. Loadbeam is not affiliated with
           any vendor it simulates.
         </p>
+        <LinkedIn />
       </footer>
     </>
   );

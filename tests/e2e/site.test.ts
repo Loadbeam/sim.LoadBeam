@@ -117,11 +117,36 @@ test("the docs page shows the specification", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-test("collaborators can reach Mrudul on LinkedIn", async ({ page }) => {
+for (const path of ["/", "/docs/"]) {
+  test(`${path} links to LinkedIn with an icon`, async ({ page }) => {
+    await page.goto(path);
+    const link = page.getByRole("link", { name: "LinkedIn" }).first();
+    await expect(link).toHaveAttribute(
+      "href",
+      "https://ca.linkedin.com/in/mrudul-kandoth",
+    );
+    await expect(page.locator("body")).not.toContainText("Mrudul");
+  });
+}
+
+test("a region stays down until the visitor brings it back", async ({
+  page,
+}) => {
+  await page.clock.install();
   await page.goto("/");
-  await expect(
-    page.getByRole("link", { name: "Message Mrudul on LinkedIn" }),
-  ).toHaveAttribute("href", "https://ca.linkedin.com/in/mrudul-kandoth");
+  const kill = page.getByRole("button", { name: "Kill us-east-1" });
+  const revive = page.getByRole("button", { name: "Bring us-east-1 back" });
+
+  await page.clock.runFor(30_000);
+  await expect(page.getByText("everyone served")).toBeVisible();
+  await kill.click();
+  await page.clock.runFor(30_000);
+  await expect(page.getByText("Traffic moved to us-west-2")).toBeVisible();
+  await expect(page.getByText("+63s")).toBeVisible();
+  await revive.click();
+  await page.clock.runFor(30_000);
+  await expect(page.getByText("everyone served")).toBeVisible();
+  await expect(kill).toBeVisible();
 });
 
 test("visitors can kill a region and bring it back", async ({ page }) => {

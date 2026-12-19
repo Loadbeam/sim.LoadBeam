@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { onThemeChange } from "../theme.ts";
 import { drawFlow, readPalette } from "./flow.ts";
-import { END_AT, RECOVERED_AT, START_AT } from "./story.ts";
+import { END_AT, HEALTHY, RECOVERED_AT } from "./story.ts";
 
 /** Simulated seconds per real second. */
 const SPEED = 9;
+
+/** Where a kill lands when nothing is moving: the failure has fully spread. */
+const STILL_OUTAGE = 20;
 
 const prefersStill = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,11 +22,11 @@ function describe(time: number): string {
 export function HeroFlow() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const clock = useRef<HTMLElement>(null);
-  const time = useRef(START_AT);
+  const time = useRef(HEALTHY);
   const redraw = useRef<() => void>(() => {});
   const [playing, setPlaying] = useState(() => !prefersStill());
-  const [status, setStatus] = useState(() => describe(START_AT));
-  const broken = status !== describe(START_AT);
+  const [status, setStatus] = useState(() => describe(HEALTHY));
+  const [killed, setKilled] = useState(false);
 
   useEffect(() => {
     const element = canvas.current;
@@ -37,7 +40,9 @@ export function HeroFlow() {
     const paint = () => {
       drawFlow(element, palette, time.current, travel);
       if (clock.current) {
-        const seconds = Math.max(0, Math.floor(time.current));
+        // The clock measures the outage, so it stops when the outage does.
+        const outage = Math.min(time.current, RECOVERED_AT);
+        const seconds = Math.max(0, Math.floor(outage));
         clock.current.textContent = `+${seconds}s`;
       }
       setStatus(describe(time.current));
@@ -46,8 +51,10 @@ export function HeroFlow() {
       const passed = Math.min(0.05, (now - last) / 1000);
       last = now;
       travel += passed * 90;
-      time.current += passed * SPEED;
-      if (time.current > END_AT) time.current = START_AT;
+      // Only the visitor kills the region or brings it back.
+      if (time.current >= 0) {
+        time.current = Math.min(END_AT, time.current + passed * SPEED);
+      }
       paint();
       frame = requestAnimationFrame(tick);
     };
@@ -84,8 +91,10 @@ export function HeroFlow() {
     };
   }, [playing]);
 
-  function jump(to: number) {
-    time.current = to;
+  function toggleRegion() {
+    const outage = playing ? 0 : STILL_OUTAGE;
+    time.current = killed ? HEALTHY : outage;
+    setKilled(!killed);
     redraw.current();
   }
 
@@ -99,12 +108,8 @@ export function HeroFlow() {
         />
       </div>
       <div className="flow-deck">
-        <button
-          type="button"
-          className="solid"
-          onClick={() => jump(broken ? START_AT : prefersStill() ? 20 : 0)}
-        >
-          {broken ? "Bring us-east-1 back" : "Kill us-east-1"}
+        <button type="button" className="solid" onClick={toggleRegion}>
+          {killed ? "Bring us-east-1 back" : "Kill us-east-1"}
         </button>
         <button
           type="button"

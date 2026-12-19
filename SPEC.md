@@ -344,8 +344,8 @@ performance 95+, the speeds in section 4.3, and no main-thread task over
 ## 8. Release and deployment
 
 1. Work happens on a branch, in Conventional Commits.
-2. Mrudul reviews locally with `pnpm install` and `pnpm preview`.
-3. Merging the pull request is the production approval.
+2. The repository owner reviews locally with `pnpm install` and `pnpm preview`.
+3. The owner approves by merging the pull request, which starts the release.
 4. GitHub Actions re-runs every check, then semantic-release tags the version
    and the same workflow deploys that exact build, adding only the version
    number.

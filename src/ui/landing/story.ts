@@ -3,8 +3,11 @@
 
 /** When the hero's clients reach the healthy region, in seconds. */
 export const RECOVERED_AT = 63;
-export const START_AT = -14;
-export const END_AT = 104;
+/** Before the failure. The hero stays here until a visitor kills the region. */
+export const HEALTHY = -1;
+const MOVE_TIME = 9;
+/** Everyone has moved. The hero stays here until the region comes back. */
+export const END_AT = RECOVERED_AT + MOVE_TIME;
 
 export type HeroState = {
   /** How far the failure has spread back along the traffic, 0 to 1. */
@@ -19,7 +22,7 @@ const ease = (value: number) => value * value * (3 - 2 * value);
 export function heroState(time: number): HeroState {
   return {
     broken: ease(ramp(time / 5)),
-    moved: ease(ramp((time - RECOVERED_AT) / 9)),
+    moved: ease(ramp((time - RECOVERED_AT) / MOVE_TIME)),
   };
 }
 
