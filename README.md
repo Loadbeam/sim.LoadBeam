@@ -35,12 +35,14 @@ Merging to `main` runs every check again and deploys. Versions come from
 <details>
 <summary>One-time deployment setup</summary>
 
-1. In Cloudflare, add `loadbeam.io` as a zone.
-2. Create an API token from the "Edit Cloudflare Workers" template, limited to
-   this account and the `loadbeam.io` zone.
+1. In Cloudflare, `loadbeam.io` must be an active zone. The first deploy creates
+   the `sim` record and its certificate.
+2. Under **Account API tokens**, create a token with the **Edit Cloudflare
+   Workers** permissions, limited to this account and the `loadbeam.io` zone.
 3. In GitHub, create an environment called `production`, restricted to `main`.
    Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to it.
-4. Add the repository variable `DEPLOY_ENABLED` with the value `true`.
+4. Add the repository variable `DEPLOY_ENABLED` with the value `true`. The next
+   merge to `main` deploys, then checks that the live site serves that version.
 5. When v0.1.0 is ready, add `RELEASES_ENABLED` with the value `true`.
 
 To roll back, open the `sim-loadbeam` Worker in Cloudflare and redeploy an
