@@ -140,13 +140,21 @@ a:hover {
 }
 
 .top strong {
-  font: 700 1.5rem var(--display);
+  font: 700 2rem var(--display);
 }
 
-.logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
+/* The symbol is as tall as the capital L, 0.7em in this font, and shares its
+   baseline. */
+.top .logo {
+  display: inline;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.logo img {
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.22em;
 }
 
 .top nav {
@@ -206,6 +214,10 @@ a:hover {
 
 /* Phones keep the docs link. The page itself leads to the other one. */
 @media (max-width: 600px) {
+  .top strong {
+    font-size: 1.65rem;
+  }
+
   .top nav a:last-child {
     display: none;
   }
@@ -217,7 +229,6 @@ a:hover {
     font-size: 1.25rem;
   }
 
-  .logo,
   .top-end {
     gap: 0.5rem;
   }

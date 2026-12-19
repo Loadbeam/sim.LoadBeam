@@ -218,6 +218,13 @@ for (const path of ["/", "/docs/"]) {
     expect(
       await logo.evaluate((img: HTMLImageElement) => img.naturalWidth),
     ).toBeGreaterThan(0);
+    // The symbol must not outgrow the name beside it.
+    const share = await logo.evaluate(
+      (img) =>
+        img.getBoundingClientRect().height /
+        Number.parseFloat(getComputedStyle(img).fontSize),
+    );
+    expect(share).toBeCloseTo(0.7);
   });
 }
 
