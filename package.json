@@ -16,7 +16,7 @@
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.engine.json && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
-    "test": "vitest run",
+    "test": "vitest run tests/unit && vitest run tests/speed",
     "test:e2e": "playwright test",
     "size": "node scripts/check-bundle-size.mjs",
     "lighthouse": "lhci autorun",

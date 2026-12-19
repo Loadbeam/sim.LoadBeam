@@ -158,7 +158,11 @@ export function bill(
     const checks = stack.regions.length;
     const options = global.RequestInterval === 10 ? 2 : 1;
     dnsItems.push(
-      { quantity: checks, unit: "health checks", price: dns.healthCheck },
+      {
+        quantity: checks,
+        unit: "health checks",
+        price: tiered(dns.healthChecks, checks) / checks,
+      },
       {
         quantity: checks * options,
         unit: "health check options",

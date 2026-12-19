@@ -37,7 +37,7 @@ export const BILLING: readonly Behaviour[] = [
     checkedOn,
   },
   {
-    rule: "Health checks are charged at the list price. AWS currently offers up to 50 for its own endpoints free.",
+    rule: "The first 50 health checks of AWS endpoints and the first 100 GB of data out are free each month. The bill assumes nothing else in the account uses them.",
     label: "approximated",
     source: ROUTE53,
     checkedOn,

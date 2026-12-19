@@ -18,7 +18,7 @@ const here = {
   NLB: { hour: 0.0225, unit: 0.006 },
   dataOut: [
     { upTo: 10_240, price: 0.09 },
-    { upTo: Number.POSITIVE_INFINITY, price: 0.085 },
+    { upTo: null, price: 0.085 },
   ],
   acceleratorPremium: { "North America": 0.015, Australia: 0.105 },
 };
@@ -29,10 +29,13 @@ const PRICES: Prices = {
   acceleratorHour: 0.025,
   route53: {
     hostedZone: 0.5,
-    healthCheck: 0.5,
+    healthChecks: [
+      { upTo: 50, price: 0 },
+      { upTo: null, price: 0.5 },
+    ],
     healthCheckOption: 1,
-    queries: [{ upTo: Number.POSITIVE_INFINITY, price: 0.4e-6 }],
-    latencyQueries: [{ upTo: Number.POSITIVE_INFINITY, price: 0.6e-6 }],
+    queries: [{ upTo: null, price: 0.4e-6 }],
+    latencyQueries: [{ upTo: null, price: 0.6e-6 }],
   },
 };
 const usage = (change: Partial<Usage> = {}): Usage => ({
@@ -133,15 +136,15 @@ test("Global Accelerator costs its fee and a premium by client location", () => 
   );
 });
 
-// Two HTTPS checks cost 2 * ($0.50 + $1). 1,000 resolvers asking every 60 s
+// Two checks are within the free 50, and HTTPS on each costs $1. 1,000 resolvers asking every 60 s
 // make 43.8 million queries at $0.40 a million.
 test("Route 53 costs its zone, checks, options and queries", () => {
   expect(part(stack(), "dns")).toBe(0.5);
-  expect(part(across(ROUTE53_DEFAULTS), "dns")).toBeCloseTo(3.5 + 17.52, 6);
+  expect(part(across(ROUTE53_DEFAULTS), "dns")).toBeCloseTo(2.5 + 17.52, 6);
   const fast = { ...ROUTE53_DEFAULTS, RequestInterval: 10 };
-  expect(part(across(fast), "dns")).toBeCloseTo(5.5 + 17.52, 6);
+  expect(part(across(fast), "dns")).toBeCloseTo(4.5 + 17.52, 6);
   const latency = { ...ROUTE53_DEFAULTS, policy: "latency" as const };
-  expect(part(across(latency), "dns")).toBeCloseTo(3.5 + 26.28, 6);
+  expect(part(across(latency), "dns")).toBeCloseTo(2.5 + 26.28, 6);
 });
 
 test("a missing price is an error, not a zero", () => {
@@ -298,7 +301,7 @@ test("there are never more DNS queries than requests", () => {
   const clients = [{ ...client, requestsPerSecond: 1 }];
   const queries = 730 * 3600;
   expect(part(across(ROUTE53_DEFAULTS), "dns", { clients })).toBeCloseTo(
-    3.5 + queries * 0.4e-6,
+    2.5 + queries * 0.4e-6,
     6,
   );
 });

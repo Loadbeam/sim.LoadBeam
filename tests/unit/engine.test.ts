@@ -438,19 +438,3 @@ test.each<[string, Partial<Scenario>, Partial<LoadBalancer>, Partial<Stack>]>([
     message,
   );
 });
-
-// Section 4.3: seven failures on two stacks, each at the full 300,000 requests,
-// within 2 s. One thread here; the interface will share the work between several.
-test("speed: 14 full runs finish within 2 s", { timeout: 20_000 }, () => {
-  const full = scenario({
-    clients: all(1000),
-  });
-  const on = stack(
-    {},
-    { target: { slots: 20, queue: 100, medianMs: 50, p99Ms: 400 } },
-  );
-  simulate(full, on);
-  const started = performance.now();
-  for (let i = 0; i < 14; i++) simulate(full, on);
-  expect(performance.now() - started).toBeLessThan(2000);
-});
