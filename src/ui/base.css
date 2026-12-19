@@ -1,0 +1,214 @@
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #101114);
+  --ink: light-dark(#111214, #f3f3f0);
+  --quiet: light-dark(#55585f, #a9acb3);
+  --line: light-dark(#d9dade, #34363c);
+  --empty: light-dark(#f0f0f2, #1c1e22);
+  --blue: light-dark(#9db3f4, #4c66c9);
+  --gold: light-dark(#ffdc73, #c99c12);
+  --fail: light-dark(#d3123f, #ff4667);
+  --focus: light-dark(#2b50d8, #8fa6ff);
+  --gutter: max(5vw, 18px);
+  --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    1.125rem / 1.5 Barlow,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+}
+
+a:hover {
+  text-decoration-thickness: 4px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.solid,
+.outline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 1.3rem;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+  font:
+    600 1.125rem Barlow,
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.outline {
+  background: transparent;
+  color: var(--ink);
+}
+
+.solid:hover {
+  background: var(--fail);
+  border-color: var(--fail);
+  color: #ffffff;
+}
+
+.outline:hover {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem var(--gutter);
+}
+
+.top strong {
+  font: 700 2rem var(--display);
+}
+
+/* The symbol is as tall as the capital L, 0.7em in this font, and shares its
+   baseline. */
+.top .logo {
+  display: inline;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.logo img {
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.22em;
+}
+
+.top nav {
+  display: flex;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.top-end {
+  display: flex;
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font:
+    600 1.125rem Barlow,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.switch i {
+  position: relative;
+  width: 52px;
+  height: 28px;
+  border: 2px solid var(--ink);
+}
+
+.switch i::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: 20px;
+  background: var(--gold);
+  transition: transform 0.18s ease-out;
+}
+
+.switch[aria-checked="true"] i::after {
+  background: var(--blue);
+  transform: translateX(22px);
+}
+
+/* Phones keep the docs link. The page itself leads to the other one. */
+@media (max-width: 600px) {
+  .top strong {
+    font-size: 1.65rem;
+  }
+
+  .top nav a:last-child {
+    display: none;
+  }
+}
+
+/* The smallest phones need a tighter header to fit the logo. */
+@media (max-width: 350px) {
+  .top strong {
+    font-size: 1.25rem;
+  }
+
+  .top-end {
+    gap: 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .switch i::after {
+    transition: none;
+  }
+}

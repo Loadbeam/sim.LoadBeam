@@ -16,7 +16,7 @@ test("loads without errors, policy violations or third-party requests", async ({
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Loadbeam Simulator" }),
+    page.getByRole("heading", { name: "Break it here" }),
   ).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -44,7 +44,7 @@ test("sends the security and caching headers", async ({ page, request }) => {
   expect(headers["strict-transport-security"]).toContain("max-age=");
   expect(headers["cache-control"]).toContain("must-revalidate");
 
-  const script = await page.locator("script[src]").getAttribute("src");
+  const script = await page.locator("script[type=module]").getAttribute("src");
   const asset = await request.get(script ?? "");
   expect(asset.headers()["cache-control"]).toBe(
     "public, max-age=31536000, immutable",
@@ -55,17 +55,205 @@ test("unknown addresses return a 404 page", async ({ page }) => {
   const response = await page.goto("/missing");
   expect(response?.status()).toBe(404);
   await expect(
-    page.getByRole("link", { name: "Open the simulator" }),
+    page.getByRole("link", { name: "Go to the home page" }),
   ).toBeVisible();
 });
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`has no accessibility violations in ${colorScheme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.goto("/");
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations).toEqual([]);
+for (const path of ["/", "/docs/"]) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`${path} has no accessibility violations in ${theme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto(path);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+
+  test(`${path} fits a 320 px wide screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(path);
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
   });
 }
+
+test("follows the system theme until the visitor chooses", async ({ page }) => {
+  const toggle = page.getByRole("switch", { name: "Dark" });
+  const body = page.locator("body");
+  const dark = "rgb(16, 17, 20)";
+  const light = "rgb(255, 255, 255)";
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(toggle).toBeChecked();
+  await expect(body).toHaveCSS("background-color", dark);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(toggle).not.toBeChecked();
+  await expect(body).toHaveCSS("background-color", light);
+
+  await toggle.click();
+  await expect(body).toHaveCSS("background-color", dark);
+  await page.getByRole("link", { name: "Docs", exact: true }).click();
+  await expect(page).toHaveURL(/docs/);
+  await expect(toggle).toBeChecked();
+  await page.reload();
+  await expect(body).toHaveCSS("background-color", dark);
+});
+
+test("the docs page shows the specification", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  await page.goto("/docs/");
+  const links = page.locator(".contents a");
+  expect(await links.count()).toBeGreaterThan(5);
+  for (const id of await links.evaluateAll((all) =>
+    all.map((link) => (link as HTMLAnchorElement).hash.slice(1)),
+  )) {
+    await expect(page.locator(`article [id="${id}"]`)).toHaveCount(1);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("a region stays down until the visitor brings it back", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/");
+  const kill = page.getByRole("button", { name: "Kill us-east-1" });
+  const revive = page.getByRole("button", { name: "Bring us-east-1 back" });
+
+  await page.clock.runFor(30_000);
+  await expect(page.getByText("One app, live in two regions")).toBeVisible();
+  await kill.click();
+  await page.clock.runFor(30_000);
+  await expect(page.getByText("Failed over in 63 s")).toBeVisible();
+  await expect(page.getByText("+63s")).toBeVisible();
+  await revive.click();
+  await page.clock.runFor(30_000);
+  await expect(page.getByText("One app, live in two regions")).toBeVisible();
+  await expect(kill).toBeVisible();
+});
+
+test("visitors can kill a region and bring it back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Kill us-east-1" }).click();
+  await expect(page.getByText("us-east-1 is down")).toBeVisible();
+  await page.getByRole("button", { name: "Bring us-east-1 back" }).click();
+  await expect(page.getByText("One app, live in two regions")).toBeVisible();
+});
+
+test("the outage shrinks from the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("65 s", { exact: true })).toBeVisible();
+  const slider = page.getByRole("slider");
+  await slider.focus();
+  for (let step = 0; step < 4; step += 1) await slider.press("ArrowLeft");
+  await expect(page.getByText("25 s", { exact: true })).toBeVisible();
+  await expect(page.getByText("40 s less")).toBeVisible();
+});
+
+test("the cockpit picture loads", async ({ page }) => {
+  await page.goto("/");
+  const picture = page.getByRole("img", { name: /^The cockpit/ });
+  await picture.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(1000);
+});
+
+test("nothing moves by itself under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  const hero = page.locator(".hero");
+  await page.evaluate(() => document.fonts.ready);
+  const before = await hero.screenshot();
+  await page.waitForTimeout(600);
+  expect((await hero.screenshot()).equals(before)).toBe(true);
+});
+
+test("the first screen holds the whole outage", async ({ page }) => {
+  await page.goto("/");
+  const deck = await page.locator(".flow-deck").boundingBox();
+  const height = page.viewportSize()?.height ?? 0;
+  expect((deck?.y ?? 0) + (deck?.height ?? 0)).toBeLessThanOrEqual(height + 1);
+});
+
+test("the failure rows follow the scroll", async ({ page }) => {
+  await page.goto("/");
+  const row = page.locator(".track").first();
+  const top = await row.evaluate((el) => el.getBoundingClientRect().top);
+  const leftAt = async (offset: number) => {
+    await page.evaluate(
+      (y) => window.scrollTo({ top: y, behavior: "instant" }),
+      top - offset,
+    );
+    await page.waitForTimeout(100);
+    return row.evaluate((el) => el.getBoundingClientRect().left);
+  };
+  expect(await leftAt(100)).toBeGreaterThan(await leftAt(500));
+});
+
+for (const path of ["/", "/docs/"]) {
+  test(`${path} shows the logo in the header`, async ({ page }) => {
+    await page.goto(path);
+    const logo = page.locator(".logo img");
+    await expect(logo).toBeVisible();
+    expect(
+      await logo.evaluate((img: HTMLImageElement) => img.naturalWidth),
+    ).toBeGreaterThan(0);
+    // The symbol must not outgrow the name beside it.
+    const share = await logo.evaluate(
+      (img) =>
+        img.getBoundingClientRect().height /
+        Number.parseFloat(getComputedStyle(img).fontSize),
+    );
+    expect(share).toBeCloseTo(0.7);
+  });
+}
+
+test("a kill in the first moments still starts the outage", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() =>
+    document.querySelector<HTMLButtonElement>(".flow-deck button")?.click(),
+  );
+  await expect(page.getByText("us-east-1 is down")).toBeVisible();
+});
+
+test("the page presents the whole stack, not only load balancers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".hero-copy")).toContainText(
+    "your whole infrastructure stack",
+  );
+  await expect(page.locator(".layers h3")).toHaveText([
+    "Network",
+    "Compute",
+    "Storage",
+  ]);
+});
+
+test("the roadmap finishes AWS before other vendors", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".milestone h3")).toHaveText([
+    "AWS, end to end",
+    "The worst days on AWS",
+    "More clouds",
+    "Edge and appliances",
+  ]);
+});
+
+test("the page compares recovery with cost", async ({ page }) => {
+  await page.goto("/");
+  const rows = page.locator(".options tbody tr");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("Never recovers");
+  await expect(rows.last()).toContainText("$2,650");
+});

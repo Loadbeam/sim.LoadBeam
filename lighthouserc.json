@@ -1,7 +1,7 @@
 {
   "ci": {
     "collect": {
-      "url": ["http://localhost:4173/"],
+      "url": ["http://localhost:4173/", "http://localhost:4173/docs/"],
       "startServerCommand": "pnpm exec wrangler dev --port 4173",
       "startServerReadyPattern": "Ready on",
       "numberOfRuns": 3

@@ -10,7 +10,14 @@ configuration before production does. They describe the stack they run today and
 the one they are considering, set a goal, and run the same failures against both.
 Then they tune until the proposed stack meets the goal, or learn that it cannot.
 
-It starts with AWS, modelled properly, then grows to other vendors (section 11).
+**The goal is the whole infrastructure stack.** An outage rarely stays in one
+layer: traffic that survives a failover can overload the compute behind it, and
+then the database behind that. Loadbeam will follow a failure through every layer
+and show where the bottleneck is. The layers are
+network, compute and storage, built in that order because traffic arrives through
+the network.
+
+v0.1 is the network layer, on AWS, modelled properly. Section 11 covers the rest.
 
 It runs entirely in the browser: no backend, no API calls, no accounts, no
 tracking.
@@ -23,7 +30,7 @@ says so.
 
 An engineer who has never seen the site can, without reading docs:
 
-1. Run the example and see a failure play within 60 seconds.
+1. Run the example in the simulator and see a failure play within 60 seconds.
 2. Describe their own stack in about two minutes.
 3. Turn a missed goal into a met one, and name the setting that did it.
 4. Leave with a list of changes, and a link that reproduces the result.
@@ -39,11 +46,12 @@ An engineer who has never seen the site can, without reading docs:
 | Regions | One or two per stack in the interface; the engine supports four |
 | Main view | One-screen cockpit comparing two stacks, Today and Proposed |
 | Import | Simple Terraform files, read in the browser |
-| Output | Metrics, traffic flow, outage plot, cause timeline, share link, Markdown summary |
+| Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
+| Output | Metrics, traffic flow, outage plot, cause timeline, share link, downloadable HTML report |
 
-**Not in v0.1:** anything outside AWS, security groups, attacks, WAF, retries,
-multi-cloud, hybrid, drag-and-drop topologies, Terraform export, cost estimates,
-connection draining, saved accounts. Section 11 says when most of these arrive.
+**Not in v0.1:** compute and storage behaviour, anything outside AWS, security groups, attacks, WAF, retries,
+multi-cloud, hybrid, drag-and-drop topologies, Terraform export,
+discounts and savings plans, connection draining, saved accounts. Section 11 says when most of these arrive.
 
 Regional topologies (single-AZ, multi-AZ) have no global layer. Multi-region
 uses Route 53. Global anycast uses Global Accelerator.
@@ -117,6 +125,38 @@ a source, or it ships labelled "approximated":
 - How long Global Accelerator takes to move traffic after health changes.
 - What happens to open connections when Global Accelerator changes endpoint.
 - How long a load balancer node in a lost zone stays in DNS.
+
+### 3.4 Prices
+
+Cost decides designs, so both stacks always show theirs.
+
+**Source.** The AWS Pricing Calculator cannot run inside Loadbeam. Its API needs
+the user's AWS credentials, and the page makes no API calls. Loadbeam uses AWS's
+public price list files instead, which need no login:
+
+- A script downloads the files and writes the few prices we need, per region, to
+  one file in the repository with the date. Prices are built into the page.
+- A scheduled workflow runs the script monthly and opens a pull request when a
+  price changes, so a person reviews every change.
+- The interface shows the date of the prices and links to the AWS Pricing
+  Calculator, where users can apply their own discounts. AWS says its service
+  pricing pages win if they differ from the files.
+
+**Model.** A month is 730 hours at normal traffic, not peak.
+
+| Part | Counted |
+|---|---|
+| Targets | On-demand Linux hours for the chosen instance type |
+| ALB, NLB | Hourly fee, plus capacity units from the largest dimension |
+| Global Accelerator | Hourly fee, plus the data transfer premium by client location |
+| Route 53 | Hosted zone, health checks and their paid options, and queries not answered free as aliases |
+| Data out | Internet transfer by tier, after the free allowance |
+
+**Not counted, and said so next to the total:** storage, NAT, cross-zone traffic,
+public IPv4 addresses, taxes and discounts. Compute and storage services bring
+their own prices in v0.2 and v0.3.
+
+Estimates are for comparing designs, not for budgeting.
 
 ## 4. Simulation engine
 
@@ -203,18 +243,27 @@ infers a cause on its own.
 
 ## 5. Interface
 
-Agreed from a working prototype on 2026-12-19, kept as
-`docs/cockpit-prototype.html`. It shows layout and behaviour only. Its model is
+Three pages. The theme follows the system until the visitor uses the switch:
+
+- `/` introduces the project and invites collaborators. It may use motion to
+  explain an idea, with a pause control. Its numbers are arithmetic on documented
+  settings, and it says plainly what is not built yet.
+- `/docs/` is this specification, generated from `SPEC.md` at build time.
+- `/app` is the simulator, described below. It arrives in phase 3, and share links
+  point to it.
+
+The simulator was agreed from a working prototype on 2026-12-19, kept as
+`prototype/cockpit.html`. It shows layout and behaviour only. Its model is
 simplified, and none of its code is reused without tests.
 
 Everything happens on one screen that never scrolls as a page:
 
 | Area | Holds |
 |---|---|
-| Top | The result as a headline, the goal, Finish |
+| Top | The goal and Finish. No headline: the panels show the result |
 | Left | Customers and traffic, then Today and Proposed side by side |
 | Centre | Live topology for Today above Proposed, with the settings that matter |
-| Right | Every failure with a pass or miss for each stack, and a fix to try |
+| Right | Every failure with a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
 | Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
 
 **Start.** An example is loaded and traffic is already drawn. Proposed copies
@@ -223,8 +272,8 @@ highlighted. A stack can also come from an example or pasted Terraform. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 
-**Run.** The selected failure plays on both stacks on one clock. The headline
-states the finding from the results, never from fixed text.
+**Run.** The selected failure plays on both stacks on one clock. One sentence
+under the timeline states the finding from the results, never from fixed text.
 
 **Tune.**
 
@@ -236,13 +285,27 @@ states the finding from the results, never from fixed text.
 3. Every failure is rechecked, so a fix that breaks something else is visible.
 4. A missed failure offers one change that fixes it. The change is found by
    simulating, so it always works in the model. If none works, it says so.
-5. Each settled change is saved as an attempt with its score and target count.
+5. Each settled change is saved as an attempt with its score and monthly cost.
    Selecting one restores it.
 6. Clicking a target, zone or region breaks it on both stacks, and clicking again
    brings it back, even partway through a run.
 
-**Finish.** A summary lists what to change, what still misses, and the target
-count of both stacks. It copies as Markdown and as a share link.
+**Finish.** A summary lists what to change, what still misses, and the monthly
+cost of both stacks. It copies a share link and downloads a report.
+
+**Report.** One HTML file that works offline, fits a phone and prints one topic to a
+page, with no scripts and no outside files. It looks like the cockpit: the chosen
+failure opens it, both topologies show moving traffic with a way to pause it, and
+the changes read as a diff. It holds the goal and traffic, every failure with both outage
+plots, both configurations with the changes marked, and each line of both bills
+with its quantity and price. It also holds the share link, the date, the engine
+version, what is not counted and the sources.
+
+Each line of the bill links to its form in the AWS Pricing Calculator and lists the
+values to enter. AWS offers no link that fills them in: it creates one only after a
+person saves an estimate on its servers. The calculator leaves out Global
+Accelerator, so that line links to its pricing page. The form addresses are not
+documented by AWS, so check them before each release.
 
 Rules for drawing:
 
@@ -304,6 +367,10 @@ Defaults apply unless stated. These run in CI.
 | 17 | Suggested fix applied to a missed failure | That failure meets the goal at full sample size |
 | 18 | Hostile or malformed Terraform pasted | Nothing executes or leaves the page; unread settings are listed |
 | 19 | Keyboard only: start, run, tune, restore an attempt, finish | Completes |
+| 20 | One ALB processing 1.08 GB an hour for 30 days | $22.42, as in AWS's own pricing example |
+| 21 | Only the health check interval changes | Both totals stay the same |
+| 22 | Suggested fix applied | The total changes by the amount the suggestion showed |
+| 23 | Report downloaded | Its totals equal the cockpit's, it loads nothing from outside, and names containing HTML appear as text |
 
 ## 7. Engineering
 
@@ -319,7 +386,8 @@ Defaults apply unless stated. These run in CI.
 src/engine/     simulation, no imports from ui/
 src/vendors/    one profile per product: defaults, sources, dates, labels
 src/scenarios/  examples, share links and Terraform import
-src/ui/         React interface
+src/ui/         React interface and the docs page
+prototype/      the agreed design, for reference only
 tests/          acceptance tests, numbered as in section 6
 ```
 
@@ -334,8 +402,8 @@ performance 95+, the speeds in section 4.3, and no main-thread task over
 ## 8. Release and deployment
 
 1. Work happens on a branch, in Conventional Commits.
-2. Mrudul reviews locally with `pnpm install` and `pnpm preview`.
-3. Merging the pull request is the production approval.
+2. The repository owner reviews locally with `pnpm install` and `pnpm preview`.
+3. The owner approves by merging the pull request, which starts the release.
 4. GitHub Actions re-runs every check, then semantic-release tags the version
    and the same workflow deploys that exact build, adding only the version
    number.
@@ -357,8 +425,8 @@ Each ends with a local review.
 1. **Foundation:** Claude Code rules, CI, security headers, empty page live.
 2. **Engine:** simulation, four AWS profiles, acceptance tests 1 to 11 and 13
    to 17.
-3. **Interface:** the cockpit, Terraform import, share links, Markdown summary,
-   tests 12, 18 and 19.
+3. **Interface:** the cockpit, Terraform import, share links, HTML report,
+   tests 12 and 18 to 23.
 4. **Hardening:** performance, accessibility, security review, `v0.1.0`.
 
 ## 10. Decisions
@@ -368,21 +436,35 @@ Each ends with a local review.
 | Visibility and licence | Decided: public, Apache-2.0, so engineers can check and correct vendor rules |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
 | Interface | Decided: one-screen cockpit, Today against Proposed |
-| First vendor | Decided: AWS only for v0.1. Envoy moves to v0.3 |
+| Cost | Decided: in v0.1, from AWS's public price list, with a link to the AWS Pricing Calculator |
+| First vendor | Decided: AWS, with the full stack finished before any other vendor |
+| Roadmap order | Decided: AWS end to end, then its worst days, then other clouds, then appliances (section 11) |
 
 ## 11. After v0.1
 
 Each version keeps the rules in section 3: every behaviour has a source, or it is
 labelled approximated. Contents may change; the order should not.
 
-| Version | Adds | New to the engine |
-|---|---|---|
-| v0.2 | More AWS scenarios: attacks, AWS WAF, retries, security groups | A hostile client group, a filtering stage, repeat attempts |
-| v0.3 | Other load balancers and clouds: Envoy, NGINX, HAProxy, Google Cloud, Azure, Cloudflare, then multi-cloud | Vendor profiles, several clouds in one topology |
-| v0.4 | Edge and appliances: Akamai, Palo Alto NGFW, F5, AWS Gateway Load Balancer, then hybrid | Stateful inspection stages, appliance pairs, links to a data centre |
+| Milestone | Version | Adds | New to the engine |
+|---|---|---|---|
+| 1. AWS, end to end | v0.1 | Network: Route 53, Global Accelerator, ALB, NLB, certificates | This specification |
+| 1. AWS, end to end | v0.2 | Compute: EC2 and Kubernetes on EKS, with scaling, startup time and queues | Capacity that changes during a run |
+| 1. AWS, end to end | v0.3 | Storage: databases and caches, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
+| 2. The worst days on AWS | v0.4 | Attacks, AWS WAF, retry storms, security groups, several failures at once | A hostile client group, a filtering stage, combined failures |
+| 3. More clouds | v0.5 | Other cloud providers, each end to end, then multi-cloud | Vendor profiles per layer, several clouds in one topology |
+| 4. Edge and appliances | v0.6 | CDNs, firewalls and load balancer appliances, then hybrid | Stateful inspection stages, appliance pairs, links to a data centre |
+
+**Why this order.** One complete stack shows where an outage really ends, which no
+number of load balancers can. The worst days come after it because an attack or a
+retry storm does its damage in the layers behind the load balancer. Other clouds
+come once the layers are proven, so that each adds vendor rules and not new
+machinery. Every version is released on its own.
+
+Vendors for milestones 3 and 4 are chosen when each milestone starts. NGINX,
+HAProxy and Envoy are not scheduled, and can be added when users ask.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
-do, so more of v0.4 is likely to be approximated.
+do, so more of v0.6 is likely to be approximated.
 
 ## Sources
 
@@ -395,3 +477,8 @@ do, so more of v0.4 is likely to be approximated.
 - DNS caching and TTL: https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/route-53-request-routing.html
 - Global Accelerator health: https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html
 - ALB target group health: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html
+- AWS price list files: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api-fetching-price-list-files-manually.html
+- AWS price list accuracy: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html
+- Load balancer pricing: https://aws.amazon.com/elasticloadbalancing/pricing/
+- Global Accelerator pricing: https://aws.amazon.com/global-accelerator/pricing/
+- Route 53 pricing: https://aws.amazon.com/route53/pricing/

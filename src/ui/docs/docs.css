@@ -1,0 +1,189 @@
+article {
+  max-width: 56rem;
+  border-top: 2px solid var(--ink);
+}
+
+article > p,
+article > ul,
+article > ol {
+  max-width: 42rem;
+}
+
+article > * + * {
+  margin-top: 1.1rem;
+}
+
+article h2 {
+  padding-top: 1.2rem;
+  font-size: clamp(2rem, 3.8vw, 3.2rem);
+  line-height: 1;
+}
+
+article * + h2 {
+  margin-top: 4.5rem;
+  border-top: 2px solid var(--ink);
+}
+
+article h3 {
+  margin-top: 2.8rem;
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+
+article ul,
+article ol {
+  padding-left: 1.4rem;
+}
+
+article li + li {
+  margin-top: 0.5rem;
+}
+
+article li p {
+  margin-top: 0.5rem;
+}
+
+article code {
+  overflow-wrap: anywhere;
+  font:
+    600 0.88em "Red Hat Mono",
+    monospace;
+}
+
+article pre {
+  overflow-x: auto;
+  padding: 1.1rem 1.2rem;
+  background: var(--empty);
+  line-height: 1.55;
+}
+
+article pre code {
+  overflow-wrap: normal;
+}
+
+article a {
+  overflow-wrap: anywhere;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+th,
+td {
+  padding: 0.65rem 1.4rem 0.65rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+td {
+  min-width: 7rem;
+}
+
+td:first-child {
+  min-width: 0;
+}
+
+thead th {
+  border-bottom: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+.docs main {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: 0 clamp(2rem, 6vw, 6rem);
+  padding: 0 var(--gutter) 8rem;
+}
+
+.docs .top {
+  position: static;
+}
+
+.title {
+  grid-column: 1 / -1;
+  padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(2.5rem, 5vw, 4rem);
+}
+
+.title h1 {
+  max-width: 14em;
+  font-size: clamp(2.6rem, 6.6vw, 6rem);
+  line-height: 0.95;
+  letter-spacing: -0.028em;
+}
+
+.title p {
+  max-width: 40rem;
+  margin-top: 1.6rem;
+  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+}
+
+.contents {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding-block: 1.5rem;
+  border-top: 2px solid var(--ink);
+}
+
+.contents summary {
+  margin-bottom: 0.5rem;
+  font: 700 1.35rem var(--display);
+  cursor: pointer;
+}
+
+.contents ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents a {
+  display: block;
+  padding: 0.35rem 0.6rem;
+  margin-inline: -0.6rem;
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.contents a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.contents a[aria-current] {
+  background: var(--empty);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.docs .top strong a {
+  font: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .docs main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .contents {
+    position: static;
+    max-height: none;
+    padding-block: 0.9rem;
+  }
+
+  .contents summary {
+    margin: 0;
+  }
+}
