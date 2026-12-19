@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 56 56">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Loadbeam</title>
-  <path fill="#4c66c9" d="M4 4h24v20a12 12 0 0 0 12 12v24h-6A30 30 0 0 1 4 30z"/>
-  <path fill="#f2b91d" d="M40 36h20v24H40z"/>
-  <path fill="#e0284f" d="M36 4h24v24H36z"/>
+  <path fill="#4c66c9" d="M0 32A32 32 0 0 1 32 0v20a12 12 0 0 0-12 12v32H0z"/>
+  <path fill="#f2b91d" d="M64 32a32 32 0 0 1-32 32h-7V44h7a12 12 0 0 0 12-12z"/>
+  <path fill="#e0284f" d="M37 0h27v27H37z"/>
 </svg>
