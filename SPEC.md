@@ -46,11 +46,12 @@ An engineer who has never seen the site can, without reading docs:
 | Regions | One or two per stack in the interface; the engine supports four |
 | Main view | One-screen cockpit comparing two stacks, Today and Proposed |
 | Import | Simple Terraform files, read in the browser |
+| Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
 | Output | Metrics, traffic flow, outage plot, cause timeline, share link, Markdown summary |
 
 **Not in v0.1:** compute and storage behaviour, anything outside AWS, security groups, attacks, WAF, retries,
-multi-cloud, hybrid, drag-and-drop topologies, Terraform export, cost estimates,
-connection draining, saved accounts. Section 11 says when most of these arrive.
+multi-cloud, hybrid, drag-and-drop topologies, Terraform export,
+discounts and savings plans, connection draining, saved accounts. Section 11 says when most of these arrive.
 
 Regional topologies (single-AZ, multi-AZ) have no global layer. Multi-region
 uses Route 53. Global anycast uses Global Accelerator.
@@ -124,6 +125,38 @@ a source, or it ships labelled "approximated":
 - How long Global Accelerator takes to move traffic after health changes.
 - What happens to open connections when Global Accelerator changes endpoint.
 - How long a load balancer node in a lost zone stays in DNS.
+
+### 3.4 Prices
+
+Cost decides designs, so both stacks always show theirs.
+
+**Source.** The AWS Pricing Calculator cannot run inside Loadbeam. Its API needs
+the user's AWS credentials, and the page makes no API calls. Loadbeam uses AWS's
+public price list files instead, which need no login:
+
+- A script downloads the files and writes the few prices we need, per region, to
+  one file in the repository with the date. Prices are built into the page.
+- A scheduled workflow runs the script monthly and opens a pull request when a
+  price changes, so a person reviews every change.
+- The interface shows the date of the prices and links to the AWS Pricing
+  Calculator, where users can apply their own discounts. AWS says its service
+  pricing pages win if they differ from the files.
+
+**Model.** A month is 730 hours at normal traffic, not peak.
+
+| Part | Counted |
+|---|---|
+| Targets | On-demand Linux hours for the chosen instance type |
+| ALB, NLB | Hourly fee, plus capacity units from the largest dimension |
+| Global Accelerator | Hourly fee, plus the data transfer premium by client location |
+| Route 53 | Hosted zone, health checks and their paid options, and queries not answered free as aliases |
+| Data out | Internet transfer by tier, after the free allowance |
+
+**Not counted, and said so next to the total:** storage, NAT, cross-zone traffic,
+public IPv4 addresses, taxes and discounts. Compute and storage services bring
+their own prices in v0.2 and v0.3.
+
+Estimates are for comparing designs, not for budgeting.
 
 ## 4. Simulation engine
 
@@ -227,10 +260,10 @@ Everything happens on one screen that never scrolls as a page:
 
 | Area | Holds |
 |---|---|
-| Top | The result as a headline, the goal, Finish |
+| Top | The result and what it costs as a headline, the goal, Finish |
 | Left | Customers and traffic, then Today and Proposed side by side |
 | Centre | Live topology for Today above Proposed, with the settings that matter |
-| Right | Every failure with a pass or miss for each stack, and a fix to try |
+| Right | Every failure with a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part |
 | Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
 
 **Start.** An example is loaded and traffic is already drawn. Proposed copies
@@ -252,13 +285,13 @@ states the finding from the results, never from fixed text.
 3. Every failure is rechecked, so a fix that breaks something else is visible.
 4. A missed failure offers one change that fixes it. The change is found by
    simulating, so it always works in the model. If none works, it says so.
-5. Each settled change is saved as an attempt with its score and target count.
+5. Each settled change is saved as an attempt with its score and monthly cost.
    Selecting one restores it.
 6. Clicking a target, zone or region breaks it on both stacks, and clicking again
    brings it back, even partway through a run.
 
-**Finish.** A summary lists what to change, what still misses, and the target
-count of both stacks. It copies as Markdown and as a share link.
+**Finish.** A summary lists what to change, what still misses, and the monthly
+cost of both stacks. It copies as Markdown and as a share link.
 
 Rules for drawing:
 
@@ -320,6 +353,9 @@ Defaults apply unless stated. These run in CI.
 | 17 | Suggested fix applied to a missed failure | That failure meets the goal at full sample size |
 | 18 | Hostile or malformed Terraform pasted | Nothing executes or leaves the page; unread settings are listed |
 | 19 | Keyboard only: start, run, tune, restore an attempt, finish | Completes |
+| 20 | One ALB processing 1.08 GB an hour for 30 days | $22.42, as in AWS's own pricing example |
+| 21 | Only the health check interval changes | Both totals stay the same |
+| 22 | Suggested fix applied | The total changes by the amount the suggestion showed |
 
 ## 7. Engineering
 
@@ -375,7 +411,7 @@ Each ends with a local review.
 2. **Engine:** simulation, four AWS profiles, acceptance tests 1 to 11 and 13
    to 17.
 3. **Interface:** the cockpit, Terraform import, share links, Markdown summary,
-   tests 12, 18 and 19.
+   tests 12 and 18 to 22.
 4. **Hardening:** performance, accessibility, security review, `v0.1.0`.
 
 ## 10. Decisions
@@ -385,6 +421,7 @@ Each ends with a local review.
 | Visibility and licence | Decided: public, Apache-2.0, so engineers can check and correct vendor rules |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
 | Interface | Decided: one-screen cockpit, Today against Proposed |
+| Cost | Decided: in v0.1, from AWS's public price list, with a link to the AWS Pricing Calculator |
 | First vendor | Decided: AWS, with the full stack finished before any other vendor |
 | Roadmap order | Decided: AWS end to end, then its worst days, then other clouds, then appliances (section 11) |
 
@@ -425,3 +462,8 @@ do, so more of v0.6 is likely to be approximated.
 - DNS caching and TTL: https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/route-53-request-routing.html
 - Global Accelerator health: https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html
 - ALB target group health: https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-target-groups.html
+- AWS price list files: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-the-aws-price-list-bulk-api-fetching-price-list-files-manually.html
+- AWS price list accuracy: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html
+- Load balancer pricing: https://aws.amazon.com/elasticloadbalancing/pricing/
+- Global Accelerator pricing: https://aws.amazon.com/global-accelerator/pricing/
+- Route 53 pricing: https://aws.amazon.com/route53/pricing/

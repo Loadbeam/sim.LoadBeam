@@ -22,7 +22,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <style>
 html,body{height:100%}body{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100dvh;font-size:15px;overflow:hidden}
 header{display:flex;gap:6px 26px;align-items:center;flex-wrap:wrap;padding:7px 16px;border-bottom:2px solid var(--ink)}
-header b{font:700 1.15rem "Barlow Semi Condensed",sans-serif}
+header b{font:700 1.45rem/1 "Barlow Semi Condensed",sans-serif;white-space:nowrap}.logo svg{width:.7em;height:.7em;margin-right:.22em}
 h1{font:700 1.45rem/1.1 "Barlow Semi Condensed",sans-serif;margin:0;flex:1;min-width:12em}
 .go{background:var(--ink);color:var(--bg);font-weight:600;min-height:40px;padding:0 18px}.go:disabled{opacity:.35;cursor:default}
 .ln{min-height:32px;text-decoration:underline;text-underline-offset:4px;font-weight:500}
@@ -36,7 +36,7 @@ main>section{overflow-y:auto;padding:10px 16px 16px;min-height:0}
 h2{font:700 1.1rem/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 4px}
 .note{font-size:.8125rem;color:var(--soft);line-height:1.35}
 </style>
-<header><b>Loadbeam</b><h1 id="h" aria-live="polite"></h1><label class="goal" for="goal">Goal: recover within <input type="number" id="goal" min="1" max="300" style="width:3em"> s</label><button class="ln" id="finish" hidden>Finish</button></header>
+<header><b class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#4c66c9" d="M0 32A32 32 0 0 1 32 0v20a12 12 0 0 0-12 12v32H0z"/><path fill="#f2b91d" d="M64 32a32 32 0 0 1-32 32h-7V44h7a12 12 0 0 0 12-12z"/><path fill="#e0284f" d="M37 0h27v27H37z"/></svg>Loadbeam</b><h1 id="h" aria-live="polite"></h1><label class="goal" for="goal">Goal: recover within <input type="number" id="goal" min="1" max="300" style="width:3em"> s</label><button class="ln" id="finish" hidden>Finish</button></header>
 <nav id="views" aria-label="Panels"><button data-v="set">Stacks</button><button data-v="live">Live</button><button data-v="fails">Failures</button></nav>
 <style>
 #set{border-right:1px solid var(--line)}#fails h2{padding-top:0}#fails{border-left:1px solid var(--line)}
@@ -57,6 +57,7 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}
 .fail[aria-pressed=true]{background:var(--hit)}.fail:hover:not([aria-pressed=true]){background:var(--empty)}
 .fail strong{display:block;font-weight:600;line-height:1.25;margin-bottom:2px}
 .fail .r{display:grid;grid-template-columns:4.6em 1em minmax(0,1fr);gap:0 5px;font-size:.8125rem;line-height:1.4}.fail .r span:first-child{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fail i{font-style:normal;font-weight:600}.fail i.bad{color:var(--fail)}
+#cost{margin-top:12px;border-top:2px solid var(--ink);padding-top:8px}#cost table{font-size:.8125rem;line-height:1.5}#cost td,#cost th{text-align:right;font-weight:400;padding:0}#cost th:first-child{text-align:left;width:42%;color:var(--soft)}#cost thead th{color:var(--soft)}#cost tfoot th,#cost tfoot td{font-weight:600;color:var(--ink);border-top:1px solid var(--line)}#cost td{font-variant-numeric:tabular-nums}
 .fix{font-size:.8125rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-align:left;padding:0 0 7px;line-height:1.35}.fixed{background:var(--hit);margin-inline:-8px;padding-inline:8px}
 </style>
 <main><section id="set" aria-label="Stacks"></section>
@@ -102,10 +103,10 @@ region:['Lose the main region','With one region there is nowhere to go. With two
 spike:['Traffic doubles','No health check helps here. Either the targets have room or they do not.'],
 cert:['Certificate expires','Every client refuses to connect, but Route 53’s HTTPS checks do not validate certificates, so nothing fails over. ACM renews certificates it issued, not ones you imported.'],
 sg:['Security group blocks targets','The load balancer can no longer reach its targets in the main region, so this looks like a regional outage even though everything is running.']};
-const base={name:'Today',entry:'simple',r1:'us-east-1',r2:'',az:2,tpz:4,cap:220,lb:'alb',iv:30,th:2,ttl:60,r53:30,cert:'imported',sg:'yes'};
+const base={name:'Today',entry:'simple',r1:'us-east-1',r2:'',az:2,tpz:4,cap:220,type:'m7g.large',lb:'alb',iv:30,th:2,ttl:60,r53:30,cert:'imported',sg:'yes'};
 const PAT={one:['Single region web app',base],two:['Two regions, Global Accelerator',{...base,entry:'ga',r2:'us-west-2',tpz:5}],dns:['Two regions, Route 53 failover',{...base,entry:'r53',r2:'us-west-2',tpz:5}],nlb:['Single region behind NLB',{...base,lb:'nlb',az:3,tpz:2}]};
 
-let Q={loc:[['use',500],['usw',250],['eu',250]],peak:1.3,goal:60,slo:99.9,on:Object.keys(FAIL),A:{...base},ov:{name:'Proposed',entry:'ga',r2:'us-west-2',tpz:5},view:'s',sel:'region',t:-30,read:['',''],tries:[],cur:-1,sp:1};
+let Q={loc:[['use',500],['usw',250],['eu',250]],peak:1.3,kb:5,goal:60,slo:99.9,on:Object.keys(FAIL),A:{...base},ov:{name:'Proposed',entry:'ga',r2:'us-west-2',tpz:5},view:'s',sel:'region',t:-30,read:['',''],tries:[],cur:-1,sp:1};
 const side=k=>k?{...Q.A,...Q.ov}:Q.A,regs=s=>s.r2&&s.r2!==s.r1?[s.r1,s.r2]:[s.r1];
 const near=(l,rs)=>[...rs].sort((a,b)=>km(LOC[l].slice(1),REG[a])-km(LOC[l].slice(1),REG[b]));
 function sim(s,f){
@@ -129,8 +130,14 @@ function fix(s,f){const alt=Object.keys(REG).filter(r=>r!==s.r1).sort((a,b)=>km(
 const nt=s=>regs(s).length*s.az*s.tpz,pc=x=>x===null?'No capacity':Math.round(x*100)+'%',nf=x=>Math.round(x).toLocaleString('en');
 function caps(s){const a=sim(s,'spike').fr[2],m=a.q.indexOf(Math.max(...a.q)),c=s.az*s.tpz*s.cap;return[a.q[m]/c,s.az>1?a.q[m]/(c*(s.az-1)/s.az):null,regs(s).length>1?a.tot/c:null]}
 
-const O={entry:[['simple','Route 53'],['r53','Route 53 + checks'],['ga','Global Accelerator']],lb:[['alb','ALB'],['nlb','NLB']],cert:[['imported','Imported'],['acm','ACM issued'],['none','None']],sg:[['yes','Yes'],['no','No']],r53:[[30,'30 s'],[10,'10 s']],r1:Object.keys(REG).map(r=>[r,r]),r2:[['','None'],...Object.keys(REG).map(r=>[r,r])]};
-const ROWS=[['sec','Where it runs'],['r1','Main region'],['r2','Second region'],['az','Zones per region',1,3,1],['sec','Stack'],['entry','Entry point'],['lb','Load balancer'],['tpz','Targets per zone',1,30,1],['cap','Requests/s per target',10,100000,10],['cert','Certificate'],['sg','Security groups'],['sec','Health checks'],['iv','Check interval, s',5,300,5],['th','Failures to remove',2,10,1],['r53','Route 53 interval'],['ttl','DNS TTL, s',0,3600,10]];
+// AWS list prices in USD, us-east-1, checked 2026-12-19. The real build reads AWS's published price files.
+const TYPE={'m7g.medium':.0408,'m7g.large':.0816,'m7g.xlarge':.1632,'m7g.2xlarge':.3264},PREM={br:.04,ind:.035,sg:.035,jp:.035,au:.105},HRS=730;
+function cost(s){const gb=Q.loc.map(([l,q])=>[l,q*HRS*3600*Q.kb/1048576]),all=sum(gb.map(x=>x[1])),n=regs(s).length;
+ // A load balancer bills an hourly fee plus capacity units. Here bytes are the largest unit, at 1 GB an hour each.
+ const c={Targets:nt(s)*TYPE[s.type]*HRS,'Load balancing':n*.0225*HRS+all*(s.lb==='nlb'?.006:.008),'Entry point':.5+(s.entry==='ga'?.025*HRS+sum(gb.map(([l,g])=>g*(PREM[l]||.015))):s.entry==='r53'?n*(1.5+(s.r53===10?1:0)):0),'Data out':Math.max(0,all-100)*.09};return{...c,total:sum(Object.values(c))}}
+const usd=x=>'$'+Math.round(x).toLocaleString('en'),more=(a,b)=>{const d=Math.round(cost(b).total)-Math.round(cost(a).total);return d?`${usd(Math.abs(d))} ${d>0?'more':'less'} a month`:'no extra cost'};
+const O={type:Object.keys(TYPE).map(t=>[t,t]),entry:[['simple','Route 53'],['r53','Route 53 + checks'],['ga','Global Accelerator']],lb:[['alb','ALB'],['nlb','NLB']],cert:[['imported','Imported'],['acm','ACM issued'],['none','None']],sg:[['yes','Yes'],['no','No']],r53:[[30,'30 s'],[10,'10 s']],r1:Object.keys(REG).map(r=>[r,r]),r2:[['','None'],...Object.keys(REG).map(r=>[r,r])]};
+const ROWS=[['sec','Where it runs'],['r1','Main region'],['r2','Second region'],['az','Zones per region',1,3,1],['sec','Stack'],['entry','Entry point'],['lb','Load balancer'],['tpz','Targets per zone',1,30,1],['cap','Requests/s per target',10,100000,10],['type','Instance type'],['cert','Certificate'],['sg','Security groups'],['sec','Health checks'],['iv','Check interval, s',5,300,5],['th','Failures to remove',2,10,1],['r53','Route 53 interval'],['ttl','DNS TTL, s',0,3600,10]];
 const RW=Object.fromEntries(ROWS.filter(r=>r[0]!=='sec').map(r=>[r[0],r])),R53=['r53','ttl'],opt=(a,v)=>a.map(([x,t])=>`<option value="${esc(x)}"${String(x)===String(v)?' selected':''}>${esc(t)}</option>`).join('');
 // The settings that can change the outcome of each failure, offered next to the diagram.
 const TUNE={target:['iv','th'],az:['az','tpz','iv'],region:['r2','entry','iv','th','r53','ttl'],spike:['tpz','cap'],cert:['cert'],sg:['entry','iv','th','r53','ttl']};
@@ -140,14 +147,16 @@ function cell(k,r){const f=r[0],v=side(k)[f],d=k&&f in Q.ov;if(R53.includes(f)&&
 function panel(){$('#set').innerHTML=`<table><tbody><tr class="sec"><th colspan="2">Customers</th><td style="text-align:right"><span class="note">AWS</span></td></tr>
 ${Q.loc.map(([l,q],i)=>`<tr><td colspan="3"><div class="cust"><select id="l${i}" data-l="${i}" aria-label="Customer location">${opt(Object.entries(LOC).map(([a,b])=>[a,b[0]]),l)}</select><input type="number" id="q${i}" data-q="${i}" min="1" max="1000000" value="${q}" aria-label="Requests a second"><span class="note">/s</span>${Q.loc.length>1?`<button class="x" id="x${i}" data-x="${i}" aria-label="Remove ${LOC[l][0]}">✕</button>`:''}</div></td></tr>`).join('')}
 <tr><td colspan="3"><div class="cust"><button class="ln note" id="add"${Q.loc.length>4?' hidden':''}>Add a location</button><label class="note" for="peak" style="margin-left:auto">Peak, times normal</label><input type="number" id="peak" step="0.1" min="1" max="20" value="${Q.peak}" style="width:3em"></div></td></tr>
+<tr><td colspan="3"><div class="cust"><label class="note" for="kb" style="margin-left:auto">Average response, KB</label><input type="number" id="kb" min="1" max="10000" value="${Q.kb}" style="width:3em"></div></td></tr>
 <tr class="sec"><td></td>${[0,1].map(k=>`<td>${esc(side(k).name)}</td>`).join('')}</tr><tr><th scope="row">Start from</th>${[0,1].map(k=>`<td><select id="load${k}" data-load="${k}" aria-label="Load a stack into ${esc(side(k).name)}"><option value="">Load…</option><option value="tf">Paste Terraform</option>${k?'<option value="copy">Copy '+esc(Q.A.name)+'</option>':''}${Object.entries(PAT).map(([a,b])=>`<option value="${a}">${b[0]}</option>`).join('')}</select></td>`).join('')}</tr>
 ${Q.read.some(Boolean)?`<tr><td colspan="3"><span class="note read">${esc(Q.read.filter(Boolean).join(' '))}</span></td></tr>`:''}
 ${ROWS.map(r=>r[0]==='sec'?`<tr class="sec"><th colspan="3">${r[1]}</th></tr>`:`<tr><th scope="row">${r[1]}</th>${cell(0,r)}${cell(1,r)}</tr>`).join('')}</tbody></table>`}
 let res={};const calc=()=>{res={};Object.keys(FAIL).forEach(f=>res[f]=[0,1].map(k=>sim(side(k),f)))};
 const short=x=>x.na?'Can’t happen':!x.failed?'No failed requests':x.rec===null?`Fails ${pc(x.end)} until fixed`:`Recovers in ${x.rec} s`,score=k=>Q.on.filter(f=>res[f][k].ok).length,ran=()=>Q.view==='r';
 function board(){const r=ran();$('#fails').innerHTML=`<h2>Failures</h2><p class="note" style="margin:0 0 6px">${r?'Pick one to watch. All are rechecked as you tune.':'Pick one to watch first. All six run together.'}</p>`+Q.on.map(f=>{const on=f===Q.sel,bad=r&&!res[f][1].ok,fx=bad&&on?fix(side(1),f):null;
- return`<button class="fail" id="s_${f}" data-s="${f}" aria-pressed="${on}"><strong>${FAIL[f][0]}</strong>${r?[0,1].map(k=>{const x=res[f][k];return`<span class="r"><span>${esc(side(k).name)}</span><i class="${x.ok?'':'bad'}">${x.ok?'✓':'✕'}</i><span>${short(x)}</span></span>`}).join(''):''}</button>${bad&&on?`<div class="fixed">${fx?`<button class="fix" id="fx" data-fix="${f}">Try: ${esc(fx[1])}</button>`:`<p class="note" style="margin:0;padding-bottom:7px">No setting here meets the goal${f==='az'?'. Clients keep the dead zone’s address for up to 60 s':''}.</p>`}</div>`:''}`}).join('')}
-function heads(){const s=side(1),ph=$$('.ph');ph.forEach((p,k)=>{const t=k?`<span class="tune">${TUNE[Q.sel].filter(f=>!R53.includes(f)||s.entry==='r53').map(f=>O[f]?`<label>${RW[f][1]} <select id="t_${f}" data-k="1" data-f="${f}">${opt(O[f],s[f])}</select></label>`:`<span class="k">${RW[f][1]} <span class="num" id="t_${f}" data-n="${f}" tabindex="0" role="spinbutton" aria-label="${RW[f][1]}, ${esc(s.name)}" aria-valuenow="${s[f]}" aria-valuemin="${RW[f][2]}" aria-valuemax="${RW[f][3]}">${s[f]}</span></span>`).join('')}</span>`:'';p.innerHTML=`<h2>${esc(side(k).name)}</h2><span class="note">${nt(side(k))} targets</span><span class="st"></span>${t}`})}
+ return`<button class="fail" id="s_${f}" data-s="${f}" aria-pressed="${on}"><strong>${FAIL[f][0]}</strong>${r?[0,1].map(k=>{const x=res[f][k];return`<span class="r"><span>${esc(side(k).name)}</span><i class="${x.ok?'':'bad'}">${x.ok?'✓':'✕'}</i><span>${short(x)}</span></span>`}).join(''):''}</button>${bad&&on?`<div class="fixed">${fx?`<button class="fix" id="fx" data-fix="${f}">Try: ${esc(fx[1])}, ${more(side(1),{...side(1),...fx[0]})}</button>`:`<p class="note" style="margin:0;padding-bottom:7px">No setting here meets the goal${f==='az'?'. Clients keep the dead zone’s address for up to 60 s':''}.</p>`}</div>`:''}`}).join('')+bill()}
+const bill=()=>{const c=[0,1].map(k=>cost(side(k)));return`<div id="cost"><h2>Cost a month</h2><table><thead><tr><th scope="col"></th>${[0,1].map(k=>`<th scope="col">${esc(side(k).name)}</th>`).join('')}</tr></thead><tbody>${Object.keys(c[0]).filter(n=>n!=='total').map(n=>`<tr><th scope="row">${n}</th>${c.map(x=>`<td>${usd(x[n])}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total</th>${c.map(x=>`<td>${usd(x.total)}</td>`).join('')}</tr></tfoot></table></div>`};
+function heads(){const s=side(1),ph=$$('.ph');ph.forEach((p,k)=>{const t=k?`<span class="tune">${TUNE[Q.sel].filter(f=>!R53.includes(f)||s.entry==='r53').map(f=>O[f]?`<label>${RW[f][1]} <select id="t_${f}" data-k="1" data-f="${f}">${opt(O[f],s[f])}</select></label>`:`<span class="k">${RW[f][1]} <span class="num" id="t_${f}" data-n="${f}" tabindex="0" role="spinbutton" aria-label="${RW[f][1]}, ${esc(s.name)}" aria-valuenow="${s[f]}" aria-valuemin="${RW[f][2]}" aria-valuemax="${RW[f][3]}">${s[f]}</span></span>`).join('')}</span>`:'';p.innerHTML=`<h2>${esc(side(k).name)}</h2><span class="note">${nt(side(k))} targets, ${usd(cost(side(k)).total)} a month</span><span class="st"></span>${t}`})}
 let C={};const colours=()=>{const p=$('#probe');for(const n of['blue','gold','fail','empty','ink','bg','soft','line'])p.style.color=`var(--${n})`,C[n]=getComputedStyle(p).color};
 let play=false,ph=0,raf=0,last=0,hits=[[],[]];
 function flow(k){const c=$$('.fl canvas')[k],W=c.clientWidth,H=c.clientHeight,D=devicePixelRatio||1;if(!W)return;if(c.width!==Math.round(W*D)||c.height!==Math.round(H*D)){c.width=Math.round(W*D);c.height=Math.round(H*D)}
@@ -176,17 +185,17 @@ function track(){const c=$('#track'),W=c.clientWidth,H=c.clientHeight,D=devicePi
  g.fillStyle=C.bg;g.fillRect(px(Q.t)-3,0,6,bh);g.fillStyle=C.ink;g.fillRect(px(Q.t)-1.5,0,3,bh);c.setAttribute('aria-valuenow',Math.round(Q.t));c.setAttribute('aria-valuetext',clock())}
 const clock=()=>(Q.t>=0?'+':'−')+Math.abs(Math.round(Q.t))+'s';
 function words(){const n=Q.on.length,[a,b]=[0,1].map(side),r=ran(),x=res[Q.sel][1],w=score(1);
- $('#h').textContent=!r?`Ready to test ${a.name} against ${b.name}`:w===n?`${b.name} meets the goal in all ${n} failures`:`${b.name} meets the goal in ${w} of ${n} failures, ${a.name} in ${score(0)}`;
+ $('#h').textContent=!r?`Ready to test ${a.name} against ${b.name}`:w===n?`${b.name} meets the goal in all ${n} failures, for ${more(a,b)}`:`${b.name} meets the goal in ${w} of ${n} failures for ${more(a,b)}. ${a.name} meets ${score(0)}.`;
  const gap=x.rec===null?`${b.name} never recovers on its own.`:x.na||!x.failed?`${b.name} loses nothing here.`:x.ok?`${b.name} recovers at +${x.rec}s, ${Q.goal-x.rec} s inside the goal.`:`${b.name} recovers at +${x.rec}s, ${x.rec-Q.goal} s over the goal.`;
  $('#say').innerHTML=r?`<strong>${esc(gap)}</strong> <span>${FAIL[Q.sel][1]}</span>`:`<strong>${FAIL[Q.sel][0]} is up first.</strong> Change anything on the left, then press Run.`;
  $('#cap').textContent=r?FAIL[Q.sel][0]:'Both stacks, same traffic, same failures';$('#finish').hidden=!r;
- $('#list').innerHTML=r?Q.tries.map((t,i)=>`<li><button data-t="${i}" aria-current="${i===Q.cur}"><span>${esc(t.l)}</span><span>${t.w} of ${n}</span><span>${t.n} targets</span></button></li>`).reverse().join(''):'<li class="note">Each change you keep is saved here, so you can go back to your best one.</li>'}
+ $('#list').innerHTML=r?Q.tries.map((t,i)=>`<li><button data-t="${i}" aria-current="${i===Q.cur}"><span>${esc(t.l)}</span><span>${t.w} of ${n}</span><span>${usd(t.c)}</span></button></li>`).reverse().join(''):'<li class="note">Each change you keep is saved here, so you can go back to your best one.</li>'}
 const deck=()=>{$('#play').textContent=play?'Pause':ran()?'Play':'Run';$('#speed').textContent=Q.sp+'×';$('#now').textContent=clock()};
 const draw=()=>{flow(0);flow(1);track();deck()};
 function render(){const id=document.activeElement?.id;calc();panel();board();heads();words();$('#goal').value=Q.goal;draw();if(id){const e=document.getElementById(id);e&&e!==document.activeElement&&e.focus({preventScroll:true})}}
 const soft=()=>{calc();board();words();draw()};
 // Keeps each settled change as an attempt, unless that exact setup is already there.
-function keep(l){if(!ran())return;const j=JSON.stringify([Q.A,Q.ov,Q.loc,Q.peak,Q.goal]),i=Q.tries.findIndex(t=>t.j===j);calc();if(i>=0)Q.cur=i;else{Q.tries.push({j,l,w:score(1),n:nt(side(1)),s:side(1)});Q.cur=Q.tries.length-1;Q.ghost=Q.cur?Q.tries[Q.cur-1].s:null}}
+function keep(l){if(!ran())return;const j=JSON.stringify([Q.A,Q.ov,Q.loc,Q.peak,Q.goal,Q.kb]),i=Q.tries.findIndex(t=>t.j===j);calc();if(i>=0)Q.cur=i;else{Q.tries.push({j,l,w:score(1),c:cost(side(1)).total,s:side(1)});Q.cur=Q.tries.length-1;Q.ghost=Q.cur?Q.tries[Q.cur-1].s:null}}
 const tick=n=>{const d=Math.min(.05,(n-last)/1000);last=n;ph+=d*46;if(ran()){Q.t+=d*16*Q.sp;if(Q.t>=T1-1){Q.t=T1-1;draw();go(false);return}}draw();if(play)raf=requestAnimationFrame(tick)};
 const go=p=>{play=p;cancelAnimationFrame(raf);deck();if(p){last=performance.now();raf=requestAnimationFrame(tick)}},calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const run=()=>{if(!ran()){Q.view='r';keep('First run');Q.t=calm?Q.goal:-10;document.body.dataset.v='live';tabs();render();go(!calm)}else{if(Q.t>=T1-2)Q.t=-10;go(!play)}};
@@ -198,7 +207,7 @@ const num=(e,v)=>{const n=parseFloat(v);return Number.isFinite(n)?Math.max(+e.mi
 let dk=0;
 function change(e,done){const d=e.dataset,v=e.type==='number'?num(e,e.value):e.value;let l='Settings changed';if(v===null){if(done)render();return}
  if(d.load!==undefined){const k=+d.load;if(v==='tf'){e.value='';dk=k;$('#dlg').showModal();return}if(v==='copy'){Q.ov={name:Q.ov.name};Q.read[1]='';l='Copied '+Q.A.name}else if(PAT[v]){load(k,PAT[v][1]);l=side(k).name+': '+PAT[v][0]}}
- else if(d.f){const w=d.f==='r53'?+v:v;put(+d.k,d.f,w);l=lab(d.f,w,+d.k)}else if(d.l!==undefined){Q.loc[d.l][0]=v;l='Customers changed'}else if(d.q!==undefined){Q.loc[d.q][1]=v;l='Traffic changed'}else if(e.id==='peak'){Q.peak=v;l='Peak '+v+'×'}else if(e.id==='goal'){Q.goal=v;l='Goal '+v+' s'}else return;
+ else if(d.f){const w=d.f==='r53'?+v:v;put(+d.k,d.f,w);l=lab(d.f,w,+d.k)}else if(d.l!==undefined){Q.loc[d.l][0]=v;l='Customers changed'}else if(d.q!==undefined){Q.loc[d.q][1]=v;l='Traffic changed'}else if(e.id==='peak'){Q.peak=v;l='Peak '+v+'×'}else if(e.id==='kb'){Q.kb=v;l='Response '+v+' KB'}else if(e.id==='goal'){Q.goal=v;l='Goal '+v+' s'}else return;
  if(done){keep(l);render()}else soft()}
 const SAMPLE=`provider "aws" {
   region = "us-east-1"
@@ -214,6 +223,10 @@ resource "aws_lb_target_group" "web" {
     interval            = 15
     unhealthy_threshold = 3
   }
+}
+
+resource "aws_launch_template" "web" {
+  instance_type = "m7g.large"
 }
 
 resource "aws_autoscaling_group" "web" {
@@ -237,12 +250,13 @@ function parse(t){t=t.replace(/(#|\/\/).*$/gm,'');const n=r=>{const m=t.match(r)
  const c=n(/(?:desired_capacity|desired_count)\s*=\s*(\d+)/);if(c){s.tpz=Math.max(1,Math.round(c/s.az));got.push(s.tpz+' targets per zone')}else miss.push('number of targets');
  const hc=t.match(/health_check\s*\{([^}]*)\}/)?.[1]||'',i=+(hc.match(/interval\s*=\s*(\d+)/)?.[1]||0),u=+(hc.match(/unhealthy_threshold\s*=\s*(\d+)/)?.[1]||0);if(i)s.iv=i;if(u)s.th=u;if(i||u)got.push('health checks');
  const l=n(/\bttl\s*=\s*(\d+)/);if(l!==null)s.ttl=l;if(/"aws_globalaccelerator_accelerator"/.test(t)){s.entry='ga';got.push('Global Accelerator')}else if(/"aws_route53_health_check"/.test(t)){s.entry='r53';got.push('Route 53 health checks')}else if(/"aws_route53_record"/.test(t))got.push('Route 53');
+ const ty=t.match(/instance_type\s*=\s*"([^"]+)"/)?.[1];if(TYPE[ty]){s.type=ty;got.push(ty)}else miss.push('instance type');
  if(/"aws_acm_certificate"/.test(t)){s.cert=/validation_method/.test(t)?'acm':'imported';got.push(s.cert==='acm'?'ACM certificate':'imported certificate')}else s.cert='none';s.sg=/"aws_security_group"/.test(t)?'yes':'no';miss.push('requests a target can serve');
  return[s,`Read: ${got.join(', ')||'nothing'}. Check these yourself: ${miss.join(', ')}.`]}
 
 const tabs=()=>$$('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===document.body.dataset.v));
-const md=()=>{const[a,b]=[0,1].map(side),ch=Object.keys(Q.ov).filter(f=>RW[f]);return`## ${$('#h').textContent}\n\nGoal: recover within ${Q.goal} s at ${Q.peak}x normal traffic. Targets: ${nt(a)} to ${nt(b)}.\n\n### Changes\n${ch.map(f=>`- ${RW[f][1]}: ${show(f,a[f])} to ${show(f,b[f])}`).join('\n')||'- None'}\n\n| Failure | ${a.name} | ${b.name} |\n|---|---|---|\n`+Q.on.map(f=>`| ${FAIL[f][0]} | ${res[f].map(x=>(x.ok?'Meets: ':'Misses: ')+short(x)).join(' | ')} |`).join('\n')};
-function finish(){go(false);const[a,b]=[0,1].map(side),ch=Object.keys(Q.ov).filter(f=>RW[f]),miss=Q.on.filter(f=>!res[f][1].ok);$('#end').innerHTML=`<h2 id="et">${esc($('#h').textContent)}</h2><p>${esc(b.name)} runs ${nt(b)} targets. ${esc(a.name)} runs ${nt(a)}.</p><h3>What to change</h3><table>${ch.map(f=>`<tr><th scope="row">${RW[f][1]}</th><td>${esc(show(f,a[f]))}</td><td><strong>${esc(show(f,b[f]))}</strong></td></tr>`).join('')||'<tr><td>Nothing. Both stacks are the same.</td></tr>'}</table>${miss.length?`<h3>Still misses the goal</h3><table>${miss.map(f=>`<tr><th scope="row">${FAIL[f][0]}</th><td>${short(res[f][1])}</td></tr>`).join('')}</table>`:''}<div class="row"><button class="go" id="copy">Copy as Markdown</button><button class="ln" data-close>Keep tuning</button><span class="note" id="said" role="status"></span></div>`;$('#end').showModal()}
+const md=()=>{const[a,b]=[0,1].map(side),ch=Object.keys(Q.ov).filter(f=>RW[f]);return`## ${$('#h').textContent}\n\nGoal: recover within ${Q.goal} s at ${Q.peak}x normal traffic. Targets: ${nt(a)} to ${nt(b)}. Cost: ${usd(cost(a).total)} to ${usd(cost(b).total)} a month, at AWS list prices.\n\n### Changes\n${ch.map(f=>`- ${RW[f][1]}: ${show(f,a[f])} to ${show(f,b[f])}`).join('\n')||'- None'}\n\n| Failure | ${a.name} | ${b.name} |\n|---|---|---|\n`+Q.on.map(f=>`| ${FAIL[f][0]} | ${res[f].map(x=>(x.ok?'Meets: ':'Misses: ')+short(x)).join(' | ')} |`).join('\n')};
+function finish(){go(false);const[a,b]=[0,1].map(side),ch=Object.keys(Q.ov).filter(f=>RW[f]),miss=Q.on.filter(f=>!res[f][1].ok);$('#end').innerHTML=`<h2 id="et">${esc($('#h').textContent)}</h2><p>${esc(b.name)} costs ${usd(cost(b).total)} a month at AWS list prices. ${esc(a.name)} costs ${usd(cost(a).total)}. Not counted: storage, NAT, cross-zone traffic, public IPv4 and your discounts. <a href="https://calculator.aws/" target="_blank" rel="noreferrer" style="color:inherit">Check it in the AWS Pricing Calculator</a>.</p><h3>What to change</h3><table>${ch.map(f=>`<tr><th scope="row">${RW[f][1]}</th><td>${esc(show(f,a[f]))}</td><td><strong>${esc(show(f,b[f]))}</strong></td></tr>`).join('')||'<tr><td>Nothing. Both stacks are the same.</td></tr>'}</table>${miss.length?`<h3>Still misses the goal</h3><table>${miss.map(f=>`<tr><th scope="row">${FAIL[f][0]}</th><td>${short(res[f][1])}</td></tr>`).join('')}</table>`:''}<div class="row"><button class="go" id="copy">Copy as Markdown</button><button class="ln" data-close>Keep tuning</button><span class="note" id="said" role="status"></span></div>`;$('#end').showModal()}
 document.addEventListener('input',e=>{if(e.target.type==='number')change(e.target,false)});document.addEventListener('change',e=>{if(e.target.id!=='tf')change(e.target,true)});
 const nudge=(f,n,v0)=>{const r=RW[f];return Math.max(r[2],Math.min(r[3],(v0??side(1)[f])+n*r[4]))};
 let drag=null,scrub=false;const seek=e=>{const c=$('#track'),r=c.getBoundingClientRect(),lw=r.width<500?0:78;go(false);Q.t=Math.max(T0,Math.min(T1-1,T0+(e.clientX-r.left-lw)/(r.width-lw)*(T1-T0)));draw()};
@@ -253,7 +267,7 @@ const hit=e=>{const k=$$('.fl canvas').indexOf(e.target),r=e.target.getBoundingC
 document.addEventListener('click',e=>{if(e.target.matches('.fl canvas')){const f=hit(e);if(f)pick(f);return}const b=e.target.closest('button');if(!b)return;
  if(b.id==='play')run();else if(b.id==='back'){Q.t=-10;draw()}else if(b.id==='speed'){Q.sp=Q.sp===4?1:Q.sp*2;deck()}else if(b.dataset.s)pick(b.dataset.s);
  else if(b.dataset.fix){const p=fix(side(1),b.dataset.fix);if(p){Object.entries(p[0]).forEach(([f,v])=>put(1,f,v));keep(p[1][0].toUpperCase()+p[1].slice(1));pick(Q.sel)}}
- else if(b.dataset.t){const i=+b.dataset.t,[A,ov,loc,pk,gl]=JSON.parse(Q.tries[i].j);Q.ghost=side(1);Object.assign(Q,{A,ov,loc,peak:pk,goal:gl,cur:i});render()}
+ else if(b.dataset.t){const i=+b.dataset.t,[A,ov,loc,pk,gl,kb]=JSON.parse(Q.tries[i].j);Q.ghost=side(1);Object.assign(Q,{A,ov,loc,peak:pk,goal:gl,kb,cur:i});render()}
  else if(b.dataset.v){document.body.dataset.v=b.dataset.v;tabs();draw()}else if(b.id==='finish')finish();else if('close'in b.dataset)b.closest('dialog').close();
  else if(b.id==='add'){Q.loc.push([Object.keys(LOC).find(l=>!Q.loc.some(x=>x[0]===l)),100]);keep('Customers changed');render()}else if(b.dataset.x){Q.loc.splice(+b.dataset.x,1);keep('Customers changed');render()}
  else if(b.id==='sample')$('#tf').value=SAMPLE;else if(b.id==='read'){const[s,m]=parse($('#tf').value);load(dk,s,m);keep(side(dk).name+': from Terraform');$('#dlg').close();render()}

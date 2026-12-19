@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
+import { Cost } from "./Cost.tsx";
 import cockpitDark from "./cockpit-dark.webp";
 import cockpitLight from "./cockpit-light.webp";
 import { HeroFlow } from "./HeroFlow.tsx";
@@ -23,11 +24,11 @@ const STEPS = [
   ],
   [
     "Tune",
-    "Drag an interval, a threshold or a TTL and the plot updates. Every other failure is scored again as you go.",
+    "Drag an interval, a threshold or a TTL. The plot, the other failures and the monthly cost all update as you go.",
   ],
   [
     "Finish",
-    "Leave with the config changes, the goals you still miss, and a link that replays the run.",
+    "Leave with the config changes, what they add to the bill, and a link that replays the run.",
   ],
 ] as const;
 
@@ -39,7 +40,7 @@ const ROADMAP = [
       [
         "v0.1",
         "Network",
-        "Route 53, Global Accelerator, ALB, NLB and certificates",
+        "Route 53, Global Accelerator, ALB, NLB, certificates and monthly cost",
       ],
       [
         "v0.2",
@@ -143,8 +144,8 @@ export function Landing({ version }: { version: string }) {
             </h1>
             <p>
               Loadbeam is an outage simulator for your whole infrastructure
-              stack. Kill a region, watch the failover, and find the bottleneck.
-              Network first, then compute and storage.
+              stack. Kill a region, watch the failover, find the bottleneck, and
+              see what the fix costs. Network first, then compute and storage.
             </p>
           </div>
           <HeroFlow />
@@ -213,7 +214,7 @@ export function Landing({ version }: { version: string }) {
               height={1125}
               loading="lazy"
               decoding="async"
-              alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a timeline along the bottom shows the proposed stack recovering in 27 seconds against a goal of 60."
+              alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a monthly cost breakdown sits below them, and a timeline shows the proposed stack recovering in 27 seconds against a goal of 60, for $937 more a month."
             />
             <figcaption>
               Working design prototype of the first layer, the network. Its
@@ -230,6 +231,8 @@ export function Landing({ version }: { version: string }) {
             ))}
           </ol>
         </section>
+
+        <Cost />
 
         <section className="band split grounds" aria-labelledby="trust-title">
           <h2 id="trust-title">Built to be checked, not believed</h2>

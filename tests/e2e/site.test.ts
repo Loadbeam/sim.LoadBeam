@@ -249,3 +249,11 @@ test("the roadmap finishes AWS before other vendors", async ({ page }) => {
     "Edge and appliances",
   ]);
 });
+
+test("the page compares recovery with cost", async ({ page }) => {
+  await page.goto("/");
+  const rows = page.locator(".options tbody tr");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText("Never recovers");
+  await expect(rows.last()).toContainText("$2,650");
+});

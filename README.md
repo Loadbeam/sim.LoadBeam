@@ -3,7 +3,7 @@
 Break it here, not in production.
 
 An outage simulator for your whole infrastructure stack. Kill a region, watch the
-failover, and find the bottleneck. It starts with the
+failover, find the bottleneck, and see what the fix costs. It starts with the
 network layer (DNS and load balancers), then adds compute and storage.
 Everything runs in your browser: no backend, no accounts and no tracking.
 
