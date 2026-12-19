@@ -11,7 +11,7 @@ const FORBIDDEN = [
   /\bcrypto\b/,
 ];
 
-const files = ["src/engine", "src/vendors", "src/scenarios"]
+const files = ["src/engine", "src/vendors", "src/scenarios", "src/cost"]
   .filter((dir) => existsSync(dir))
   .flatMap((dir) =>
     readdirSync(dir, { recursive: true, encoding: "utf8" })

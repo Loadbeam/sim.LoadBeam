@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023"] },
-  "include": ["src/engine", "src/vendors", "src/scenarios"]
+  "include": ["src/engine", "src/vendors", "src/scenarios", "src/cost"]
 }

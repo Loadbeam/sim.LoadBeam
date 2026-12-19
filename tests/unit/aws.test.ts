@@ -16,6 +16,7 @@ import {
   GLOBAL_ACCELERATOR_BEHAVIOUR,
 } from "../../src/vendors/aws-global-accelerator.ts";
 import { NLB_BEHAVIOUR, NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
+import { BILLING } from "../../src/vendors/aws-pricing.ts";
 import {
   ROUTE53_DEFAULTS as ROUTE53,
   ROUTE53_BEHAVIOUR,
@@ -347,6 +348,7 @@ test.each<[string, Stack]>([
 
 test("every rule has an AWS source and a date", () => {
   const rules = [
+    ...BILLING,
     ...CERTIFICATE_BEHAVIOUR,
     ...ALB_BEHAVIOUR,
     ...NLB_BEHAVIOUR,
