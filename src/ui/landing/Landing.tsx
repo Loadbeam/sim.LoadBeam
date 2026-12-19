@@ -28,7 +28,7 @@ const STEPS = [
   ],
   [
     "Finish",
-    "Leave with the config changes, what they add to the bill, and a link that replays the run.",
+    "Download a report with every result, the config changes, and the cost line by line with links to check it at AWS.",
   ],
 ] as const;
 
@@ -214,7 +214,7 @@ export function Landing({ version }: { version: string }) {
               height={1125}
               loading="lazy"
               decoding="async"
-              alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a monthly cost breakdown sits below them, and a timeline shows the proposed stack recovering in 27 seconds against a goal of 60, for $937 more a month."
+              alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and both monthly AWS bills sit below them, and a timeline shows the proposed stack recovering in 27 seconds against a goal of 60."
             />
             <figcaption>
               Working design prototype of the first layer, the network. Its

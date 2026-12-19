@@ -47,7 +47,7 @@ An engineer who has never seen the site can, without reading docs:
 | Main view | One-screen cockpit comparing two stacks, Today and Proposed |
 | Import | Simple Terraform files, read in the browser |
 | Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
-| Output | Metrics, traffic flow, outage plot, cause timeline, share link, Markdown summary |
+| Output | Metrics, traffic flow, outage plot, cause timeline, share link, downloadable HTML report |
 
 **Not in v0.1:** compute and storage behaviour, anything outside AWS, security groups, attacks, WAF, retries,
 multi-cloud, hybrid, drag-and-drop topologies, Terraform export,
@@ -260,10 +260,10 @@ Everything happens on one screen that never scrolls as a page:
 
 | Area | Holds |
 |---|---|
-| Top | The result and what it costs as a headline, the goal, Finish |
+| Top | The goal and Finish. No headline: the panels show the result |
 | Left | Customers and traffic, then Today and Proposed side by side |
 | Centre | Live topology for Today above Proposed, with the settings that matter |
-| Right | Every failure with a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part |
+| Right | Every failure with a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
 | Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
 
 **Start.** An example is loaded and traffic is already drawn. Proposed copies
@@ -272,8 +272,8 @@ highlighted. A stack can also come from an example or pasted Terraform. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 
-**Run.** The selected failure plays on both stacks on one clock. The headline
-states the finding from the results, never from fixed text.
+**Run.** The selected failure plays on both stacks on one clock. One sentence
+under the timeline states the finding from the results, never from fixed text.
 
 **Tune.**
 
@@ -291,7 +291,19 @@ states the finding from the results, never from fixed text.
    brings it back, even partway through a run.
 
 **Finish.** A summary lists what to change, what still misses, and the monthly
-cost of both stacks. It copies as Markdown and as a share link.
+cost of both stacks. It copies a share link and downloads a report.
+
+**Report.** One HTML file that works offline and prints well, with no scripts and
+no outside files. It holds the goal and traffic, every failure with both outage
+plots, both configurations with the changes marked, and each line of both bills
+with its quantity and price. It also holds the share link, the date, the engine
+version, what is not counted and the sources.
+
+Each line of the bill links to its form in the AWS Pricing Calculator and lists the
+values to enter. AWS offers no link that fills them in: it creates one only after a
+person saves an estimate on its servers. The calculator leaves out Global
+Accelerator, so that line links to its pricing page. The form addresses are not
+documented by AWS, so check them before each release.
 
 Rules for drawing:
 
@@ -356,6 +368,7 @@ Defaults apply unless stated. These run in CI.
 | 20 | One ALB processing 1.08 GB an hour for 30 days | $22.42, as in AWS's own pricing example |
 | 21 | Only the health check interval changes | Both totals stay the same |
 | 22 | Suggested fix applied | The total changes by the amount the suggestion showed |
+| 23 | Report downloaded | Its totals equal the cockpit's, it loads nothing from outside, and names containing HTML appear as text |
 
 ## 7. Engineering
 
@@ -410,8 +423,8 @@ Each ends with a local review.
 1. **Foundation:** Claude Code rules, CI, security headers, empty page live.
 2. **Engine:** simulation, four AWS profiles, acceptance tests 1 to 11 and 13
    to 17.
-3. **Interface:** the cockpit, Terraform import, share links, Markdown summary,
-   tests 12 and 18 to 22.
+3. **Interface:** the cockpit, Terraform import, share links, HTML report,
+   tests 12 and 18 to 23.
 4. **Hardening:** performance, accessibility, security review, `v0.1.0`.
 
 ## 10. Decisions
