@@ -3,6 +3,7 @@ import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
 import cockpitDark from "./cockpit-dark.webp";
 import cockpitLight from "./cockpit-light.webp";
 import { HeroFlow } from "./HeroFlow.tsx";
+import { Layers } from "./Layers.tsx";
 import { TuneDemo } from "./TuneDemo.tsx";
 
 const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
@@ -44,6 +45,8 @@ const ROADMAP = [
     "Envoy, NGINX, HAProxy, Google Cloud, Azure and Cloudflare",
   ],
   ["v0.4", "Edge and appliances", "Akamai, Palo Alto, F5 and hybrid networks"],
+  ["Later", "Compute", "Kubernetes clusters, EC2 and how fast they scale"],
+  ["Later", "Storage", "Databases, caches and the limits they hit first"],
 ] as const;
 
 const ASKS = [
@@ -53,7 +56,7 @@ const ASKS = [
   ],
   [
     "Knowledge the docs leave out",
-    "You have run ALB, Envoy, Akamai or Palo Alto at scale and know what they really do under stress.",
+    "You have run load balancers, Kubernetes or databases at scale and know what they really do under stress.",
   ],
   [
     "Code and design",
@@ -109,9 +112,10 @@ export function Landing({ version }: { version: string }) {
               not in production.
             </h1>
             <p>
-              Loadbeam is an outage simulator for load balancers. Describe your
-              stack, kill a region, and see who gets errors, for how long, and
-              which setting to change.
+              Loadbeam is an outage simulator for your whole infrastructure
+              stack. Kill a region, see who gets errors and for how long, and
+              find what breaks next. We start where traffic comes in: the load
+              balancer.
             </p>
           </div>
           <HeroFlow />
@@ -169,6 +173,8 @@ export function Landing({ version }: { version: string }) {
           </div>
         </section>
 
+        <Layers />
+
         <section className="band cockpit" aria-labelledby="cockpit-title">
           <h2 id="cockpit-title">One screen, from question to answer</h2>
           <figure>
@@ -181,8 +187,9 @@ export function Landing({ version }: { version: string }) {
               alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a timeline along the bottom shows the proposed stack recovering in 27 seconds against a goal of 60."
             />
             <figcaption>
-              Working design prototype. Its numbers come from a simplified
-              model. The real engine is being built now.
+              Working design prototype of the first layer, load balancing. Its
+              numbers come from a simplified model. The real engine is being
+              built now.
             </figcaption>
           </figure>
           <ol className="steps">
@@ -220,10 +227,12 @@ export function Landing({ version }: { version: string }) {
         </section>
 
         <section className="band" aria-labelledby="road-title">
-          <h2 id="road-title">AWS first, then the rest of your network</h2>
+          <h2 id="road-title">
+            The front door first, then everything behind it
+          </h2>
           <ol className="road">
             {ROADMAP.map(([release, title, text]) => (
-              <li key={release}>
+              <li key={title}>
                 <span>{release}</span>
                 <h3>{title}</h3>
                 <p>{text}</p>

@@ -6,12 +6,12 @@
     <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
-      content="An outage simulator for load balancers. Describe your stack, kill a region, and see who gets errors, for how long, and which setting to change."
+      content="An outage simulator for your whole infrastructure stack, starting with load balancers. Kill a region, see who gets errors and for how long, and find what breaks next."
     />
     <meta property="og:title" content="Loadbeam: break it here, not in production" />
     <meta
       property="og:description"
-      content="An outage simulator for load balancers. AWS first, open source, and it runs entirely in your browser."
+      content="An outage simulator for your whole infrastructure stack, starting with load balancers. Open source, and it runs entirely in your browser."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://sim.loadbeam.io/" />
@@ -25,7 +25,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://sim.loadbeam.io/" />
     <meta name="app-version" content="dev" />
-    <title>Loadbeam, the load balancer outage simulator</title>
+    <title>Loadbeam, the infrastructure outage simulator</title>
     <!-- The first screen uses these. Loading them early stops the text jumping. -->
     <link rel="preload" href="/src/ui/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/ui/fonts/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -36,8 +36,8 @@
   <body>
     <div id="root"></div>
     <noscript>
-      Loadbeam is an outage simulator for load balancers, and it needs
-      JavaScript.
+      Loadbeam is an outage simulator for your whole infrastructure stack, and it
+      needs JavaScript.
       <a href="https://github.com/mrkandoth/sim.LoadBeam">See the project on GitHub</a>.
     </noscript>
     <script type="module" src="/src/ui/main.tsx"></script>

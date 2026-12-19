@@ -10,7 +10,13 @@ configuration before production does. They describe the stack they run today and
 the one they are considering, set a goal, and run the same failures against both.
 Then they tune until the proposed stack meets the goal, or learn that it cannot.
 
-It starts with AWS, modelled properly, then grows to other vendors (section 11).
+**The goal is the whole infrastructure stack.** An outage rarely stays in one
+layer: traffic that survives a failover can overload the compute behind it, and
+then the database behind that. Loadbeam will follow a failure through every layer
+and show where the bottleneck is. It starts with load balancers because that is
+where traffic comes in. Compute follows, then storage.
+
+v0.1 is the first layer, on AWS, modelled properly. Section 11 covers the rest.
 
 It runs entirely in the browser: no backend, no API calls, no accounts, no
 tracking.
@@ -41,7 +47,7 @@ An engineer who has never seen the site can, without reading docs:
 | Import | Simple Terraform files, read in the browser |
 | Output | Metrics, traffic flow, outage plot, cause timeline, share link, Markdown summary |
 
-**Not in v0.1:** anything outside AWS, security groups, attacks, WAF, retries,
+**Not in v0.1:** compute and storage behaviour, anything outside AWS, security groups, attacks, WAF, retries,
 multi-cloud, hybrid, drag-and-drop topologies, Terraform export, cost estimates,
 connection draining, saved accounts. Section 11 says when most of these arrive.
 
@@ -390,6 +396,11 @@ labelled approximated. Contents may change; the order should not.
 | v0.2 | More AWS scenarios: attacks, AWS WAF, retries, security groups | A hostile client group, a filtering stage, repeat attempts |
 | v0.3 | Other load balancers and clouds: Envoy, NGINX, HAProxy, Google Cloud, Azure, Cloudflare, then multi-cloud | Vendor profiles, several clouds in one topology |
 | v0.4 | Edge and appliances: Akamai, Palo Alto NGFW, F5, AWS Gateway Load Balancer, then hybrid | Stateful inspection stages, appliance pairs, links to a data centre |
+
+| Later | Compute: Kubernetes clusters and EC2, with scaling, startup time and queues | Capacity that changes during a run |
+| Later | Storage: databases and caches, with connection limits, replicas and failover | Calls from one layer to the next, and finding the bottleneck across them |
+
+Compute and storage have no version number yet.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
 do, so more of v0.4 is likely to be approximated.

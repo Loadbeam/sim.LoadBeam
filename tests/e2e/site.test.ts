@@ -230,3 +230,17 @@ test("a kill in the first moments still starts the outage", async ({
   );
   await expect(page.getByText("us-east-1 is gone")).toBeVisible();
 });
+
+test("the page presents the whole stack, not only load balancers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".hero-copy")).toContainText(
+    "your whole infrastructure stack",
+  );
+  await expect(page.locator(".layers h3")).toHaveText([
+    "Load balancing",
+    "Compute",
+    "Storage",
+  ]);
+});

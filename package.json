@@ -2,7 +2,7 @@
   "name": "sim-loadbeam",
   "version": "0.0.0",
   "private": true,
-  "description": "Load balancer failure simulator that runs entirely in the browser",
+  "description": "Infrastructure outage simulator that runs entirely in the browser",
   "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@12.30.1",

@@ -2,9 +2,10 @@
 
 Break it here, not in production.
 
-An outage simulator for load balancers. Describe your stack, kill a region, and
-see who gets errors, for how long, and which setting to change. Everything runs in your browser: no
-backend, no accounts and no tracking.
+An outage simulator for your whole infrastructure stack. Kill a region, see who
+gets errors and for how long, and find what breaks next. It starts with load
+balancers, where traffic comes in, and will grow to compute and then storage.
+Everything runs in your browser: no backend, no accounts and no tracking.
 
 **Status:** in development. [SPEC.md](SPEC.md) describes v0.1
 and is published at https://sim.loadbeam.io/docs/.

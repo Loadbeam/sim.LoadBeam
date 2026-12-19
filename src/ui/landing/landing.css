@@ -295,9 +295,12 @@ ul {
   gap: 2rem clamp(1.5rem, 3vw, 3rem);
 }
 
-.steps,
-.road {
+.steps {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.road {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .steps {
@@ -308,6 +311,71 @@ ul {
 .road h3,
 .join h3 {
   margin-bottom: 0.4rem;
+}
+
+.layers-copy {
+  max-width: 46rem;
+}
+
+.layers-copy p {
+  margin-top: 1.4rem;
+}
+
+.layers {
+  margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.2rem, 5vw, 5rem);
+  min-height: 13rem;
+}
+
+/* The text sets the height of a row, and the ribbon stretches to fill it. */
+.layer-art {
+  position: relative;
+}
+
+.layer-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.healthy {
+  fill: var(--blue);
+}
+
+.failing {
+  fill: var(--fail);
+}
+
+.layer-text {
+  padding: 1rem 0 2rem;
+  border-top: 2px solid var(--ink);
+}
+
+.layer-text h3 {
+  font-size: clamp(1.7rem, 3vw, 2.6rem);
+  line-height: 1;
+}
+
+.layer-status {
+  margin: 0.5rem 0 0.8rem;
+  font-weight: 600;
+}
+
+.layer-story {
+  max-width: 30rem;
+}
+
+.layers-note {
+  margin-top: 1rem;
+  color: var(--quiet);
 }
 
 .grounds {
@@ -410,6 +478,10 @@ footer.band {
 }
 
 @media (max-width: 560px) {
+  .layers li {
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+
   .steps,
   .road {
     grid-template-columns: minmax(0, 1fr);
