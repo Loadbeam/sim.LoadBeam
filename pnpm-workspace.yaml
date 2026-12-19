@@ -1,0 +1,10 @@
+# Exact versions only, and nothing published in the last 3 days.
+savePrefix: ""
+minimumReleaseAge: 4320
+engineStrict: true
+
+# Dependencies may not run install scripts. Both packages work from their
+# prebuilt platform binaries without one.
+allowBuilds:
+  esbuild: false
+  workerd: false

@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #0f1a20);
+  --ink: light-dark(#10232c, #e4eef2);
+  --ink-quiet: light-dark(#4a616c, #9fb4be);
+  --link: light-dark(#0b6e8f, #6cc7e6);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    1.0625rem / 1.6 system-ui,
+    sans-serif;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100dvh;
+  padding: clamp(1.5rem, 6vw, 5rem);
+}
+
+main {
+  max-width: 38rem;
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+a {
+  color: var(--link);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
+}
+
+footer {
+  color: var(--ink-quiet);
+  font-size: 0.9375rem;
+}
