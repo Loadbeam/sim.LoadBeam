@@ -48,7 +48,8 @@ export function HeroFlow() {
       setStatus(describe(time.current));
     };
     const tick = (now: number) => {
-      const passed = Math.min(0.05, (now - last) / 1000);
+      // A frame's timestamp can be earlier than the moment we asked for it.
+      const passed = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       travel += passed * 90;
       // Only the visitor kills the region or brings it back.
