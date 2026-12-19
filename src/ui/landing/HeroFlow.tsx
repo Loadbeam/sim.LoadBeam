@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { onThemeChange } from "../theme.ts";
 import { drawFlow, readPalette } from "./flow.ts";
 import { END_AT, RECOVERED_AT, START_AT } from "./story.ts";
 
@@ -61,7 +62,6 @@ export function HeroFlow() {
     };
     redraw.current = paint;
 
-    const theme = window.matchMedia("(prefers-color-scheme: dark)");
     const recolor = () => {
       palette = readPalette(element);
       paint();
@@ -73,14 +73,14 @@ export function HeroFlow() {
     });
     size.observe(element);
     view.observe(element);
-    theme.addEventListener("change", recolor);
+    const stopTheme = onThemeChange(recolor);
     void document.fonts.ready.then(paint);
     update();
     return () => {
       cancelAnimationFrame(frame);
       size.disconnect();
       view.disconnect();
-      theme.removeEventListener("change", recolor);
+      stopTheme();
     };
   }, [playing]);
 

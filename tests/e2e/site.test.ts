@@ -44,7 +44,7 @@ test("sends the security and caching headers", async ({ page, request }) => {
   expect(headers["strict-transport-security"]).toContain("max-age=");
   expect(headers["cache-control"]).toContain("must-revalidate");
 
-  const script = await page.locator("script[src]").getAttribute("src");
+  const script = await page.locator("script[type=module]").getAttribute("src");
   const asset = await request.get(script ?? "");
   expect(asset.headers()["cache-control"]).toBe(
     "public, max-age=31536000, immutable",
@@ -55,20 +55,68 @@ test("unknown addresses return a 404 page", async ({ page }) => {
   const response = await page.goto("/missing");
   expect(response?.status()).toBe(404);
   await expect(
-    page.getByRole("link", { name: "Open the simulator" }),
+    page.getByRole("link", { name: "Go to the home page" }),
   ).toBeVisible();
 });
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`has no accessibility violations in ${colorScheme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.goto("/");
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(violations).toEqual([]);
+for (const path of ["/", "/docs/"]) {
+  for (const theme of ["dark", "light"]) {
+    test(`${path} has no accessibility violations in ${theme}`, async ({
+      page,
+    }) => {
+      await page.goto(path);
+      if (theme === "light") await page.getByRole("switch").click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+
+  test(`${path} fits a 320 px wide screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(path);
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
   });
 }
+
+test("starts dark whatever the system prefers", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await expect(page.getByRole("switch", { name: "Dark" })).toBeChecked();
+  await expect(page.locator("body")).toHaveCSS("color-scheme", "dark");
+});
+
+test("remembers the light theme on every page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("switch", { name: "Dark" }).click();
+  await page.getByRole("link", { name: "Docs", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "Dark" })).not.toBeChecked();
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("the docs page shows the specification", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  await page.goto("/docs/");
+  const links = page.locator(".contents a");
+  expect(await links.count()).toBeGreaterThan(5);
+  for (const id of await links.evaluateAll((all) =>
+    all.map((link) => (link as HTMLAnchorElement).hash.slice(1)),
+  )) {
+    await expect(page.locator(`article [id="${id}"]`)).toHaveCount(1);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("collaborators can reach Mrudul on LinkedIn", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Message Mrudul on LinkedIn" }),
+  ).toHaveAttribute("href", "https://ca.linkedin.com/in/mrudul-kandoth");
+});
 
 test("visitors can kill a region and bring it back", async ({ page }) => {
   await page.goto("/");
@@ -114,12 +162,6 @@ test("the first screen holds the whole outage", async ({ page }) => {
   const deck = await page.locator(".flow-deck").boundingBox();
   const height = page.viewportSize()?.height ?? 0;
   expect((deck?.y ?? 0) + (deck?.height ?? 0)).toBeLessThanOrEqual(height + 1);
-});
-
-test("fits a 320 px wide screen", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/");
-  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
 });
 
 test("the failure rows follow the scroll", async ({ page }) => {

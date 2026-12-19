@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing } from "./landing/Landing.tsx";
 import "./fonts/fonts.css";
+import "./base.css";
 import "./landing/landing.css";
 
 const root = document.getElementById("root");

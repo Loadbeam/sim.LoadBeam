@@ -203,16 +203,17 @@ infers a cause on its own.
 
 ## 5. Interface
 
-Two pages:
+Three pages, dark by default with a switch to light:
 
 - `/` introduces the project and invites collaborators. It may use motion to
   explain an idea, with a pause control. Its numbers are arithmetic on documented
   settings, and it says plainly what is not built yet.
+- `/docs/` is this specification, generated from `SPEC.md` at build time.
 - `/app` is the simulator, described below. It arrives in phase 3, and share links
   point to it.
 
 The simulator was agreed from a working prototype on 2026-12-19, kept as
-`docs/cockpit-prototype.html`. It shows layout and behaviour only. Its model is
+`prototype/cockpit.html`. It shows layout and behaviour only. Its model is
 simplified, and none of its code is reused without tests.
 
 Everything happens on one screen that never scrolls as a page:
@@ -327,7 +328,8 @@ Defaults apply unless stated. These run in CI.
 src/engine/     simulation, no imports from ui/
 src/vendors/    one profile per product: defaults, sources, dates, labels
 src/scenarios/  examples, share links and Terraform import
-src/ui/         React interface
+src/ui/         React interface and the docs page
+prototype/      the agreed design, for reference only
 tests/          acceptance tests, numbered as in section 6
 ```
 

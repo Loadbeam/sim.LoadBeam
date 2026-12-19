@@ -6,7 +6,8 @@ An outage simulator for load balancers. Describe your stack, kill a region, and
 see who gets errors, for how long, and which setting to change. Everything runs in your browser: no
 backend, no accounts and no tracking.
 
-**Status:** in development. [SPEC.md](SPEC.md) describes v0.1.
+**Status:** in development. [SPEC.md](SPEC.md) describes v0.1
+and is published at https://sim.loadbeam.io/docs/.
 
 The simulator shows how a configuration behaves and why. It does not predict the
 exact latency of a real system.

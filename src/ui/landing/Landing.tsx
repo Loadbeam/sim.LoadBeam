@@ -1,10 +1,13 @@
+import { useSyncExternalStore } from "react";
+import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
 import cockpitDark from "./cockpit-dark.webp";
 import cockpitLight from "./cockpit-light.webp";
 import { HeroFlow } from "./HeroFlow.tsx";
 import { TuneDemo } from "./TuneDemo.tsx";
 
 const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
-const SPEC = `${REPOSITORY}/blob/main/SPEC.md`;
+const DOCS = "/docs/";
+const LINKEDIN = "https://ca.linkedin.com/in/mrudul-kandoth";
 const ISSUES = `${REPOSITORY}/issues/new`;
 const CERTIFICATE_SOURCE =
   "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
@@ -62,14 +65,28 @@ const ASKS = [
 const BEATS = Array.from({ length: 44 }, (_, index) => `beat-${index}`);
 
 export function Landing({ version }: { version: string }) {
+  const theme = useSyncExternalStore(onThemeChange, currentTheme);
+  const dark = theme === "dark";
+
   return (
     <>
       <header className="top">
         <strong>Loadbeam</strong>
-        <nav aria-label="Main">
-          <a href={SPEC}>Specification</a>
-          <a href="#collaborate">Collaborate</a>
-        </nav>
+        <div className="top-end">
+          <nav aria-label="Main">
+            <a href={DOCS}>Docs</a>
+            <a href="#collaborate">Collaborate</a>
+          </nav>
+          <button
+            type="button"
+            role="switch"
+            className="switch"
+            aria-checked={dark}
+            onClick={() => setTheme(dark ? "light" : "dark")}
+          >
+            Dark <i aria-hidden="true" />
+          </button>
+        </div>
       </header>
 
       <main>
@@ -143,20 +160,14 @@ export function Landing({ version }: { version: string }) {
         <section className="band cockpit" aria-labelledby="cockpit-title">
           <h2 id="cockpit-title">One screen, from question to answer</h2>
           <figure>
-            <picture>
-              <source
-                srcSet={cockpitDark}
-                media="(prefers-color-scheme: dark)"
-              />
-              <img
-                src={cockpitLight}
-                width={2000}
-                height={1125}
-                loading="lazy"
-                decoding="async"
-                alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a timeline along the bottom shows the proposed stack recovering in 27 seconds against a goal of 60."
-              />
-            </picture>
+            <img
+              src={dark ? cockpitDark : cockpitLight}
+              width={2000}
+              height={1125}
+              loading="lazy"
+              decoding="async"
+              alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a timeline along the bottom shows the proposed stack recovering in 27 seconds against a goal of 60."
+            />
             <figcaption>
               Working design prototype. Its numbers come from a simplified
               model. The real engine is being built now.
@@ -229,11 +240,14 @@ export function Landing({ version }: { version: string }) {
               ))}
             </ul>
             <div className="actions">
-              <a className="solid" href={ISSUES}>
-                Start a conversation
+              <a className="solid" href={LINKEDIN}>
+                Message Mrudul on LinkedIn
               </a>
-              <a className="outline" href={SPEC}>
-                Read the specification
+              <a className="outline" href={ISSUES}>
+                Open a GitHub issue
+              </a>
+              <a className="outline" href={DOCS}>
+                Read the docs
               </a>
             </div>
           </div>
@@ -242,7 +256,8 @@ export function Landing({ version }: { version: string }) {
 
       <footer className="band">
         <p>
-          Version {version}. <a href={REPOSITORY}>Source code</a>, Apache-2.0.
+          Built by <a href={LINKEDIN}>Mrudul Kandoth</a>. Version {version}.{" "}
+          <a href={REPOSITORY}>Source code</a>, Apache-2.0.
         </p>
         <p>
           Product names belong to their owners. Loadbeam is not affiliated with
