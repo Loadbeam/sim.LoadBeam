@@ -1,5 +1,5 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
   --ground: light-dark(#ffffff, #101114);
   --ink: light-dark(#111214, #f3f3f0);
   --quiet: light-dark(#55585f, #a9acb3);
@@ -11,6 +11,10 @@
   --focus: light-dark(#2b50d8, #8fa6ff);
   --gutter: max(5vw, 18px);
   --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 :root[data-theme="light"] {

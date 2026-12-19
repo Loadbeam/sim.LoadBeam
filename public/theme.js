@@ -1,8 +1,9 @@
 // Runs before the first paint, so a saved choice never flashes the other theme.
 try {
-  if (localStorage.getItem("theme") === "light") {
-    document.documentElement.dataset.theme = "light";
+  const theme = localStorage.getItem("theme");
+  if (theme === "dark" || theme === "light") {
+    document.documentElement.dataset.theme = theme;
   }
 } catch {
-  // Storage is blocked. The default theme stays.
+  // Storage is blocked. The system setting applies.
 }

@@ -203,7 +203,7 @@ infers a cause on its own.
 
 ## 5. Interface
 
-Three pages, dark by default with a switch to light:
+Three pages. The theme follows the system until the visitor uses the switch:
 
 - `/` introduces the project and invites collaborators. It may use motion to
   explain an idea, with a pause control. Its numbers are arithmetic on documented

@@ -60,13 +60,12 @@ test("unknown addresses return a 404 page", async ({ page }) => {
 });
 
 for (const path of ["/", "/docs/"]) {
-  for (const theme of ["dark", "light"]) {
+  for (const theme of ["dark", "light"] as const) {
     test(`${path} has no accessibility violations in ${theme}`, async ({
       page,
     }) => {
+      await page.emulateMedia({ colorScheme: theme });
       await page.goto(path);
-      if (theme === "light") await page.getByRole("switch").click();
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations).toEqual([]);
     });
@@ -79,20 +78,27 @@ for (const path of ["/", "/docs/"]) {
   });
 }
 
-test("starts dark whatever the system prefers", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/");
-  await expect(page.getByRole("switch", { name: "Dark" })).toBeChecked();
-  await expect(page.locator("body")).toHaveCSS("color-scheme", "dark");
-});
+test("follows the system theme until the visitor chooses", async ({ page }) => {
+  const toggle = page.getByRole("switch", { name: "Dark" });
+  const body = page.locator("body");
+  const dark = "rgb(16, 17, 20)";
+  const light = "rgb(255, 255, 255)";
 
-test("remembers the light theme on every page", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await page.getByRole("switch", { name: "Dark" }).click();
+  await expect(toggle).toBeChecked();
+  await expect(body).toHaveCSS("background-color", dark);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(toggle).not.toBeChecked();
+  await expect(body).toHaveCSS("background-color", light);
+
+  await toggle.click();
+  await expect(body).toHaveCSS("background-color", dark);
   await page.getByRole("link", { name: "Docs", exact: true }).click();
-  await expect(page.getByRole("switch", { name: "Dark" })).not.toBeChecked();
+  await expect(page).toHaveURL(/docs/);
+  await expect(toggle).toBeChecked();
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(body).toHaveCSS("background-color", dark);
 });
 
 test("the docs page shows the specification", async ({ page }) => {
