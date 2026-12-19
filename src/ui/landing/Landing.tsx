@@ -80,7 +80,10 @@ export function Landing({ version }: { version: string }) {
   return (
     <>
       <header className="top">
-        <strong>Loadbeam</strong>
+        <strong className="logo">
+          <img src="/favicon.svg" alt="" width="28" height="28" />
+          Loadbeam
+        </strong>
         <div className="top-end">
           <nav aria-label="Main">
             <a href={DOCS}>Docs</a>

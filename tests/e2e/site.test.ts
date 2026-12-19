@@ -209,3 +209,24 @@ test("the failure rows follow the scroll", async ({ page }) => {
   };
   expect(await leftAt(100)).toBeGreaterThan(await leftAt(500));
 });
+
+for (const path of ["/", "/docs/"]) {
+  test(`${path} shows the logo in the header`, async ({ page }) => {
+    await page.goto(path);
+    const logo = page.locator(".logo img");
+    await expect(logo).toBeVisible();
+    expect(
+      await logo.evaluate((img: HTMLImageElement) => img.naturalWidth),
+    ).toBeGreaterThan(0);
+  });
+}
+
+test("a kill in the first moments still starts the outage", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() =>
+    document.querySelector<HTMLButtonElement>(".flow-deck button")?.click(),
+  );
+  await expect(page.getByText("us-east-1 is gone")).toBeVisible();
+});

@@ -143,6 +143,12 @@ a:hover {
   font: 700 1.5rem var(--display);
 }
 
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .top nav {
   display: flex;
   gap: clamp(1rem, 3vw, 2rem);
@@ -202,6 +208,18 @@ a:hover {
 @media (max-width: 600px) {
   .top nav a:last-child {
     display: none;
+  }
+}
+
+/* The smallest phones need a tighter header to fit the logo. */
+@media (max-width: 350px) {
+  .top strong {
+    font-size: 1.25rem;
+  }
+
+  .logo,
+  .top-end {
+    gap: 0.5rem;
   }
 }
 
