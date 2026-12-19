@@ -12,10 +12,11 @@ toggle?.addEventListener("click", () =>
 onThemeChange(showTheme);
 showTheme();
 
-// The list of sections starts closed where it would push the text off screen.
+// The list of sections starts closed, so opening it here never moves the text:
+// wide screens give it a column of its own.
 const details = document.querySelector("details");
-if (details && window.matchMedia("(max-width: 900px)").matches) {
-  details.open = false;
+if (details && window.matchMedia("(min-width: 901px)").matches) {
+  details.open = true;
 }
 
 // Marks the section being read.

@@ -14,6 +14,10 @@
     <meta property="og:url" content="https://sim.loadbeam.io/docs/" />
     <meta property="og:image" content="https://sim.loadbeam.io/share.png" />
     <link rel="canonical" href="https://sim.loadbeam.io/docs/" />
+    <!-- The first screen uses these. Loading them early stops the text jumping. -->
+    <link rel="preload" href="/src/ui/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/ui/fonts/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/ui/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
     <script src="/theme.js"></script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script type="module" src="/src/ui/docs/docs.ts"></script>
@@ -47,7 +51,7 @@
         </p>
       </div>
       <nav class="contents" aria-label="On this page">
-        <details open>
+        <details>
           <summary>On this page</summary>
           <ol>
             <!-- spec:contents -->
