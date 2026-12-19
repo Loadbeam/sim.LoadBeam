@@ -114,7 +114,7 @@ jobs:
       needs.checks.result == 'success' && needs.secrets.result == 'success' &&
       needs.release.result != 'failure'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment:
       name: production
       url: https://sim.loadbeam.io
@@ -139,7 +139,10 @@ jobs:
         run: |
           version="$(git describe --tags --always --match 'v*')"
           node scripts/stamp-version.mjs "${version#v}"
+          echo "VERSION=${version#v}" >> "$GITHUB_ENV"
       - run: pnpm exec wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Check the live site
+        run: node scripts/check-live.mjs https://sim.loadbeam.io/ "$VERSION"
