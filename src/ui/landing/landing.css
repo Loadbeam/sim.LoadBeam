@@ -1,0 +1,560 @@
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #101114);
+  --ink: light-dark(#111214, #f3f3f0);
+  --quiet: light-dark(#55585f, #a9acb3);
+  --line: light-dark(#d9dade, #34363c);
+  --empty: light-dark(#f0f0f2, #1c1e22);
+  --blue: light-dark(#9db3f4, #4c66c9);
+  --gold: light-dark(#ffdc73, #c99c12);
+  --fail: light-dark(#d3123f, #ff4667);
+  --focus: light-dark(#2b50d8, #8fa6ff);
+  --gutter: max(5vw, 18px);
+  --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    1.125rem / 1.5 Barlow,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.7rem, 8.4vw, 8.6rem);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  font-size: clamp(2.2rem, 5.2vw, 4.6rem);
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+
+h3 {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
+}
+
+a:hover {
+  text-decoration-thickness: 4px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.band {
+  padding: clamp(4.5rem, 10vw, 9rem) var(--gutter);
+}
+
+.solid,
+.outline {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 1.3rem;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+  font:
+    600 1.125rem Barlow,
+    system-ui,
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.outline {
+  background: transparent;
+  color: var(--ink);
+}
+
+.solid:hover {
+  background: var(--fail);
+  border-color: var(--fail);
+  color: #ffffff;
+}
+
+.outline:hover {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem var(--gutter);
+}
+
+.top strong {
+  font: 700 1.5rem var(--display);
+}
+
+.top nav {
+  display: flex;
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.hero {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(100svh, 1080px);
+  min-height: 620px;
+}
+
+.hero-copy {
+  display: grid;
+  grid-template-columns: max-content minmax(18rem, 1fr);
+  gap: 1.5rem clamp(2rem, 5vw, 5rem);
+  align-items: end;
+  padding: clamp(5.2rem, 7vw, 7rem) var(--gutter) 0.5rem;
+}
+
+.hero-copy p {
+  max-width: 34rem;
+  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  line-height: 1.4;
+}
+
+.flow {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Positioned, so the canvas never feeds its own size back into the layout. */
+.stage {
+  position: relative;
+}
+
+.stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.flow-deck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.9rem var(--gutter);
+  border-top: 2px solid var(--ink);
+  background: var(--empty);
+}
+
+.flow-deck .solid {
+  min-width: 13.2rem;
+  justify-content: center;
+}
+
+.flow-deck .outline {
+  min-width: 5.6rem;
+  justify-content: center;
+}
+
+.flow-deck p {
+  flex: 1 1 20rem;
+  min-height: 1.5em;
+}
+
+.clock {
+  min-width: 4.2em;
+  font:
+    600 1.6rem "Red Hat Mono",
+    monospace;
+  text-align: right;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2.5rem clamp(2.5rem, 7vw, 7rem);
+  align-items: start;
+}
+
+.prose p {
+  max-width: 36rem;
+  margin-top: 1.4rem;
+}
+
+.tune-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+}
+
+.tune-result strong {
+  min-width: 2.75em;
+  font: 700 clamp(5rem, 11vw, 10rem) / 0.85 var(--display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tune-plot {
+  display: block;
+  width: 100%;
+  height: 84px;
+  margin: 1.6rem 0 1.2rem;
+}
+
+.tune-plot .ok {
+  fill: var(--blue);
+}
+
+.tune-plot .bad {
+  fill: var(--fail);
+  transition: width 0.2s ease-out;
+}
+
+.tune-plot .was {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.tune label {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+code,
+output {
+  font:
+    600 1rem "Red Hat Mono",
+    monospace;
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: ew-resize;
+}
+
+.tune .small {
+  color: var(--quiet);
+  font-size: 1rem;
+}
+
+.blind {
+  --ground: #c60f39;
+  --ink: #ffffff;
+  --focus: #ffffff;
+  background: var(--ground);
+  color: var(--ink);
+  /* Not hidden: that would make this the scroller the rows follow. */
+  overflow: clip;
+}
+
+.blind h2 {
+  max-width: 14em;
+  font-size: clamp(2.8rem, 8.2vw, 8rem);
+  line-height: 0.92;
+}
+
+.blind .band:first-child {
+  padding-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+
+.blind .band:last-child {
+  padding-top: clamp(2rem, 4vw, 3.5rem);
+}
+
+.blind-copy {
+  max-width: 44rem;
+  font-size: clamp(1.125rem, 1.7vw, 1.5rem);
+  line-height: 1.42;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  border-top: 2px solid var(--ink);
+}
+
+.row > span {
+  z-index: 1;
+  width: calc(var(--gutter) + 7.5rem);
+  padding: 0.9rem 1rem 0.9rem var(--gutter);
+  background: var(--ground);
+  font-weight: 600;
+}
+
+.row.checks {
+  border-bottom: 2px solid var(--ink);
+}
+
+.track {
+  display: flex;
+  gap: 2.6rem;
+  width: max-content;
+}
+
+.track i {
+  flex: none;
+  width: 1.4rem;
+  font-size: 1.5rem;
+  font-style: normal;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Scrolling moves the rows, so nothing needs a pause button. Browsers without
+   scroll-driven animation show them still. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .track {
+      animation: march linear both;
+      animation-timeline: view();
+      --from: -56rem;
+    }
+
+    .checks .track {
+      --from: -14rem;
+    }
+  }
+}
+
+@keyframes march {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+
+.cockpit h2 {
+  max-width: 12em;
+}
+
+figure {
+  margin: clamp(2rem, 4vw, 3.5rem) 0 0;
+}
+
+figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--ink);
+}
+
+figcaption {
+  margin-top: 0.8rem;
+  color: var(--quiet);
+  font-size: 1rem;
+}
+
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps,
+.road,
+.join ul {
+  display: grid;
+  gap: 2rem clamp(1.5rem, 3vw, 3rem);
+}
+
+.steps,
+.road {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.steps {
+  margin-top: 3rem;
+}
+
+.steps h3,
+.road h3,
+.join h3 {
+  margin-bottom: 0.4rem;
+}
+
+.grounds {
+  background: var(--empty);
+}
+
+.proof p {
+  padding-block: 1.3rem;
+  border-top: 2px solid var(--ink);
+}
+
+.proof strong {
+  display: block;
+  font: 700 1.6rem / 1.15 var(--display);
+}
+
+.road {
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+.road li {
+  border-top: 14px solid var(--line);
+  padding-top: 1rem;
+}
+
+.road li:first-child {
+  border-color: var(--blue);
+}
+
+.road span {
+  font:
+    600 1rem "Red Hat Mono",
+    monospace;
+}
+
+.join {
+  --ground: #ffdc73;
+  --ink: #111214;
+  --focus: #2b50d8;
+  background: var(--ground);
+  color: var(--ink);
+  scroll-margin-top: 0;
+}
+
+.join .lead {
+  margin: 1.4rem 0 clamp(2.5rem, 5vw, 4rem);
+  max-width: 34rem;
+  font-size: clamp(1.125rem, 1.7vw, 1.5rem);
+  line-height: 1.4;
+}
+
+.join ul {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ask {
+  border-top: 2px solid var(--ink);
+  padding-top: 1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+
+footer.band {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding-block: 2rem;
+  font-size: 1rem;
+}
+
+@media (max-width: 1180px) {
+  .hero-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .split,
+  .join ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps,
+  .road {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .flow-deck .solid,
+  .flow-deck .outline {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .steps,
+  .road {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .top nav a:first-child {
+    display: none;
+  }
+
+  .clock {
+    min-width: 0;
+    text-align: left;
+  }
+
+  /* At this size the whole cockpit is unreadable, so show its centre. */
+  figure img {
+    height: 300px;
+    object-fit: cover;
+    object-position: 38% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .tune-plot .bad {
+    transition: none;
+  }
+}

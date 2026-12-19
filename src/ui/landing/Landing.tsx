@@ -1,0 +1,254 @@
+import cockpitDark from "./cockpit-dark.webp";
+import cockpitLight from "./cockpit-light.webp";
+import { HeroFlow } from "./HeroFlow.tsx";
+import { TuneDemo } from "./TuneDemo.tsx";
+
+const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
+const SPEC = `${REPOSITORY}/blob/main/SPEC.md`;
+const ISSUES = `${REPOSITORY}/issues/new`;
+const CERTIFICATE_SOURCE =
+  "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
+
+const STEPS = [
+  [
+    "Describe",
+    "Enter the stack you run today and the one you are considering. Paste Terraform if you have it.",
+  ],
+  [
+    "Run",
+    "The same failure hits both at your peak traffic. Watch who gets errors, and for how long.",
+  ],
+  [
+    "Tune",
+    "Drag a setting and the outage changes shape. Every other failure is rechecked as you go.",
+  ],
+  [
+    "Finish",
+    "Leave with the list of changes, what still misses your goal, and a link that replays it.",
+  ],
+] as const;
+
+const ROADMAP = [
+  [
+    "v0.1",
+    "AWS, done properly",
+    "Route 53, Global Accelerator, ALB, NLB and certificates",
+  ],
+  ["v0.2", "Worse days", "Attacks, AWS WAF, retry storms and security groups"],
+  [
+    "v0.3",
+    "Everyone else",
+    "Envoy, NGINX, HAProxy, Google Cloud, Azure and Cloudflare",
+  ],
+  ["v0.4", "Edge and appliances", "Akamai, Palo Alto, F5 and hybrid networks"],
+] as const;
+
+const ASKS = [
+  [
+    "Outages you can talk about",
+    "A public postmortem or your own timeline. If the simulator cannot reproduce it, we fix the simulator.",
+  ],
+  [
+    "Knowledge the docs leave out",
+    "You have run ALB, Envoy, Akamai or Palo Alto at scale and know what they really do under stress.",
+  ],
+  [
+    "Code and design",
+    "TypeScript, simulation, canvas, accessibility. The specification says exactly what done means.",
+  ],
+] as const;
+
+/** Enough marks to fill a wide screen at both ends of the scroll. */
+const BEATS = Array.from({ length: 44 }, (_, index) => `beat-${index}`);
+
+export function Landing({ version }: { version: string }) {
+  return (
+    <>
+      <header className="top">
+        <strong>Loadbeam</strong>
+        <nav aria-label="Main">
+          <a href={SPEC}>Specification</a>
+          <a href="#collaborate">Collaborate</a>
+        </nav>
+      </header>
+
+      <main>
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="hero-copy">
+            <h1 id="hero-title">
+              Break it here, <br />
+              not in production.
+            </h1>
+            <p>
+              Loadbeam is an outage simulator for load balancers. Describe your
+              stack, kill a region, and see who gets errors, for how long, and
+              which setting to change.
+            </p>
+          </div>
+          <HeroFlow />
+        </section>
+
+        <section className="band split" aria-labelledby="tune-title">
+          <div className="prose">
+            <h2 id="tune-title">How long you are down is a number you chose</h2>
+            <p>
+              Or one that was chosen for you. When a server dies, people get
+              errors until enough health checks have failed. When a region dies,
+              add the time their devices remember the old address.
+            </p>
+            <p>
+              Do that sum before the day you need it. Drag the setting and watch
+              the outage shrink.
+            </p>
+          </div>
+          <TuneDemo />
+        </section>
+
+        <section className="blind" aria-labelledby="blind-title">
+          <div className="band">
+            <h2 id="blind-title">
+              Every request failed. Every health check passed.
+            </h2>
+          </div>
+          <div className="beats" aria-hidden="true">
+            <div className="row">
+              <span>Customers</span>
+              <div className="track">
+                {BEATS.map((beat) => (
+                  <i key={beat}>✕</i>
+                ))}
+              </div>
+            </div>
+            <div className="row checks">
+              <span>Route 53</span>
+              <div className="track">
+                {BEATS.map((beat) => (
+                  <i key={beat}>✓</i>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="band">
+            <p className="blind-copy">
+              An expired certificate does this. Browsers refuse to connect, but{" "}
+              <a href={CERTIFICATE_SOURCE}>
+                Route 53 health checks do not validate certificates
+              </a>
+              , so nothing fails over and your second region sits idle. This is
+              the kind of thing you want to learn from a simulator.
+            </p>
+          </div>
+        </section>
+
+        <section className="band cockpit" aria-labelledby="cockpit-title">
+          <h2 id="cockpit-title">One screen, from question to answer</h2>
+          <figure>
+            <picture>
+              <source
+                srcSet={cockpitDark}
+                media="(prefers-color-scheme: dark)"
+              />
+              <img
+                src={cockpitLight}
+                width={2000}
+                height={1125}
+                loading="lazy"
+                decoding="async"
+                alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a timeline along the bottom shows the proposed stack recovering in 27 seconds against a goal of 60."
+              />
+            </picture>
+            <figcaption>
+              Working design prototype. Its numbers come from a simplified
+              model. The real engine is being built now.
+            </figcaption>
+          </figure>
+          <ol className="steps">
+            {STEPS.map(([title, text]) => (
+              <li key={title}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="band split grounds" aria-labelledby="trust-title">
+          <h2 id="trust-title">Built to be checked, not believed</h2>
+          <div className="proof">
+            <p>
+              <strong>Every rule has a source.</strong> Vendor behaviour links
+              to the vendor&rsquo;s own page. Where the docs are silent, the
+              simulator says &ldquo;approximated&rdquo;.
+            </p>
+            <p>
+              <strong>Your stack never leaves your browser.</strong> There is no
+              server, no account and no tracking, and the page is not allowed to
+              send anything out.
+            </p>
+            <p>
+              <strong>It shows behaviour, not prophecy.</strong> You learn how a
+              design reacts and why. It will not promise an exact millisecond.
+            </p>
+            <p>
+              <strong>It is open source.</strong> Found a wrong default? Send
+              the page that proves it.
+            </p>
+          </div>
+        </section>
+
+        <section className="band" aria-labelledby="road-title">
+          <h2 id="road-title">AWS first, then the rest of your network</h2>
+          <ol className="road">
+            {ROADMAP.map(([release, title, text]) => (
+              <li key={release}>
+                <span>{release}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section
+          className="join"
+          id="collaborate"
+          aria-labelledby="collaborate-title"
+        >
+          <div className="band">
+            <h2 id="collaborate-title">Help us get the numbers right</h2>
+            <p className="lead">
+              The design is settled and the engine is next. This is the best
+              moment to shape it.
+            </p>
+            <ul>
+              {ASKS.map(([title, text]) => (
+                <li className="ask" key={title}>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="actions">
+              <a className="solid" href={ISSUES}>
+                Start a conversation
+              </a>
+              <a className="outline" href={SPEC}>
+                Read the specification
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="band">
+        <p>
+          Version {version}. <a href={REPOSITORY}>Source code</a>, Apache-2.0.
+        </p>
+        <p>
+          Product names belong to their owners. Loadbeam is not affiliated with
+          any vendor it simulates.
+        </p>
+      </footer>
+    </>
+  );
+}

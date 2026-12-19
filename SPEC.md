@@ -23,7 +23,7 @@ says so.
 
 An engineer who has never seen the site can, without reading docs:
 
-1. Run the example and see a failure play within 60 seconds.
+1. Run the example in the simulator and see a failure play within 60 seconds.
 2. Describe their own stack in about two minutes.
 3. Turn a missed goal into a met one, and name the setting that did it.
 4. Leave with a list of changes, and a link that reproduces the result.
@@ -203,7 +203,15 @@ infers a cause on its own.
 
 ## 5. Interface
 
-Agreed from a working prototype on 2026-12-19, kept as
+Two pages:
+
+- `/` introduces the project and invites collaborators. It may use motion to
+  explain an idea, with a pause control. Its numbers are arithmetic on documented
+  settings, and it says plainly what is not built yet.
+- `/app` is the simulator, described below. It arrives in phase 3, and share links
+  point to it.
+
+The simulator was agreed from a working prototype on 2026-12-19, kept as
 `docs/cockpit-prototype.html`. It shows layout and behaviour only. Its model is
 simplified, and none of its code is reused without tests.
 

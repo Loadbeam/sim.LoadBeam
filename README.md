@@ -1,9 +1,9 @@
-# Loadbeam Simulator
+# Loadbeam
 
-Break your load balancer configuration before production does.
+Break it here, not in production.
 
-Pick a topology, a load balancer and a failure, then see who gets errors, for
-how long, and which setting caused it. Everything runs in your browser: no
+An outage simulator for load balancers. Describe your stack, kill a region, and
+see who gets errors, for how long, and which setting to change. Everything runs in your browser: no
 backend, no accounts and no tracking.
 
 **Status:** in development. [SPEC.md](SPEC.md) describes v0.1.
@@ -37,13 +37,18 @@ Merging to `main` runs every check again and deploys. Versions come from
 
 1. In Cloudflare, `loadbeam.io` must be an active zone. The first deploy creates
    the `sim` record and its certificate.
-2. Under **Account API tokens**, create a token with the **Edit Cloudflare
-   Workers** permissions, limited to this account and the `loadbeam.io` zone.
-3. In GitHub, create an environment called `production`, restricted to `main`.
+2. In **Workers & Pages**, create an empty Worker named `sim-loadbeam`. Wrangler
+   cannot make the first one with a limited token: Cloudflare answers "No access"
+   for a Worker that does not exist.
+3. Under **Account API tokens**, create a token with two policies: Workers
+   **Editor** on the entire account, and **Workers Routes** write on the
+   `loadbeam.io` zone. "No access to the specified service" during a deploy means
+   the first policy is missing, read-only or limited to one Worker.
+4. In GitHub, create an environment called `production`, restricted to `main`.
    Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to it.
-4. Add the repository variable `DEPLOY_ENABLED` with the value `true`. The next
+5. Add the repository variable `DEPLOY_ENABLED` with the value `true`. The next
    merge to `main` deploys, then checks that the live site serves that version.
-5. When v0.1.0 is ready, add `RELEASES_ENABLED` with the value `true`.
+6. When v0.1.0 is ready, add `RELEASES_ENABLED` with the value `true`.
 
 To roll back, open the `sim-loadbeam` Worker in Cloudflare and redeploy an
 earlier version.

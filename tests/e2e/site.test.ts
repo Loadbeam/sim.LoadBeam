@@ -16,7 +16,7 @@ test("loads without errors, policy violations or third-party requests", async ({
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Loadbeam Simulator" }),
+    page.getByRole("heading", { name: "Break it here" }),
   ).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -69,3 +69,70 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(violations).toEqual([]);
   });
 }
+
+test("visitors can kill a region and bring it back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Kill us-east-1" }).click();
+  await expect(page.getByText("us-east-1 is gone")).toBeVisible();
+  await page.getByRole("button", { name: "Bring us-east-1 back" }).click();
+  await expect(page.getByText("everyone served")).toBeVisible();
+});
+
+test("the outage shrinks from the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("65 s", { exact: true })).toBeVisible();
+  const slider = page.getByRole("slider");
+  await slider.focus();
+  for (let step = 0; step < 4; step += 1) await slider.press("ArrowLeft");
+  await expect(page.getByText("25 s", { exact: true })).toBeVisible();
+  await expect(page.getByText("40 s less")).toBeVisible();
+});
+
+test("the cockpit picture loads", async ({ page }) => {
+  await page.goto("/");
+  const picture = page.getByRole("img", { name: /^The cockpit/ });
+  await picture.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(1000);
+});
+
+test("nothing moves by itself under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  const hero = page.locator(".hero");
+  await page.evaluate(() => document.fonts.ready);
+  const before = await hero.screenshot();
+  await page.waitForTimeout(600);
+  expect((await hero.screenshot()).equals(before)).toBe(true);
+});
+
+test("the first screen holds the whole outage", async ({ page }) => {
+  await page.goto("/");
+  const deck = await page.locator(".flow-deck").boundingBox();
+  const height = page.viewportSize()?.height ?? 0;
+  expect((deck?.y ?? 0) + (deck?.height ?? 0)).toBeLessThanOrEqual(height + 1);
+});
+
+test("fits a 320 px wide screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+});
+
+test("the failure rows follow the scroll", async ({ page }) => {
+  await page.goto("/");
+  const row = page.locator(".track").first();
+  const top = await row.evaluate((el) => el.getBoundingClientRect().top);
+  const leftAt = async (offset: number) => {
+    await page.evaluate(
+      (y) => window.scrollTo({ top: y, behavior: "instant" }),
+      top - offset,
+    );
+    await page.waitForTimeout(100);
+    return row.evaluate((el) => el.getBoundingClientRect().left);
+  };
+  expect(await leftAt(100)).toBeGreaterThan(await leftAt(500));
+});
