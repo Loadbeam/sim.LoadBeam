@@ -43,7 +43,7 @@ test("1: the output is the same on every machine", () => {
     removedAt: kinds({ events } as Result, "targetRemoved").map((e) => e.at),
   }).toMatchInlineSnapshot(`
     {
-      "engineVersion": 2,
+      "engineVersion": 3,
       "failed": 1333,
       "removedAt": [
         92.9636677808594,
@@ -166,13 +166,14 @@ test.each([
   const result = simulate(given, on);
   expect(result.failed).toBeGreaterThan(0);
   expect(sum(Object.values(result.failedByReason))).toBe(result.failed);
-  for (const link of result.links) {
-    expect(sum(link.sent)).toBe(result.requests);
-    expect(sum(link.failed)).toBe(result.failed);
-  }
-  // Second by second, what enters each node also leaves it.
   const [clients, targets] = result.links;
   if (!clients || !targets) throw new Error("missing links");
+  const stopped = sum(result.stopped);
+  expect(sum(clients.sent)).toBe(result.requests);
+  expect(sum(clients.failed)).toBe(result.failed);
+  expect(sum(targets.sent) + stopped).toBe(result.requests);
+  expect(sum(targets.failed) + stopped).toBe(result.failed);
+  // Second by second, what enters each node also leaves it.
   for (let step = 0; step < given.duration; step++) {
     for (let node = 0; node < clients.to; node++) {
       let into = 0;
@@ -181,7 +182,9 @@ test.each([
           clients.sent[(step * clients.from + group) * clients.to + node] ?? 0;
       }
       const start = (step * targets.from + node) * targets.to;
-      expect(sum(targets.sent.slice(start, start + targets.to))).toBe(into);
+      const out = sum(targets.sent.slice(start, start + targets.to));
+      const ended = result.stopped[step * clients.to + node] ?? 0;
+      expect(out + ended).toBe(into);
     }
   }
 });
@@ -357,7 +360,8 @@ test("recovery needs 30 clean seconds", () => {
     sent.map((_, i) => (bad.includes(i) ? 1 : 0));
   expect(timeToRecovery(sent, failed([10, 11, 12]), 10)).toBe(3);
   expect(timeToRecovery(sent, failed([10, 30]), 10)).toBe(21);
-  expect(timeToRecovery(sent, failed([10, 71]), 10)).toBe(1);
+  expect(timeToRecovery(sent, failed([10, 69]), 10)).toBe(60);
+  expect(timeToRecovery(sent, failed([10, 71]), 10)).toBeNull();
   expect(timeToRecovery(sent, failed([10, 35, 60, 75]), 10)).toBeNull();
   // Requests at 10 s fail and nothing arrives again until 50 s.
   const gap = sent.map((n, i) => (i > 10 && i < 50 ? 0 : n));
@@ -408,7 +412,7 @@ test.each<[string, Partial<Scenario>, Partial<LoadBalancer>, Partial<Stack>]>([
     {},
   ],
   [
-    "Target 0 fails again at 70 s while it is still down.",
+    "Target 0 fails again at 70 s, before its last failure is over.",
     {
       failures: [
         { ...CRASH, until: 80 },

@@ -49,6 +49,7 @@ export const stack = (
 ): Stack => ({
   loadBalancer: { ...ALB_DEFAULTS, ...loadBalancer },
   global: null,
+  certificate: "acm",
   regions: [region("us-east-1", 5, 5)],
   target: { slots: 10, queue: 50, medianMs: 50, p99Ms: 200 },
   ...change,

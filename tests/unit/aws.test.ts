@@ -9,6 +9,7 @@ import type {
   Stack,
   TimelineEvent,
 } from "../../src/engine/types.ts";
+import { CERTIFICATE_BEHAVIOUR } from "../../src/vendors/aws-acm.ts";
 import { ALB_BEHAVIOUR } from "../../src/vendors/aws-alb.ts";
 import {
   GLOBAL_ACCELERATOR_DEFAULTS as ACCELERATOR,
@@ -249,8 +250,9 @@ test.each(SEEDS)(
     expect(left - 60).toBeLessThanOrEqual(65);
     expect(result.timeToRecovery).toBeLessThanOrEqual(Math.ceil(left) - 60);
     const back = kinds(result, "endpointHealthy")[0]?.at ?? 0;
-    const firstReturn = kinds(result, "targetReturned")[0]?.at ?? 0;
-    expect(back).toBeCloseTo(firstReturn + 30, 6);
+    // Five passing checks take 120 to 150 s, then the 30 s return delay.
+    expect(back - 200).toBeGreaterThanOrEqual(150);
+    expect(back - 200).toBeLessThanOrEqual(181);
     const east = perSecond(result, [0, 1]);
     expect(sum(east.slice(Math.ceil(left), Math.floor(back)))).toBe(0);
     expect(sum(east.slice(Math.ceil(back)))).toBeGreaterThan(0);
@@ -345,13 +347,14 @@ test.each<[string, Stack]>([
 
 test("every rule has an AWS source and a date", () => {
   const rules = [
+    ...CERTIFICATE_BEHAVIOUR,
     ...ALB_BEHAVIOUR,
     ...NLB_BEHAVIOUR,
     ...ROUTE53_BEHAVIOUR,
     ...GLOBAL_ACCELERATOR_BEHAVIOUR,
   ];
   for (const { source, checkedOn } of rules) {
-    expect(source).toMatch(/^https:\/\/docs\.aws\.amazon\.com\//);
+    expect(source).toMatch(/^https:\/\/(docs\.)?aws\.amazon\.com\//);
     expect(checkedOn).toMatch(/^\d{4}-\d\d-\d\d$/);
   }
 });

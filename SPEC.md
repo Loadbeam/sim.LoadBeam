@@ -110,8 +110,9 @@ typical for failover.
     all zones. With it off, they count each zone alone. The DNS threshold must be
     at least the routing threshold, so the UI rejects any other combination.
 
-11. **Certificates ACM issued renew themselves.** Imported ones do not, so only an
-    imported certificate can expire here.
+11. **Certificates ACM issued renew themselves** while they are in use and their DNS
+    validation record is in place. We assume both. Imported ones do not renew, so
+    only an imported certificate can expire here.
 12. **ALB nodes judge targets alone, NLB nodes together.** Each ALB node checks
     every target itself, so nodes can disagree for a while. NLB nodes reach a
     consensus.
@@ -127,7 +128,7 @@ These are believed correct but not yet checked against a vendor page. Each needs
 a source, or it ships labelled "approximated":
 
 - How long Global Accelerator takes to notice an unhealthy load balancer.
-- How long a load balancer node in a lost zone stays in DNS.
+- How long a load balancer node in a lost zone stays in DNS. We assume 30 s.
 - Whether AWS accepts a percentage for routing failover while the one for DNS
   failover is off. The engine allows it.
 
@@ -222,8 +223,8 @@ engine rejects anything larger with a specific message.
 Per side: total and failed requests, error rate, p50 / p95 / p99, time to
 detection, time to recovery, peak error rate, and load per target.
 
-Every failed request has one reason: timed out, connection refused, or target
-full. Results break failures down by reason.
+Every failed request has one reason: timed out, connection refused, target full, or
+certificate rejected. Results break failures down by reason.
 
 A failure **meets the goal** when recovery time is within the user's limit. One
 that cannot happen to a stack counts as met, and says why. The share of a month's
@@ -235,8 +236,9 @@ For drawing, each side also reports, per time step, the traffic and failures on
 every link in the topology and for every client and target row.
 
 - **Time to detection:** from the failure to the first routing change it causes.
-- **Time to recovery:** from the failure until the error rate stays under 1% for
-  30 s. If it never does, the result reads "Did not recover".
+- **Time to recovery:** from the failure until the error rate stays under 1% for the
+  rest of the run, which must be at least 30 s. A calm spell before a relapse does
+  not count. If it never does, the result reads "Did not recover".
 
 ### 4.6 Cause timeline
 
@@ -481,6 +483,7 @@ do, so more of v0.6 is likely to be approximated.
 - NLB health checks: https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html
 - Route 53 health: https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html
 - Route 53 thresholds: https://docs.aws.amazon.com/Route53/latest/APIReference/API_HealthCheckConfig.html
+- ACM managed renewal: https://docs.aws.amazon.com/acm/latest/userguide/managed-renewal.html
 - ACM imported certificates: https://docs.aws.amazon.com/acm/latest/userguide/import-certificate.html
 - DNS caching and TTL: https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/route-53-request-routing.html
 - Global Accelerator health: https://docs.aws.amazon.com/global-accelerator/latest/dg/about-endpoint-groups-health-check-options.html
