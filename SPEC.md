@@ -384,26 +384,33 @@ Each ends with a local review.
 | Visibility and licence | Decided: public, Apache-2.0, so engineers can check and correct vendor rules |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
 | Interface | Decided: one-screen cockpit, Today against Proposed |
-| First vendor | Decided: AWS only for v0.1. Envoy moves to v0.3 |
+| First vendor | Decided: AWS, with the full stack finished before any other vendor |
+| Roadmap order | Decided: AWS end to end, then its worst days, then other clouds, then appliances (section 11) |
 
 ## 11. After v0.1
 
 Each version keeps the rules in section 3: every behaviour has a source, or it is
 labelled approximated. Contents may change; the order should not.
 
-| Version | Adds | New to the engine |
-|---|---|---|
-| v0.2 | More AWS scenarios: attacks, AWS WAF, retries, security groups | A hostile client group, a filtering stage, repeat attempts |
-| v0.3 | Other load balancers and clouds: Envoy, NGINX, HAProxy, Google Cloud, Azure, Cloudflare, then multi-cloud | Vendor profiles, several clouds in one topology |
-| v0.4 | Edge and appliances: Akamai, Palo Alto NGFW, F5, AWS Gateway Load Balancer, then hybrid | Stateful inspection stages, appliance pairs, links to a data centre |
+| Milestone | Version | Adds | New to the engine |
+|---|---|---|---|
+| 1. AWS, end to end | v0.1 | The front door: Route 53, Global Accelerator, ALB, NLB, certificates | This specification |
+| 1. AWS, end to end | v0.2 | Compute: EC2 and Kubernetes on EKS, with scaling, startup time and queues | Capacity that changes during a run |
+| 1. AWS, end to end | v0.3 | Storage: databases and caches, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
+| 2. The worst days on AWS | v0.4 | Attacks, AWS WAF, retry storms, security groups, several failures at once | A hostile client group, a filtering stage, combined failures |
+| 3. More clouds | v0.5 | Azure, Google Cloud and Cloudflare, each end to end, then multi-cloud | Vendor profiles per layer, several clouds in one topology |
+| 4. Edge and appliances | v0.6 | Akamai, Palo Alto NGFW, F5, AWS Gateway Load Balancer, then hybrid | Stateful inspection stages, appliance pairs, links to a data centre |
 
-| Later | Compute: Kubernetes clusters and EC2, with scaling, startup time and queues | Capacity that changes during a run |
-| Later | Storage: databases and caches, with connection limits, replicas and failover | Calls from one layer to the next, and finding the bottleneck across them |
+**Why this order.** One complete stack shows where an outage really ends, which no
+number of load balancers can. The worst days come after it because an attack or a
+retry storm does its damage in the layers behind the load balancer. Other clouds
+come once the layers are proven, so that each adds vendor rules and not new
+machinery. Every version is released on its own.
 
-Compute and storage have no version number yet.
+NGINX, HAProxy and Envoy are not scheduled. They can be added when users ask.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
-do, so more of v0.4 is likely to be approximated.
+do, so more of v0.6 is likely to be approximated.
 
 ## Sources
 

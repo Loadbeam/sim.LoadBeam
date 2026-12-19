@@ -289,7 +289,6 @@ ul {
 }
 
 .steps,
-.road,
 .join ul {
   display: grid;
   gap: 2rem clamp(1.5rem, 3vw, 3rem);
@@ -299,16 +298,11 @@ ul {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.road {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
 .steps {
   margin-top: 3rem;
 }
 
 .steps h3,
-.road h3,
 .join h3 {
   margin-bottom: 0.4rem;
 }
@@ -392,23 +386,64 @@ ul {
   font: 700 1.6rem / 1.15 var(--display);
 }
 
+.road,
+.releases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .road {
   margin-top: clamp(2.5rem, 5vw, 4rem);
 }
 
-.road li {
-  border-top: 14px solid var(--line);
-  padding-top: 1rem;
+.milestone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1.5rem clamp(2rem, 5vw, 5rem);
+  padding-block: 1.4rem clamp(2.5rem, 4vw, 3.5rem);
+  border-top: 2px solid var(--ink);
 }
 
-.road li:first-child {
+.milestone h3 {
+  margin-block: 0.3rem 0.7rem;
+  font-size: clamp(1.7rem, 2.6vw, 2.3rem);
+  line-height: 1;
+}
+
+.milestone-number {
+  font-weight: 600;
+}
+
+.releases {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem clamp(1.2rem, 2vw, 2rem);
+}
+
+.releases li {
+  padding-top: 0.8rem;
+  border-top: 14px solid var(--line);
+}
+
+/* A milestone with one release gets the full width. */
+.releases li:only-child {
+  grid-column: 1 / -1;
+}
+
+.road > :first-child .releases > :first-child {
   border-color: var(--blue);
 }
 
-.road span {
+.releases span {
   font:
     600 1rem "Red Hat Mono",
     monospace;
+}
+
+.releases h4 {
+  margin-block: 0.3rem;
+  font: 700 1.35rem / 1.1 var(--display);
 }
 
 .join {
@@ -465,9 +500,12 @@ footer.band {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .steps,
-  .road {
+  .steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .milestone {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .flow-deck .solid,
@@ -483,7 +521,7 @@ footer.band {
   }
 
   .steps,
-  .road {
+  .releases {
     grid-template-columns: minmax(0, 1fr);
   }
 

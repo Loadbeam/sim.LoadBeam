@@ -33,20 +33,60 @@ const STEPS = [
 ] as const;
 
 const ROADMAP = [
-  [
-    "v0.1",
-    "AWS, done properly",
-    "Route 53, Global Accelerator, ALB, NLB and certificates",
-  ],
-  ["v0.2", "Worse days", "Attacks, AWS WAF, retry storms and security groups"],
-  [
-    "v0.3",
-    "Everyone else",
-    "Envoy, NGINX, HAProxy, Google Cloud, Azure and Cloudflare",
-  ],
-  ["v0.4", "Edge and appliances", "Akamai, Palo Alto, F5 and hybrid networks"],
-  ["Later", "Compute", "Kubernetes clusters, EC2 and how fast they scale"],
-  ["Later", "Storage", "Databases, caches and the limits they hit first"],
+  {
+    title: "AWS, end to end",
+    goal: "Follow one outage from the first request to the database, and name the bottleneck.",
+    releases: [
+      [
+        "v0.1",
+        "The front door",
+        "Route 53, Global Accelerator, ALB, NLB and certificates",
+      ],
+      [
+        "v0.2",
+        "Compute",
+        "EC2 and Kubernetes on EKS: scaling, startup time and queues",
+      ],
+      [
+        "v0.3",
+        "Storage",
+        "Databases and caches: connection limits, replicas and failover",
+      ],
+    ],
+  },
+  {
+    title: "The worst days on AWS",
+    goal: "Break the complete stack the way real incidents do.",
+    releases: [
+      [
+        "v0.4",
+        "Attacks and pile-ups",
+        "Attack traffic, AWS WAF, retry storms, security groups and several failures at once",
+      ],
+    ],
+  },
+  {
+    title: "More clouds",
+    goal: "Run the same outage on another provider and compare.",
+    releases: [
+      [
+        "v0.5",
+        "Azure, Google Cloud and Cloudflare",
+        "Each one end to end, then stacks that span several clouds",
+      ],
+    ],
+  },
+  {
+    title: "Edge and appliances",
+    goal: "Add the hardware and networks in front of the cloud.",
+    releases: [
+      [
+        "v0.6",
+        "Akamai, Palo Alto and F5",
+        "Firewalls, appliance pairs and links to your own data centre",
+      ],
+    ],
+  },
 ] as const;
 
 const ASKS = [
@@ -227,15 +267,27 @@ export function Landing({ version }: { version: string }) {
         </section>
 
         <section className="band" aria-labelledby="road-title">
-          <h2 id="road-title">
-            The front door first, then everything behind it
-          </h2>
+          <h2 id="road-title">One cloud, top to bottom. Then the next.</h2>
           <ol className="road">
-            {ROADMAP.map(([release, title, text]) => (
-              <li key={title}>
-                <span>{release}</span>
-                <h3>{title}</h3>
-                <p>{text}</p>
+            {ROADMAP.map(({ title, goal, releases }, index) => (
+              <li className="milestone" key={title}>
+                <div>
+                  <p className="milestone-number">Milestone {index + 1}</p>
+                  <h3>{title}</h3>
+                  <p>{goal}</p>
+                </div>
+                <ol className="releases">
+                  {releases.map(([version, name, text]) => (
+                    <li key={version}>
+                      <span>
+                        {version}
+                        {version === "v0.1" && ", building now"}
+                      </span>
+                      <h4>{name}</h4>
+                      <p>{text}</p>
+                    </li>
+                  ))}
+                </ol>
               </li>
             ))}
           </ol>

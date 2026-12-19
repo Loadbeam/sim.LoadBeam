@@ -3,21 +3,21 @@
 const LAYERS = [
   {
     name: "Load balancing",
-    status: "Building now",
+    status: "v0.1, building now",
     text: "A region dies and its traffic moves to the healthy one. The load balancer did its job.",
     healthy: "M0 0H100V100H0Z",
     failing: "",
   },
   {
     name: "Compute",
-    status: "Planned",
+    status: "v0.2, next",
     text: "Twice the traffic lands on one region. Kubernetes or EC2 needs minutes to add capacity, and requests start to queue.",
     healthy: "M0 0H100C100 50 64 50 64 100H0Z",
     failing: "M100 0C100 50 64 50 64 100H100Z",
   },
   {
     name: "Storage",
-    status: "Planned",
+    status: "v0.3, after that",
     text: "The new servers all open connections to the same database. It runs out, and that is your real bottleneck.",
     healthy: "M0 0H64C64 50 22 50 22 100H0Z",
     failing: "M64 0C64 50 22 50 22 100H100V0Z",

@@ -244,3 +244,13 @@ test("the page presents the whole stack, not only load balancers", async ({
     "Storage",
   ]);
 });
+
+test("the roadmap finishes AWS before other vendors", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".milestone h3")).toHaveText([
+    "AWS, end to end",
+    "The worst days on AWS",
+    "More clouds",
+    "Edge and appliances",
+  ]);
+});
