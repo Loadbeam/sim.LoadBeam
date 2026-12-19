@@ -131,7 +131,7 @@ thead th {
   top: 0;
   align-self: start;
   max-height: 100vh;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding-block: 1.5rem;
   border-top: 2px solid var(--ink);
 }
