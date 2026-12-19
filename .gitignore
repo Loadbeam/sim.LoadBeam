@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.wrangler/
+.lighthouseci/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Secrets never belong in this repo. CI reads them from GitHub.
+.env
+.env.*
+.dev.vars*
+
+.claude/settings.local.json
+CLAUDE.local.md
