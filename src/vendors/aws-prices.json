@@ -1,0 +1,536 @@
+{
+  "checkedOn": "2026-12-19",
+  "regions": {
+    "us-east-1": {
+      "instances": {
+        "m7g.medium": 0.0408,
+        "m7g.large": 0.0816,
+        "m7g.xlarge": 0.1632,
+        "m7g.2xlarge": 0.3264
+      },
+      "ALB": {
+        "hour": 0.0225,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0225,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.09
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.07
+        },
+        {
+          "upTo": null,
+          "price": 0.05
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.035,
+        "AU": 0.105,
+        "EU": 0.015,
+        "IN": 0.035,
+        "KR": 0.035,
+        "ME": 0.035,
+        "NA": 0.015,
+        "SA": 0.04,
+        "ZA": 0.079
+      }
+    },
+    "us-east-2": {
+      "instances": {
+        "m7g.medium": 0.0408,
+        "m7g.large": 0.0816,
+        "m7g.xlarge": 0.1632,
+        "m7g.2xlarge": 0.3264
+      },
+      "ALB": {
+        "hour": 0.0225,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0225,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.09
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.07
+        },
+        {
+          "upTo": null,
+          "price": 0.05
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.035,
+        "AU": 0.105,
+        "EU": 0.015,
+        "IN": 0.035,
+        "KR": 0.035,
+        "ME": 0.035,
+        "NA": 0.015,
+        "SA": 0.04,
+        "ZA": 0.079
+      }
+    },
+    "us-west-2": {
+      "instances": {
+        "m7g.medium": 0.0408,
+        "m7g.large": 0.0816,
+        "m7g.xlarge": 0.1632,
+        "m7g.2xlarge": 0.3264
+      },
+      "ALB": {
+        "hour": 0.0225,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0225,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.09
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.07
+        },
+        {
+          "upTo": null,
+          "price": 0.05
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.035,
+        "AU": 0.105,
+        "EU": 0.015,
+        "IN": 0.035,
+        "KR": 0.035,
+        "ME": 0.035,
+        "NA": 0.015,
+        "SA": 0.04,
+        "ZA": 0.079
+      }
+    },
+    "ca-central-1": {
+      "instances": {
+        "m7g.medium": 0.0455,
+        "m7g.large": 0.091,
+        "m7g.xlarge": 0.1819,
+        "m7g.2xlarge": 0.3638
+      },
+      "ALB": {
+        "hour": 0.02475,
+        "unit": 0.0088
+      },
+      "NLB": {
+        "hour": 0.02475,
+        "unit": 0.0066
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.09
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.07
+        },
+        {
+          "upTo": null,
+          "price": 0.05
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.035,
+        "AU": 0.105,
+        "EU": 0.015,
+        "IN": 0.035,
+        "KR": 0.035,
+        "ME": 0.035,
+        "NA": 0.015,
+        "SA": 0.04,
+        "ZA": 0.079
+      }
+    },
+    "sa-east-1": {
+      "instances": {
+        "m7g.medium": 0.065,
+        "m7g.large": 0.1301,
+        "m7g.xlarge": 0.2601,
+        "m7g.2xlarge": 0.5202
+      },
+      "ALB": {
+        "hour": 0.034,
+        "unit": 0.011
+      },
+      "NLB": {
+        "hour": 0.034,
+        "unit": 0.00825
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.15
+        },
+        {
+          "upTo": 51200,
+          "price": 0.138
+        },
+        {
+          "upTo": 153600,
+          "price": 0.126
+        },
+        {
+          "upTo": null,
+          "price": 0.114
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.041,
+        "AU": 0.083,
+        "EU": 0.035,
+        "IN": 0.059,
+        "KR": 0.056,
+        "ME": 0.057,
+        "NA": 0.032,
+        "SA": 0.024,
+        "ZA": 0.067
+      }
+    },
+    "eu-west-1": {
+      "instances": {
+        "m7g.medium": 0.0455,
+        "m7g.large": 0.091,
+        "m7g.xlarge": 0.1819,
+        "m7g.2xlarge": 0.3638
+      },
+      "ALB": {
+        "hour": 0.0252,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0252,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.09
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.07
+        },
+        {
+          "upTo": null,
+          "price": 0.05
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.033,
+        "AU": 0.105,
+        "EU": 0.015,
+        "IN": 0.033,
+        "KR": 0.035,
+        "ME": 0.035,
+        "NA": 0.015,
+        "SA": 0.043,
+        "ZA": 0.067
+      }
+    },
+    "eu-central-1": {
+      "instances": {
+        "m7g.medium": 0.0489,
+        "m7g.large": 0.0978,
+        "m7g.xlarge": 0.1955,
+        "m7g.2xlarge": 0.391
+      },
+      "ALB": {
+        "hour": 0.027,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.027,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.09
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.07
+        },
+        {
+          "upTo": null,
+          "price": 0.05
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.033,
+        "AU": 0.105,
+        "EU": 0.015,
+        "IN": 0.033,
+        "KR": 0.035,
+        "ME": 0.035,
+        "NA": 0.015,
+        "SA": 0.043,
+        "ZA": 0.067
+      }
+    },
+    "ap-south-1": {
+      "instances": {
+        "m7g.medium": 0.0292,
+        "m7g.large": 0.0583,
+        "m7g.xlarge": 0.1166,
+        "m7g.2xlarge": 0.2333
+      },
+      "ALB": {
+        "hour": 0.0239,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0239,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.1093
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.082
+        },
+        {
+          "upTo": null,
+          "price": 0.08
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.023,
+        "AU": 0.094,
+        "EU": 0.023,
+        "IN": 0.023,
+        "KR": 0.072,
+        "ME": 0.074,
+        "NA": 0.025,
+        "SA": 0.057,
+        "ZA": 0.058
+      }
+    },
+    "ap-southeast-1": {
+      "instances": {
+        "m7g.medium": 0.051,
+        "m7g.large": 0.102,
+        "m7g.xlarge": 0.204,
+        "m7g.2xlarge": 0.408
+      },
+      "ALB": {
+        "hour": 0.0252,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0252,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.12
+        },
+        {
+          "upTo": 51200,
+          "price": 0.085
+        },
+        {
+          "upTo": 153600,
+          "price": 0.082
+        },
+        {
+          "upTo": null,
+          "price": 0.08
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.01,
+        "AU": 0.08,
+        "EU": 0.043,
+        "IN": 0.032,
+        "KR": 0.058,
+        "ME": 0.055,
+        "NA": 0.012,
+        "SA": 0.049,
+        "ZA": 0.065
+      }
+    },
+    "ap-northeast-1": {
+      "instances": {
+        "m7g.medium": 0.0527,
+        "m7g.large": 0.1054,
+        "m7g.xlarge": 0.2108,
+        "m7g.2xlarge": 0.4216
+      },
+      "ALB": {
+        "hour": 0.0243,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0243,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.114
+        },
+        {
+          "upTo": 51200,
+          "price": 0.089
+        },
+        {
+          "upTo": 153600,
+          "price": 0.086
+        },
+        {
+          "upTo": null,
+          "price": 0.084
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.01,
+        "AU": 0.08,
+        "EU": 0.043,
+        "IN": 0.032,
+        "KR": 0.058,
+        "ME": 0.055,
+        "NA": 0.012,
+        "SA": 0.049,
+        "ZA": 0.065
+      }
+    },
+    "ap-southeast-2": {
+      "instances": {
+        "m7g.medium": 0.051,
+        "m7g.large": 0.102,
+        "m7g.xlarge": 0.204,
+        "m7g.2xlarge": 0.408
+      },
+      "ALB": {
+        "hour": 0.0252,
+        "unit": 0.008
+      },
+      "NLB": {
+        "hour": 0.0252,
+        "unit": 0.006
+      },
+      "dataOut": [
+        {
+          "upTo": 10240,
+          "price": 0.114
+        },
+        {
+          "upTo": 51200,
+          "price": 0.098
+        },
+        {
+          "upTo": 153600,
+          "price": 0.094
+        },
+        {
+          "upTo": null,
+          "price": 0.092
+        }
+      ],
+      "acceleratorPremium": {
+        "AP": 0.074,
+        "AU": 0.007,
+        "EU": 0.07,
+        "IN": 0.101,
+        "KR": 0.091,
+        "ME": 0.084,
+        "NA": 0.07,
+        "SA": 0.088,
+        "ZA": 0.093
+      }
+    }
+  },
+  "freeDataOut": 100,
+  "acceleratorHour": 0.025,
+  "route53": {
+    "hostedZone": 0.5,
+    "healthChecks": [
+      {
+        "upTo": 50,
+        "price": 0
+      },
+      {
+        "upTo": null,
+        "price": 0.5
+      }
+    ],
+    "healthCheckOption": 1,
+    "queries": [
+      {
+        "upTo": 1000000000,
+        "price": 4e-7
+      },
+      {
+        "upTo": null,
+        "price": 2e-7
+      }
+    ],
+    "latencyQueries": [
+      {
+        "upTo": 1000000000,
+        "price": 6e-7
+      },
+      {
+        "upTo": null,
+        "price": 3e-7
+      }
+    ]
+  }
+}

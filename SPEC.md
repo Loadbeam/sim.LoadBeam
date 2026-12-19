@@ -155,7 +155,7 @@ public price list files instead, which need no login:
 | Targets | On-demand Linux hours for the chosen instance type |
 | ALB, NLB | Hourly fee, plus capacity units from the largest dimension |
 | Global Accelerator | Hourly fee, plus the data transfer premium by client location |
-| Route 53 | Hosted zone, health checks and their paid options, and queries not answered free as aliases |
+| Route 53 | Hosted zone, health checks after the 50 free ones, their paid options, and queries not answered free as aliases |
 | Data out | Internet transfer by tier, after the free allowance |
 
 **Not counted, and said so next to the total:** storage, NAT, cross-zone traffic,

@@ -1,7 +1,7 @@
 /** A price that falls as monthly use grows. */
 export interface Tier {
-  /** Where this tier ends. Infinity for the last one. */
-  upTo: number;
+  /** Where this tier ends. Null for the last one, which has no end. */
+  upTo: number | null;
   price: number;
 }
 
@@ -31,7 +31,8 @@ export interface Prices {
   acceleratorHour: number;
   route53: {
     hostedZone: number;
-    healthCheck: number;
+    /** Of AWS endpoints. The first tier is free. */
+    healthChecks: readonly Tier[];
     /** HTTPS and fast checks are each one option. */
     healthCheckOption: number;
     /** Per query, not per million. */
@@ -44,9 +45,10 @@ export interface Prices {
 export function tiered(tiers: readonly Tier[], quantity: number): number {
   let cost = 0;
   let from = 0;
-  for (const { upTo, price } of tiers) {
+  for (const tier of tiers) {
     if (quantity <= from) break;
-    cost += (Math.min(quantity, upTo) - from) * price;
+    const upTo = tier.upTo ?? Number.POSITIVE_INFINITY;
+    cost += (Math.min(quantity, upTo) - from) * tier.price;
     from = upTo;
   }
   return cost;
