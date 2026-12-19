@@ -13,10 +13,11 @@ Then they tune until the proposed stack meets the goal, or learn that it cannot.
 **The goal is the whole infrastructure stack.** An outage rarely stays in one
 layer: traffic that survives a failover can overload the compute behind it, and
 then the database behind that. Loadbeam will follow a failure through every layer
-and show where the bottleneck is. It starts with load balancers because that is
-where traffic comes in. Compute follows, then storage.
+and show where the bottleneck is. The layers are
+network, compute and storage, built in that order because traffic arrives through
+the network.
 
-v0.1 is the first layer, on AWS, modelled properly. Section 11 covers the rest.
+v0.1 is the network layer, on AWS, modelled properly. Section 11 covers the rest.
 
 It runs entirely in the browser: no backend, no API calls, no accounts, no
 tracking.
@@ -394,7 +395,7 @@ labelled approximated. Contents may change; the order should not.
 
 | Milestone | Version | Adds | New to the engine |
 |---|---|---|---|
-| 1. AWS, end to end | v0.1 | The front door: Route 53, Global Accelerator, ALB, NLB, certificates | This specification |
+| 1. AWS, end to end | v0.1 | Network: Route 53, Global Accelerator, ALB, NLB, certificates | This specification |
 | 1. AWS, end to end | v0.2 | Compute: EC2 and Kubernetes on EKS, with scaling, startup time and queues | Capacity that changes during a run |
 | 1. AWS, end to end | v0.3 | Storage: databases and caches, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
 | 2. The worst days on AWS | v0.4 | Attacks, AWS WAF, retry storms, security groups, several failures at once | A hostile client group, a filtering stage, combined failures |

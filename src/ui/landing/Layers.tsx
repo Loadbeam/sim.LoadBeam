@@ -2,7 +2,7 @@
 // request, and red is the share that fails, as everywhere else on the site.
 const LAYERS = [
   {
-    name: "Load balancing",
+    name: "Network",
     status: "v0.1, building now",
     text: "A region dies and its traffic moves to the healthy one. The load balancer did its job.",
     healthy: "M0 0H100V100H0Z",

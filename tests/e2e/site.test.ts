@@ -239,7 +239,7 @@ test("the page presents the whole stack, not only load balancers", async ({
     "your whole infrastructure stack",
   );
   await expect(page.locator(".layers h3")).toHaveText([
-    "Load balancing",
+    "Network",
     "Compute",
     "Storage",
   ]);

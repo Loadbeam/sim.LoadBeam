@@ -39,7 +39,7 @@ const ROADMAP = [
     releases: [
       [
         "v0.1",
-        "The front door",
+        "Network",
         "Route 53, Global Accelerator, ALB, NLB and certificates",
       ],
       [
@@ -96,7 +96,7 @@ const ASKS = [
   ],
   [
     "Knowledge the docs leave out",
-    "You have run load balancers, Kubernetes or databases at scale and know what they really do under stress.",
+    "You have run networks, Kubernetes or databases at scale and know what they really do under stress.",
   ],
   [
     "Code and design",
@@ -154,8 +154,7 @@ export function Landing({ version }: { version: string }) {
             <p>
               Loadbeam is an outage simulator for your whole infrastructure
               stack. Kill a region, see who gets errors and for how long, and
-              find what breaks next. We start where traffic comes in: the load
-              balancer.
+              find what breaks next. Network first, then compute and storage.
             </p>
           </div>
           <HeroFlow />
@@ -227,7 +226,7 @@ export function Landing({ version }: { version: string }) {
               alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and a timeline along the bottom shows the proposed stack recovering in 27 seconds against a goal of 60."
             />
             <figcaption>
-              Working design prototype of the first layer, load balancing. Its
+              Working design prototype of the first layer, the network. Its
               numbers come from a simplified model. The real engine is being
               built now.
             </figcaption>

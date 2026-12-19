@@ -3,8 +3,8 @@
 Break it here, not in production.
 
 An outage simulator for your whole infrastructure stack. Kill a region, see who
-gets errors and for how long, and find what breaks next. It starts with load
-balancers, where traffic comes in, and will grow to compute and then storage.
+gets errors and for how long, and find what breaks next. It starts with the
+network layer (DNS and load balancers), then adds compute and storage.
 Everything runs in your browser: no backend, no accounts and no tracking.
 
 **Status:** in development. [SPEC.md](SPEC.md) describes v0.1
