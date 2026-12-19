@@ -9,7 +9,7 @@ const ATTRIBUTES = `${DOCS}/edit-target-group-attributes.html`;
 const TARGET_HEALTH = `${DOCS}/load-balancer-target-groups.html`;
 const INTRODUCTION = `${DOCS}/introduction.html`;
 
-/** For TCP listeners and TCP health checks. */
+/** For a TLS listener, which holds the certificate, with TCP health checks. */
 export const NLB_DEFAULTS: LoadBalancer = {
   type: "NLB",
   algorithm: "flow_hash",
