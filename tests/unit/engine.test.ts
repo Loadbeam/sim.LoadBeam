@@ -9,6 +9,8 @@ import type {
   Stack,
 } from "../../src/engine/types.ts";
 import { ALB_DEFAULTS } from "../../src/vendors/aws-alb.ts";
+import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
+import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import {
   all,
   CRASH,
@@ -42,10 +44,10 @@ test("1: the output is the same on every machine", () => {
   }).toMatchInlineSnapshot(`
     {
       "engineVersion": 2,
-      "failed": 1342,
+      "failed": 1333,
       "removedAt": [
-        98.48670231294818,
-        110.73233741917647,
+        92.9636677808594,
+        115.35640249843709,
       ],
       "requests": 90187,
     }
@@ -151,6 +153,14 @@ test.each([
     "overload",
     scenario({ clients: all(900) }),
     stack({}, { target: { slots: 2, queue: 5, medianMs: 50, p99Ms: 400 } }),
+  ],
+  [
+    "a lost region behind Route 53 and NLBs",
+    scenario({ failures: [{ kind: "regionLoss", region: 0, at: 60 }] }),
+    stack(NLB_DEFAULTS, {
+      global: ROUTE53_DEFAULTS,
+      regions: [region("us-east-1", 2, 8), region("us-west-2", 5, 5)],
+    }),
   ],
 ])("13: every request is accounted for with %s", (_, given, on) => {
   const result = simulate(given, on);

@@ -33,6 +33,10 @@ function threshold(name: string, { count, percentage }: MinimumHealthy) {
 }
 
 function validateLoadBalancer(loadBalancer: LoadBalancer) {
+  const { type, algorithm } = loadBalancer;
+  if ((type === "NLB") !== (algorithm === "flow_hash")) {
+    throw new InvalidScenario(`An ${type} cannot use ${algorithm}.`);
+  }
   // Ranges from the AWS documentation, linked in src/vendors.
   const check = loadBalancer.healthCheck;
   const whole = (name: keyof typeof check, min: number, max: number) =>

@@ -173,8 +173,13 @@ export function judge(
     streak[target] = 0;
     return;
   }
-  const report: Report = (event) =>
+  // Without cross-zone, an ALB node still checks targets it never uses. What it
+  // learns about those changes no routing, so it stays off the timeline.
+  const used = checker.nodes.some((node) => node.scope.includes(target));
+  const report: Report = (event) => {
+    if (!used) return;
     events.push({ at: now, region: region.id, node: checker.node, ...event });
+  };
   const setting = passed ? "HealthyThresholdCount" : "UnhealthyThresholdCount";
   const value = loadBalancer.healthCheck[setting];
   if (!passed) report({ kind: "probeFailed", target, setting, value });

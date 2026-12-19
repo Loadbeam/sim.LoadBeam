@@ -128,6 +128,8 @@ a source, or it ships labelled "approximated":
 
 - How long Global Accelerator takes to notice an unhealthy load balancer.
 - How long a load balancer node in a lost zone stays in DNS.
+- Whether AWS accepts a percentage for routing failover while the one for DNS
+  failover is off. The engine allows it.
 
 ### 3.4 Prices
 

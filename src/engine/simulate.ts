@@ -11,7 +11,7 @@ import {
   type RegionState,
 } from "./load-balancer.ts";
 import { Latencies, timeToRecovery } from "./measure.ts";
-import { ln, logNormal, stream } from "./random.ts";
+import { ln, logNormal, type Stream, stream } from "./random.ts";
 import { Target, type Window } from "./target.ts";
 import type {
   Failure,
@@ -33,8 +33,12 @@ const JITTER = 0.1;
 const ARRIVALS = 1;
 const SERVICE = 2;
 const ROUTING = 3;
-const PROBES = 4;
-const NETWORK = 5;
+const NETWORK = 4;
+const CACHES = 5;
+// Checks get a stream per region, so adding a region or changing the global
+// layer does not move the checks in the others.
+const TARGET_CHECKS = 100;
+const RECORD_CHECKS = 200;
 
 type Action = (now: number) => void;
 
@@ -63,10 +67,8 @@ export function simulate(
 
   const arrivals = stream(scenario.seed, ARRIVALS);
   const routing = stream(scenario.seed, ROUTING);
-  const probes = stream(scenario.seed, PROBES);
   const network = stream(scenario.seed, NETWORK);
   const serviceMs = logNormal(stream(scenario.seed, SERVICE), medianMs, p99Ms);
-  const probeMs = logNormal(probes, medianMs, p99Ms);
 
   const agenda = new Agenda<Action>();
   const events: TimelineEvent[] = [];
@@ -110,13 +112,13 @@ export function simulate(
   }
 
   /** Runs `check` at a steady interval from a random start. */
-  function repeat(interval: number, check: Action): void {
+  function repeat(interval: number, random: Stream, check: Action): void {
     const run: Action = (now) => {
       check(now);
       agenda.add(now + interval, run);
     };
     // Checks are not synchronised, so each one starts at its own moment.
-    agenda.add(probes() * interval, run);
+    agenda.add(random() * interval, run);
   }
 
   const globalRouting = new GlobalRouting(stack, clients);
@@ -126,14 +128,18 @@ export function simulate(
     scenario.ignoresTtl,
     globalRouting,
     regions,
-    routing,
+    stream(scenario.seed, CACHES),
   );
 
+  const healthySince = regions.map(() => 0);
   /** The accelerator follows the load balancer's own view of its targets. */
   function updateAccelerator(now: number, region: RegionState): void {
     if (global?.type !== "GlobalAccelerator") return;
+    const { returnDelay } = global;
     const settle = (at: number) => {
       const up = region.healthy;
+      // The region failed again in the meantime, so a later call decides.
+      if (up && at < (healthySince[region.id] as number) + returnDelay) return;
       if (!globalRouting.set(region.id, up)) return;
       const setting = up ? "HealthyThresholdCount" : "UnhealthyThresholdCount";
       events.push({
@@ -146,16 +152,25 @@ export function simulate(
         value: healthCheck[setting],
       });
     };
-    if (region.healthy) agenda.add(now + global.returnDelay, settle);
-    else settle(now);
+    if (region.healthy) {
+      healthySince[region.id] = now;
+      agenda.add(now + returnDelay, settle);
+    } else {
+      settle(now);
+    }
   }
 
   /** Sends one check through the target's own queue, then books its verdict. */
-  function checkTarget(now: number, checker: Checker, index: number): void {
+  function checkTarget(
+    now: number,
+    checker: Checker,
+    index: number,
+    serviceTime: number,
+  ): void {
     const target = targets[index] as Target;
     const limit = now + healthCheck.HealthCheckTimeoutSeconds;
-    const time = probeMs() / 1000;
-    const end = target.attempt(now, time, time * probeHold, limit, limit);
+    const hold = serviceTime * probeHold;
+    const end = target.attempt(now, serviceTime, hold, limit, limit);
     const passed = target.reason === null;
     agenda.add(end, (at) => {
       const before = checker.region.healthy;
@@ -167,18 +182,22 @@ export function simulate(
   }
 
   for (const region of regions) {
+    const checks = stream(scenario.seed, TARGET_CHECKS + region.id);
+    const checkMs = logNormal(checks, medianMs, p99Ms);
     for (const checker of region.checkers) {
       for (const index of region.targets) {
-        repeat(healthCheck.HealthCheckIntervalSeconds, (now) =>
-          checkTarget(now, checker, index),
+        repeat(healthCheck.HealthCheckIntervalSeconds, checks, (now) =>
+          checkTarget(now, checker, index, checkMs() / 1000),
         );
       }
     }
     if (global?.type !== "Route53") continue;
     const record = new RecordHealth(region, global);
     const { responseTimeout } = global;
+    const probes = stream(scenario.seed, RECORD_CHECKS + region.id);
+    const probeMs = logNormal(probes, medianMs, p99Ms);
     for (let checker = 0; checker < global.checkers; checker++) {
-      repeat(global.RequestInterval, (now) => {
+      repeat(global.RequestInterval, probes, (now) => {
         const { answer } = region;
         const node = answer[Math.floor(probes() * answer.length)] as Node;
         const time = probeMs() / 1000;
@@ -328,7 +347,9 @@ export function simulate(
           event.at >= failure.at &&
           (event.target !== null
             ? hits(failure, event.target)
-            : failure.kind === "regionLoss" && event.region === failure.region),
+            : (regions[event.region] as RegionState).targets.some((target) =>
+                hits(failure, target),
+              )),
       ),
   );
   return {

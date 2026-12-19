@@ -3,6 +3,8 @@ import type { Behaviour } from "./behaviour.ts";
 
 const DOCS = "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide";
 const CHECKS = `${DOCS}/dns-failover-determining-health-of-endpoints.html`;
+const CACHING =
+  "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/route-53-request-routing.html";
 const CHOICE = `${DOCS}/health-checks-how-route-53-chooses-records.html`;
 
 export const ROUTE53_DEFAULTS: Route53 = {
@@ -41,6 +43,12 @@ export const ROUTE53_BEHAVIOUR: readonly Behaviour[] = [
     checkedOn,
   },
   {
+    rule: "Clients keep an answer until its TTL ends. There is no default TTL. AWS calls 60 s typical for failover.",
+    label: "documented",
+    source: CACHING,
+    checkedOn,
+  },
+  {
     rule: "When no region is healthy, Route 53 answers as if all were. Failover routing returns the primary.",
     label: "documented",
     source: CHOICE,
@@ -61,8 +69,7 @@ export const ROUTE53_BEHAVIOUR: readonly Behaviour[] = [
   {
     rule: "A chosen share of clients ignores the TTL and keeps its first answer.",
     label: "approximated",
-    source:
-      "https://docs.aws.amazon.com/prescriptive-guidance/latest/dynamodb-global-tables/route-53-request-routing.html",
+    source: CACHING,
     checkedOn,
   },
 ];

@@ -334,6 +334,11 @@ test.each<[string, Stack]>([
     "RequestInterval must be 10 or 30, not 20.",
     across({ ...ROUTE53, RequestInterval: 20 }),
   ],
+  [
+    "An NLB cannot use round_robin.",
+    stack({ ...NLB_DEFAULTS, algorithm: "round_robin" }),
+  ],
+  ["An ALB cannot use flow_hash.", stack({ algorithm: "flow_hash" })],
 ])("rejects: %s", (message, on) => {
   expect(() => simulate(scenario(), on)).toThrow(message);
 });
@@ -361,3 +366,98 @@ test("speed: 14 full runs across two regions finish within 2 s", () => {
   for (let i = 0; i < 14; i++) simulate(busy, on);
   expect(performance.now() - started).toBeLessThan(2000);
 }, 20_000);
+
+test("thresholds: breaching the count alone is enough", () => {
+  const both = { count: 5, percentage: 10 };
+  const result = simulate(
+    scenario({ failures: [{ ...CRASH, targets: [0, 1, 2, 3, 4, 5] }] }),
+    stack({ unhealthy_state_routing: both, dns_failover: both }),
+  );
+  expect(kinds(result, "routingFailoverEntered")[0]).toMatchObject({
+    setting: "unhealthy_state_routing.minimum_healthy_targets.count",
+    value: 5,
+  });
+});
+
+test("an ALB without cross-zone reports only targets its node uses", () => {
+  const result = simulate(scenario(), stack({ crossZone: false }));
+  expect(kinds(result, "targetRemoved").map((event) => event.node)).toEqual([
+    0,
+  ]);
+});
+
+// Route 53 needs three failures at 10 s, so 20 to 30 s. The ALB needs 30 to 60.
+test("detection counts Route 53 when every target crashes", () => {
+  const targets = Array.from({ length: 10 }, (_, i) => i);
+  const result = simulate(
+    scenario({ failures: [{ ...CRASH, targets }] }),
+    across({ ...ROUTE53, RequestInterval: 10 }),
+  );
+  expect(result.timeToDetection).toBeLessThan(30);
+  expect(kinds(result, "recordWithdrawn")[0]?.at).toBe(
+    (result.timeToDetection ?? 0) + 60,
+  );
+});
+
+test("a relapse restarts Global Accelerator's return delay", () => {
+  const quick = { ...NLB_DEFAULTS, crossZone: true };
+  quick.healthCheck = {
+    HealthCheckIntervalSeconds: 5,
+    HealthCheckTimeoutSeconds: 2,
+    UnhealthyThresholdCount: 2,
+    HealthyThresholdCount: 2,
+  };
+  const result = simulate(
+    scenario({
+      clients: all(50),
+      failures: [
+        { ...CRASH, until: 100 },
+        { ...CRASH, at: 112, until: 125 },
+      ],
+    }),
+    stack(quick, {
+      global: ACCELERATOR,
+      regions: [region("us-east-1", 1), region("us-west-2", 1)],
+    }),
+  );
+  const returns = kinds(result, "targetReturned");
+  expect(returns).toHaveLength(2);
+  const healthy = kinds(result, "endpointHealthy");
+  expect(healthy).toHaveLength(1);
+  expect(healthy[0]?.at).toBeCloseTo((returns[1]?.at ?? 0) + 30, 6);
+});
+
+// The fourth region is healthy, but only the three nearest are tried.
+test.each([3, 4])("with %i regions, the accelerator fails open", (count) => {
+  const names = ["us-east-1", "us-west-2", "eu-west-1", "ap-south-1"];
+  const result = simulate(
+    scenario({
+      clients: [
+        {
+          name: "All",
+          requestsPerSecond: 300,
+          roundTripMs: Object.fromEntries(names.map((name, i) => [name, i])),
+        },
+      ],
+      failures: [0, 1, 2].map((lost) => ({ ...LOSS, region: lost })),
+    }),
+    across(ACCELERATOR, {
+      regions: names.slice(0, count).map((name) => region(name, 2)),
+    }),
+  );
+  expect(sum(perSecond(result, [0]).slice(200))).toBe(
+    sum(perSecond(result, [0, 1, 2, 3]).slice(200)),
+  );
+});
+
+test("the global layer does not change when a region's targets are checked", () => {
+  const removals = (global: Stack["global"]) =>
+    kinds(
+      simulate(
+        scenario({ failures: [{ ...LOSS, region: 1 }] }),
+        across(global),
+      ),
+      "targetRemoved",
+    ).map((event) => event.at);
+  expect(removals(ROUTE53)).toEqual(removals(ACCELERATOR));
+});
