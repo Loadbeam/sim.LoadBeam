@@ -10,7 +10,9 @@ export default defineConfig({
     // assets stay as files and the fetch-based preload polyfill is off.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
-    rolldownOptions: { input: ["index.html", "docs/index.html"] },
+    rolldownOptions: {
+      input: ["index.html", "docs/index.html", "app/index.html"],
+    },
   },
   worker: { format: "es" },
   test: { include: ["tests/{unit,speed}/**/*.test.ts"] },

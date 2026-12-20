@@ -1,0 +1,201 @@
+import { expect, test } from "vitest";
+import { assess } from "../../src/engine/goal.ts";
+import { simulate } from "../../src/engine/simulate.ts";
+import { EXAMPLES } from "../../src/scenarios/examples.ts";
+import { FAILURES } from "../../src/scenarios/failures.ts";
+import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
+import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
+import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
+import { trafficAt } from "../../src/ui/app/traffic.ts";
+import {
+  clock,
+  finding,
+  outcome,
+  reasons,
+  stories,
+} from "../../src/ui/app/words.ts";
+import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
+import { CRASH, region, scenario, stack } from "./fixtures.ts";
+
+/** The fixtures send 300 requests a second, peak or not. */
+const NORMAL = 300;
+
+const TWO = [region("us-east-1", 5, 5), region("us-west-2", 5, 5)];
+const LOSS = { kind: "regionLoss", region: 0, at: 60 } as const;
+const GOAL = { recovery: 60, availability: 0.999 };
+
+test("the panel has every setting exactly once", () => {
+  const keys = SECTIONS.flatMap((section) => section.keys);
+  expect(keys.toSorted()).toEqual(Object.keys(DEFAULT_SETUP).toSorted());
+});
+
+test("every example value is one the panel can show", () => {
+  for (const { today, proposed } of EXAMPLES) {
+    for (const setup of [today, proposed]) {
+      for (const key of Object.keys(setup) as (keyof Setup)[]) {
+        const one = field(key);
+        if (one.applies && !one.applies(setup)) continue;
+        const values = one.options?.(setup).map((option) => option.value);
+        if (values) expect(values, key).toContain(setup[key]);
+        else expect(one.range, key).toBeDefined();
+      }
+    }
+  }
+});
+
+test("every failure offers settings that apply to the stack", () => {
+  for (const { id } of FAILURES) {
+    expect(tuning(id, DEFAULT_SETUP).length, id).toBeGreaterThan(0);
+  }
+  const keys = tuning("region", DEFAULT_SETUP).map(({ key }) => key);
+  expect(keys).not.toContain("ttl");
+  expect(display(field("interval"), DEFAULT_SETUP)).toBe("30 s");
+  expect(display(field("crossZone"), DEFAULT_SETUP)).toBe("On");
+});
+
+const after = (...actions: Parameters<typeof reduce>[1][]): State =>
+  actions.reduce(reduce, INITIAL);
+
+test("attempts start with the first run, and dragging adds only one", () => {
+  const part = (interval: number) => ({ interval });
+  expect(
+    after({ do: "proposed", part: part(20), label: "x" }).attempts,
+  ).toEqual([]);
+  const state = after(
+    { do: "run" },
+    { do: "drag", part: part(25) },
+    { do: "drag", part: part(20) },
+    { do: "drop", label: "Check interval 20 s" },
+  );
+  expect(state.attempts.map(({ label }) => label)).toEqual([
+    "First run",
+    "Check interval 20 s",
+  ]);
+  expect(state.dragFrom).toBeNull();
+  expect(state.plan.proposed.interval).toBe(20);
+});
+
+test("a drag leaves behind only where it ended", () => {
+  const drag = (interval: number) =>
+    ({ do: "drag", part: { interval } }) as const;
+  const label = "Check interval";
+  const state = after({ do: "run" }, drag(5), drag(20), { do: "drop", label });
+  expect(state.plan.proposed).toMatchObject({ interval: 20, timeout: 5 });
+  // Back where it began: the drag is over, and nothing is new.
+  const back = after({ do: "run" }, drag(20), drag(30), { do: "drop", label });
+  expect(back.dragFrom).toBeNull();
+  expect(back.plan).toEqual(INITIAL.plan);
+  expect(back.attempts).toHaveLength(1);
+});
+
+test("the outline shows the plan before the last change", () => {
+  const set = (interval: number) =>
+    ({ do: "proposed", part: { interval }, label: `${interval}` }) as const;
+  const was = (state: State) => state.before?.proposed.interval;
+  const three = after({ do: "run" }, set(20), set(15));
+  expect(was(three)).toBe(20);
+  const back = reduce(three, { do: "restore", id: 1 });
+  expect(was(back)).toBe(15);
+  expect(was(reduce(back, set(10)))).toBe(30);
+});
+
+test("going back to an attempt restores all of it, without a copy", () => {
+  const run = after(
+    { do: "run" },
+    {
+      do: "proposed",
+      part: { interval: 10 },
+      label: "Check interval 10 s",
+    },
+  );
+  const back = reduce(run, { do: "restore", id: 1 });
+  expect(back.plan).toEqual(INITIAL.plan);
+  expect(back.current).toBe(1);
+  const again = reduce(back, {
+    do: "proposed",
+    part: { interval: 10 },
+    label: "Check interval 10 s",
+  });
+  expect(again.attempts).toHaveLength(2);
+  expect(again.current).toBe(2);
+});
+
+// 300 requests/s, two thirds nearer to us-east-1 but all sent there, because
+// failover routing uses one region.
+test("traffic is in requests a second, whatever the sample", () => {
+  const on = stack({}, { global: ROUTE53_DEFAULTS, regions: TWO });
+  const given = scenario({ failures: [LOSS] });
+  for (const limit of [300_000, 30_000]) {
+    const result = simulate(given, on, limit);
+    const before = trafficAt(result, on, 50);
+    expect(before.total.sent).toBeGreaterThan(230);
+    expect(before.total.sent).toBeLessThan(370);
+    expect(before.toRegion[0]?.[0]?.sent).toBeGreaterThan(130);
+    expect(before.toRegion[0]?.[1]?.sent).toBe(0);
+    const zones = before.toZone[0]?.reduce((sum, { sent }) => sum + sent, 0);
+    expect(zones).toBeCloseTo(before.total.sent, 6);
+    // In a dead region requests stop at the load balancer.
+    const during = trafficAt(result, on, 70);
+    expect(during.total.failed).toBe(during.total.sent);
+    expect(during.toZone[0]).toEqual([
+      { sent: 0, failed: 0 },
+      { sent: 0, failed: 0 },
+    ]);
+    const end = trafficAt(result, on, 9999);
+    expect(end.toRegion[0]?.[0]?.sent).toBe(0);
+    expect(end.total.failed).toBe(0);
+  }
+});
+
+test("the words come from the results", () => {
+  const given = scenario({ failures: [LOSS] });
+  const on = stack({}, { global: ROUTE53_DEFAULTS, regions: TWO });
+  const result = simulate(given, on);
+  const seconds = Math.round(result.timeToRecovery ?? 0);
+  expect(outcome(result)).toBe(`Recovers in ${seconds} s`);
+  const verdict = assess(result, given, GOAL, NORMAL);
+  expect(finding("Proposed", result, verdict, 60)).toBe(
+    `Proposed recovers in ${seconds} s, ${seconds - 60} s over the goal.`,
+  );
+  expect(finding("Proposed", result, verdict, seconds)).toContain("right on");
+  expect(reasons(result)).toBe("Every failed request: timed out.");
+
+  const alone = simulate(given, stack());
+  expect(outcome(alone)).toBe("Did not recover");
+  // 0.1% of a 730 h month is 2,628 s, or 44 min.
+  expect(
+    finding("Today", alone, assess(alone, given, GOAL, NORMAL), 60),
+  ).toMatch(
+    /^Today does not recover\. The month’s error budget is gone after 4[34] min\.$/,
+  );
+  const expired = scenario({
+    failures: [{ kind: "certificateExpiry", at: 60 }],
+  });
+  const safe = simulate(expired, stack());
+  expect(outcome(safe)).toBe("Can’t happen");
+  expect(clock(-12.2)).toBe("−13s");
+  expect(clock(4.9)).toBe("+4s");
+});
+
+test("the story names the cause, the setting and its value", () => {
+  const on = stack({}, { global: ROUTE53_DEFAULTS, regions: TWO });
+  const lost = stories(simulate(scenario({ failures: [LOSS] }), on), on);
+  expect(lost.at(-1)).toMatchObject({
+    text: "Route 53 stops sending clients to us-east-1",
+    because: "FailureThreshold 3",
+  });
+  // Two load balancer nodes remove the same target seconds apart.
+  const crashed = stories(simulate(scenario(), stack()), stack());
+  expect(crashed).toHaveLength(1);
+  expect(crashed[0]).toMatchObject({
+    text: "1 target removed in us-east-1",
+    because: "UnhealthyThresholdCount 2",
+  });
+  expect(crashed[0]?.at).toBeGreaterThan(30);
+  const zone = scenario({
+    failures: [{ kind: "zoneLoss", region: 1, zone: 1, at: 60 }],
+  });
+  const texts = stories(simulate(zone, on), on).map(({ text }) => text);
+  expect(texts).toContain("us-west-2b leaves DNS");
+  expect(CRASH.at).toBe(60);
+});

@@ -1,0 +1,107 @@
+.stacks {
+  padding: 10px 16px 16px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.start {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding-bottom: 8px;
+}
+
+.start select {
+  flex: 1;
+  min-width: 0;
+}
+
+.stacks fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.stacks legend {
+  padding: 0 0 4px;
+  font: 700 1.05rem var(--display);
+}
+
+.customer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+  border-top: 1px solid var(--line);
+}
+
+.customer select {
+  flex: 1;
+  min-width: 0;
+}
+
+.customer label {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.customer label + input[type="number"] {
+  width: 4em;
+}
+
+.customer button:not(.link) {
+  min-width: 26px;
+  min-height: 28px;
+  color: var(--quiet);
+}
+
+.stacks table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.stacks th,
+.stacks td {
+  padding: 2px 6px 2px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.stacks tbody th[scope="row"] {
+  width: 32%;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.stacks th[scope="col"],
+.stacks th[scope="colgroup"] {
+  padding-top: 10px;
+  border: 0;
+  font: 700 1rem var(--display);
+}
+
+.stacks thead td {
+  width: 32%;
+  border: 0;
+}
+
+.stacks td select,
+.stacks td input[type="number"] {
+  width: 100%;
+}
+
+.stacks .differs {
+  padding-left: 5px;
+  background: var(--hit);
+}
+
+.stacks .unused {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}

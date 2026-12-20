@@ -11,6 +11,9 @@ import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
 import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { EAST, region, scenario, stack } from "./fixtures.ts";
 
+/** The fixtures send 300 requests a second, peak or not. */
+const NORMAL = 300;
+
 // Test values. Real prices come from AWS's price list.
 const here = {
   instances: { "m7g.large": 0.08 },
@@ -169,6 +172,7 @@ const question = (id: string, on: Stack) => {
     usage: usage(),
     prices: PRICES,
     spareRegion: "us-west-2",
+    uniform: false,
   };
 };
 const small = { slots: 10, queue: 50, medianMs: 50, p99Ms: 200 };
@@ -192,7 +196,7 @@ test.each(BROKEN)("17 and 22: %s is fixed by %s", (id, setting, on) => {
       seed: asked.scenario.seed + seed,
       failures: [asked.failure.build(tested)],
     };
-    return assess(simulate(given, tested), given, GOAL).met;
+    return assess(simulate(given, tested), given, GOAL, NORMAL).met;
   };
   expect(verdict(on)).toBe(false);
   const fix = suggestFix(asked);
@@ -209,7 +213,7 @@ test("the suggestion is the cheapest change that works", () => {
   const fix = suggestFix(asked);
   const working = changes(asked.stack, "us-west-2").filter(({ stack: on }) => {
     const given = { ...asked.scenario, failures: [asked.failure.build(on)] };
-    return assess(simulate(given, on), given, GOAL).met;
+    return assess(simulate(given, on), given, GOAL, NORMAL).met;
   });
   expect(working.length).toBeGreaterThan(1);
   const cheapest = Math.min(...working.map((change) => total(change.stack)));

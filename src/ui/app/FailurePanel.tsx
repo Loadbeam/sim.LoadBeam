@@ -1,0 +1,164 @@
+import type { Dispatch } from "react";
+import type { Bill, BillLine } from "../../cost/bill.ts";
+import type { Verdict } from "../../engine/goal.ts";
+import { FAILURES } from "../../scenarios/failures.ts";
+import type { Fix } from "../../scenarios/fixes.ts";
+import { change, changeFor, type Setup } from "../../scenarios/setup.ts";
+import { display, field } from "./fields.ts";
+import { STACK_NAMES } from "./StackPanel.tsx";
+import type { Action } from "./state.ts";
+import { type Results, SIDES, type Side } from "./use-results.ts";
+import { dollars, outcome } from "./words.ts";
+
+interface Props {
+  selected: string;
+  ran: boolean;
+  results: Results;
+  verdicts: Record<Side, Record<string, Verdict>>;
+  fix: Fix | null | undefined;
+  proposed: Setup;
+  bills: Record<Side, Bill>;
+  pricesFrom: string;
+  dispatch: Dispatch<Action>;
+}
+
+export function FailurePanel(props: Props) {
+  const { selected, ran, results, verdicts, dispatch } = props;
+  return (
+    <section className="failures" aria-label="Failures">
+      <h2>Failures</h2>
+      <p className="quiet">
+        {ran
+          ? "Pick one to watch. All are rechecked as you tune."
+          : "Pick one to watch first. All of them run."}
+      </p>
+      <ul>
+        {FAILURES.map(({ id, label }) => {
+          const missed = ran && verdicts.proposed[id]?.met === false;
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                aria-pressed={id === selected}
+                onClick={() => dispatch({ do: "pick", failure: id })}
+              >
+                <strong>{label}</strong>
+                {ran &&
+                  SIDES.map((side) => {
+                    const result = results[side][id];
+                    const met = verdicts[side][id]?.met;
+                    return (
+                      <span key={side} className="score">
+                        <span>{STACK_NAMES[side]}</span>
+                        <i className={met === false ? "bad" : undefined}>
+                          {met === undefined ? "" : met ? "✓" : "✕"}
+                          <span className="hidden">
+                            {met === undefined
+                              ? ""
+                              : met
+                                ? "Goal met."
+                                : "Goal missed."}
+                          </span>
+                        </i>
+                        <span>{result ? outcome(result) : "Running…"}</span>
+                      </span>
+                    );
+                  })}
+              </button>
+              {missed && id === selected && <Suggestion {...props} />}
+            </li>
+          );
+        })}
+      </ul>
+      <Costs bills={props.bills} pricesFrom={props.pricesFrom} />
+    </section>
+  );
+}
+
+function Suggestion({ fix, proposed, dispatch }: Props) {
+  if (fix === undefined) return <p className="fix">Looking for a fix…</p>;
+  if (fix === null) {
+    return <p className="fix">No single change here meets the goal.</p>;
+  }
+  const part = changeFor(proposed, fix);
+  const after = change(proposed, part);
+  const label = (Object.keys(part) as (keyof Setup)[])
+    .map((key) => `${field(key).label} ${display(field(key), after)}`)
+    .join(", ");
+  const extra = Math.round(fix.costChange);
+  const cost =
+    extra === 0
+      ? "no extra cost"
+      : `${dollars(Math.abs(extra))} ${extra > 0 ? "more" : "less"} a month`;
+  return (
+    <button
+      type="button"
+      className="fix link"
+      onClick={() => dispatch({ do: "proposed", part, label })}
+    >
+      Try: {label}, {cost}
+    </button>
+  );
+}
+
+const PARTS: [string, BillLine["part"][]][] = [
+  ["Targets", ["targets"]],
+  ["Load balancing", ["loadBalancer"]],
+  ["Entry point", ["accelerator", "dns"]],
+  ["Data out", ["dataOut"]],
+];
+
+function Costs({ bills, pricesFrom }: Pick<Props, "bills" | "pricesFrom">) {
+  const part = (side: Side, parts: BillLine["part"][]) =>
+    bills[side].lines
+      .filter((line) => parts.includes(line.part))
+      .reduce((sum, { total }) => sum + total, 0);
+  return (
+    <div className="costs">
+      <table>
+        <caption>Cost a month</caption>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">Today</th>
+            <th scope="col">Proposed</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PARTS.map(([name, parts]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              {SIDES.map((side) => (
+                <td key={side}>{dollars(part(side, parts))}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Total</th>
+            {SIDES.map((side) => (
+              <td key={side}>{dollars(bills[side].total)}</td>
+            ))}
+          </tr>
+        </tfoot>
+      </table>
+      <p className="quiet">
+        AWS list prices from {pricesFrom}.{" "}
+        <button type="button" className="link" popoverTarget="not-counted">
+          What is not counted?
+        </button>
+      </p>
+      <div id="not-counted" popover="auto" className="help">
+        <strong>An estimate for comparing designs</strong>
+        <p>
+          Not counted: storage, NAT, cross-zone traffic, public IPv4 addresses,
+          taxes and your discounts. A month is 730 hours at normal traffic.
+        </p>
+        <a href="https://calculator.aws/" target="_blank" rel="noreferrer">
+          Open the AWS Pricing Calculator
+        </a>
+      </div>
+    </div>
+  );
+}

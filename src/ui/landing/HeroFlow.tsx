@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
-import { drawFlow, readPalette } from "./flow.ts";
+import { drawFlow } from "./flow.ts";
 import { END_AT, HEALTHY, RECOVERED_AT } from "./story.ts";
 
 /** Simulated seconds per real second. */
