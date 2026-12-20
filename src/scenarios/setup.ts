@@ -8,7 +8,7 @@ import type {
 import { LIMITS } from "../engine/validate.ts";
 import { ALB_DEFAULTS } from "../vendors/aws-alb.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
-import { INSTANCE_SIZES } from "../vendors/aws-instances.ts";
+import { VCPUS } from "../vendors/aws-instances.ts";
 import { NLB_DEFAULTS } from "../vendors/aws-nlb.ts";
 import { ROUTE53_DEFAULTS } from "../vendors/aws-route53.ts";
 import type { Change } from "./fixes.ts";
@@ -129,8 +129,8 @@ function settle(setup: Setup): Setup {
 
 /** What a target serves as another instance type, if the CPU is the limit. */
 function resized({ capacity, instanceType }: Setup, to: string): number {
-  const before = INSTANCE_SIZES[instanceType]?.vcpus ?? 1;
-  const after = INSTANCE_SIZES[to]?.vcpus ?? before;
+  const before = VCPUS[instanceType] ?? 1;
+  const after = VCPUS[to] ?? before;
   const { min, max } = RANGES.capacity;
   return Math.max(min, Math.min(max, Math.round((capacity * after) / before)));
 }

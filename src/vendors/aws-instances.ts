@@ -3,22 +3,17 @@ import type { Behaviour } from "./behaviour.ts";
 const SIZES = "https://docs.aws.amazon.com/ec2/latest/instancetypes/gp.html";
 const checkedOn = "2026-12-20";
 
-interface Size {
-  vcpus: number;
-  memoryGib: number;
-}
-
-/** The instance types that update-prices.mjs fetches a price for. */
-export const INSTANCE_SIZES: Readonly<Record<string, Size>> = {
-  "m7g.medium": { vcpus: 1, memoryGib: 4 },
-  "m7g.large": { vcpus: 2, memoryGib: 8 },
-  "m7g.xlarge": { vcpus: 4, memoryGib: 16 },
-  "m7g.2xlarge": { vcpus: 8, memoryGib: 32 },
+/** vCPUs of the instance types that update-prices.mjs fetches a price for. */
+export const VCPUS: Readonly<Record<string, number>> = {
+  "m7g.medium": 1,
+  "m7g.large": 2,
+  "m7g.xlarge": 4,
+  "m7g.2xlarge": 8,
 };
 
 export const INSTANCE_BEHAVIOUR: readonly Behaviour[] = [
   {
-    rule: "An m7g.medium has 1 vCPU and 4 GiB. Each size up has twice as much of both.",
+    rule: "An m7g.medium has 1 vCPU. Each size up has twice as many.",
     label: "documented",
     source: SIZES,
     checkedOn,

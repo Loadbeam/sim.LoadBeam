@@ -1,6 +1,5 @@
 import { REGION_IDS } from "../../scenarios/places.ts";
 import { RANGES, type Setup } from "../../scenarios/setup.ts";
-import { INSTANCE_SIZES } from "../../vendors/aws-instances.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 
 type Value = Setup[keyof Setup];
@@ -16,9 +15,7 @@ export interface Field {
   unit?: string;
   /** Numbers have a range, and everything else a list. */
   range?: { min: number; max: number; step: number };
-  options?: (
-    setup: Setup,
-  ) => { value: Value; label: string; group?: string | undefined }[];
+  options?: (setup: Setup) => { value: Value; label: string }[];
   /** Left out when the setting does nothing for this stack. */
   applies?: (setup: Setup) => boolean;
 }
@@ -32,11 +29,6 @@ const list =
 const percentages = list(["off", "Off"], [25, "25%"], [50, "50%"], [75, "75%"]);
 const usesRoute53 = ({ entry }: Setup) =>
   entry === "failover" || entry === "latency";
-
-const sizeOf = (type: string) => {
-  const size = INSTANCE_SIZES[type];
-  return size && `${size.vcpus} vCPU, ${size.memoryGib} GiB`;
-};
 
 const FIELDS = {
   region: {
@@ -77,7 +69,6 @@ const FIELDS = {
       Object.keys(AWS_PRICES.regions[region]?.instances ?? {}).map((type) => ({
         value: type,
         label: type,
-        group: sizeOf(type),
       })),
   },
   certificate: {

@@ -626,7 +626,4 @@ test("a bigger instance type serves more, in that stack only", async ({
   await type.selectOption({ label: "m7g.xlarge" });
   await expect(serves("Proposed")).toHaveValue("440");
   await expect(serves("Today")).toHaveValue("220");
-  await expect(
-    type.locator('optgroup[label="4 vCPU, 16 GiB"] option'),
-  ).toHaveText("m7g.xlarge");
 });

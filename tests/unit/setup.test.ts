@@ -19,7 +19,7 @@ import {
   DEFAULT_SETUP,
   type Setup,
 } from "../../src/scenarios/setup.ts";
-import { INSTANCE_SIZES } from "../../src/vendors/aws-instances.ts";
+import { VCPUS } from "../../src/vendors/aws-instances.ts";
 import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
 
 const two = change(DEFAULT_SETUP, { second: "us-west-2", entry: "failover" });
@@ -92,7 +92,7 @@ test("two large serve what four medium do, but lose more with one", () => {
 
 test("every instance type with a price has a size", () => {
   for (const { instances } of Object.values(AWS_PRICES.regions)) {
-    expect(Object.keys(instances)).toEqual(Object.keys(INSTANCE_SIZES));
+    expect(Object.keys(instances)).toEqual(Object.keys(VCPUS));
   }
 });
 
