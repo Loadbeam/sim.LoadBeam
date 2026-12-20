@@ -1,0 +1,254 @@
+.cockpit {
+  --hit: light-dark(#fff0b8, #4a3c08);
+  --mono: "Red Hat Mono", ui-monospace, monospace;
+  height: 100dvh;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+/* The top rows come and go, so this is not a grid with numbered rows. */
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.cockpit button,
+.cockpit input,
+.cockpit select {
+  color: inherit;
+  font: inherit;
+}
+
+.cockpit button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.cockpit .link {
+  min-height: 32px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cockpit h2 {
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+
+.cockpit input[type="number"],
+.cockpit select {
+  min-height: 28px;
+  padding: 2px 1px;
+  border: 0;
+  border-bottom: 2px dotted var(--ink);
+  border-radius: 0;
+  background: transparent;
+  font-weight: 600;
+}
+
+.cockpit input[type="number"] {
+  width: 4.8em;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  appearance: textfield;
+}
+
+.cockpit input::-webkit-inner-spin-button {
+  display: none;
+}
+
+/* Our own arrow takes less room than the browser's. */
+.cockpit select {
+  max-width: 100%;
+  padding-right: 14px;
+  background:
+    linear-gradient(45deg, #0000 50%, currentcolor 50%) right 5px center / 4px
+    4px no-repeat,
+    linear-gradient(-45deg, #0000 50%, currentcolor 50%) right 1px center / 4px
+    4px no-repeat;
+  appearance: none;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+
+.cockpit option {
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  align-items: center;
+  padding: 7px 16px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.bar .logo {
+  margin-right: auto;
+  font: 700 1.45rem / 1 var(--display);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.goal {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.goal input[type="number"] {
+  width: 3em;
+}
+
+.cockpit .switch {
+  min-height: 34px;
+  font-weight: 600;
+}
+
+.panels {
+  display: none;
+}
+
+.cockpit main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 318px minmax(0, 1fr) 316px;
+  min-height: 0;
+}
+
+.cockpit main > section {
+  min-width: 0;
+  min-height: 0;
+}
+
+@media (max-width: 1120px) {
+  .panels {
+    display: flex;
+    gap: 22px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .cockpit .panels button {
+    min-height: 42px;
+    border-bottom: 3px solid transparent;
+    color: var(--quiet);
+    font-weight: 600;
+  }
+
+  .cockpit .panels button[aria-pressed="true"] {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .cockpit main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cockpit main > section {
+    display: none;
+    border: 0;
+  }
+
+  main[data-panel="stacks"] > .stacks {
+    display: block;
+  }
+
+  main[data-panel="live"] > .live {
+    display: grid;
+  }
+
+  main[data-panel="failures"] > .failures {
+    display: flex;
+  }
+
+  .costs {
+    position: static;
+  }
+
+  .deck {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+
+  .log {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  #details {
+    height: 84px;
+  }
+}
+
+@media (max-width: 640px) {
+  .bar {
+    gap: 2px 16px;
+    padding: 5px 14px;
+  }
+
+  .cockpit input,
+  .cockpit select {
+    font-size: 1rem;
+  }
+
+  main[data-panel="live"] > .live {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .flow {
+    height: 200px;
+  }
+
+  .pane {
+    padding-inline: 14px;
+  }
+
+  .deck {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .deck > div {
+    padding: 7px 14px;
+  }
+
+  .transport p {
+    display: none;
+  }
+
+  .clock {
+    flex-basis: auto;
+    font-size: 1.2rem;
+  }
+
+  .timeline canvas {
+    height: 80px;
+  }
+
+  #details {
+    height: 64px;
+  }
+}

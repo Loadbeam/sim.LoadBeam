@@ -15,6 +15,9 @@ import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
 import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { all, kinds, region, SEEDS, scenario, stack, sum } from "./fixtures.ts";
 
+/** The fixtures send 300 requests a second, peak or not. */
+const NORMAL = 300;
+
 const GOAL = { recovery: 60, availability: 0.999 };
 const EXPIRY: CertificateExpiry = { kind: "certificateExpiry", at: 60 };
 const ZONE: ZoneLoss = { kind: "zoneLoss", region: 0, zone: 0, at: 60 };
@@ -52,7 +55,7 @@ test.each([ROUTE53_DEFAULTS, GLOBAL_ACCELERATOR_DEFAULTS])(
     );
     expect(errorsFrom(result, 0)).toBe(errorsFrom(result, 60));
     expect(result.events).toEqual([]);
-    expect(assess(result, given, GOAL).met).toBe(false);
+    expect(assess(result, given, GOAL, NORMAL).met).toBe(false);
   },
 );
 
@@ -60,7 +63,7 @@ test("16: a certificate from ACM cannot expire, so the goal is met", () => {
   const given = scenario({ failures: [EXPIRY] });
   const result = simulate(given, stack({}, { certificate: "acm" }));
   expect(result.failed).toBe(0);
-  expect(assess(result, given, GOAL)).toEqual({
+  expect(assess(result, given, GOAL, NORMAL)).toEqual({
     met: true,
     why: expect.stringContaining("ACM renews this certificate"),
     budgetUsed: 0,
@@ -266,14 +269,14 @@ test("a full target is reported once per spell", () => {
 test("without recovery, the result is when the budget runs out", () => {
   const given = scenario({ failures: [EXPIRY] });
   const broken = stack({}, { certificate: "imported" });
-  const verdict = assess(simulate(given, broken), given, GOAL);
+  const verdict = assess(simulate(given, broken), given, GOAL, NORMAL);
   expect(Math.abs((verdict.budgetGoneAfter ?? 0) / 2628 - 1)).toBeLessThan(
     0.02,
   );
   expect(verdict.budgetUsed).toBeCloseTo(240 / 2628, 2);
   // 99.999% allows 26 s, which is over before the run is.
   const strict = { ...GOAL, availability: 0.99999 };
-  const early = assess(simulate(given, broken), given, strict);
+  const early = assess(simulate(given, broken), given, strict, NORMAL);
   expect(early.budgetGoneAfter).toBeGreaterThanOrEqual(25);
   expect(early.budgetGoneAfter).toBeLessThanOrEqual(28);
 });
@@ -281,7 +284,7 @@ test("without recovery, the result is when the budget runs out", () => {
 test("a sampled run uses the same share of the budget", () => {
   const given = scenario({ failures: [EXPIRY] });
   const broken = stack({}, { certificate: "imported" });
-  const sampled = assess(simulate(given, broken, 30_000), given, GOAL);
+  const sampled = assess(simulate(given, broken, 30_000), given, GOAL, NORMAL);
   expect(sampled.budgetUsed).toBeCloseTo(240 / 2628, 2);
 });
 
@@ -296,14 +299,24 @@ test("a small permanent loss can fit in the budget", () => {
     stack({}, { global: ROUTE53_DEFAULTS, regions: TWO_REGIONS }),
   );
   expect(result.timeToRecovery).toBeNull();
-  const verdict = assess(result, given, { recovery: 60, availability: 0.95 });
+  const verdict = assess(
+    result,
+    given,
+    { recovery: 60, availability: 0.95 },
+    NORMAL,
+  );
   expect(verdict).toMatchObject({ met: false, budgetGoneAfter: null });
 });
 
 test("an availability target of 100% is rejected", () => {
   const given = scenario({ failures: [] });
   expect(() =>
-    assess(simulate(given, stack()), given, { ...GOAL, availability: 1 }),
+    assess(
+      simulate(given, stack()),
+      given,
+      { ...GOAL, availability: 1 },
+      NORMAL,
+    ),
   ).toThrow(
     "Availability target must be a number from 0.5 to 0.999999, not 1.",
   );
@@ -320,12 +333,27 @@ test.each<[string, Failure[]]>([
   );
 });
 
+// Failures are tested at peak, so a month at half that rate has half the budget.
+test("the budget comes from normal traffic, not from the peak", () => {
+  const given = scenario({ failures: [EXPIRY] });
+  const result = simulate(given, stack({}, { certificate: "imported" }));
+  const { budgetUsed } = assess(result, given, GOAL, NORMAL);
+  expect(assess(result, given, GOAL, NORMAL / 2).budgetUsed).toBeCloseTo(
+    2 * budgetUsed,
+    9,
+  );
+});
+
 test("the goal is met only within the recovery limit", () => {
   const given = scenario({ failures: [{ ...EXPIRY, until: 100 }] });
   const result = simulate(given, stack({}, { certificate: "imported" }));
-  expect(assess(result, given, { ...GOAL, recovery: 40 }).met).toBe(true);
-  expect(assess(result, given, { ...GOAL, recovery: 39 }).met).toBe(false);
-  expect(assess(result, given, GOAL).budgetGoneAfter).toBeNull();
+  expect(assess(result, given, { ...GOAL, recovery: 40 }, NORMAL).met).toBe(
+    true,
+  );
+  expect(assess(result, given, { ...GOAL, recovery: 39 }, NORMAL).met).toBe(
+    false,
+  );
+  expect(assess(result, given, GOAL, NORMAL).budgetGoneAfter).toBeNull();
 });
 
 const SHAPES: [string, Stack][] = [

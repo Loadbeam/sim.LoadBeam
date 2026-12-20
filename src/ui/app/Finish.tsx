@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from "react";
+import type { Bill } from "../../cost/bill.ts";
+import type { Verdict } from "../../engine/goal.ts";
+import { FAILURES } from "../../scenarios/failures.ts";
+import { encodeLink, type Shared } from "../../scenarios/share.ts";
+import type { ReportInput } from "../report/report.ts";
+import { differences } from "./differences.ts";
+import type { Results, Side } from "./use-results.ts";
+import { dollars } from "./words.ts";
+
+interface Props {
+  shared: Shared;
+  results: Results;
+  verdicts: Record<Side, Record<string, Verdict>>;
+  bills: Record<Side, Bill>;
+  onClose: () => void;
+}
+
+const linkTo = (shared: Shared) =>
+  `${window.location.origin}/app/${encodeLink(shared)}`;
+
+/** Two digits each, in the reader's own time zone. */
+function fileName(date: Date): string {
+  const parts = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  const day = parts.map((part) => String(part).padStart(2, "0")).join("-");
+  return `loadbeam-report-${day}.html`;
+}
+
+async function download(input: ReportInput): Promise<void> {
+  // The report brings its own fonts, so it loads only when somebody wants one.
+  const { buildReport } = await import("../report/report.ts");
+  const page = new Blob([buildReport(input)], { type: "text/html" });
+  const url = URL.createObjectURL(page);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName(input.date);
+  anchor.click();
+  // The browser reads it after the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [said, setSaid] = useState("");
+  useEffect(() => dialog.current?.showModal(), []);
+
+  const link = linkTo(shared);
+  const changes = differences(shared);
+  const missed = FAILURES.filter(({ id }) => !verdicts.proposed[id]?.met);
+  const more = Math.round(bills.proposed.total - bills.today.total);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="finish"
+      aria-labelledby="finish-title"
+      onClose={onClose}
+    >
+      <h2 id="finish-title">Finish this run</h2>
+      <p>
+        Proposed meets the goal in {FAILURES.length - missed.length} of{" "}
+        {FAILURES.length} failures. It costs {dollars(bills.proposed.total)} a
+        month
+        {more === 0
+          ? ", the same as Today."
+          : `, ${dollars(Math.abs(more))} ${more > 0 ? "more" : "less"} than Today at ${dollars(bills.today.total)}.`}
+      </p>
+      <h3>What to change</h3>
+      {changes.length === 0 ? (
+        <p>Nothing. Both stacks are the same.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Setting</th>
+              <th scope="col">Today</th>
+              <th scope="col">Proposed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {changes.map(({ label, today, proposed }) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td>{today}</td>
+                <td>{proposed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <h3>What still misses the goal</h3>
+      <p>
+        {missed.length === 0
+          ? "Nothing."
+          : `${missed.map(({ label }) => label).join(", ")}.`}
+      </p>
+      <label className="share">
+        Link to this run
+        <input
+          readOnly
+          value={link}
+          onFocus={(event) => event.target.select()}
+        />
+      </label>
+      <div className="actions">
+        <button
+          type="button"
+          className="run"
+          onClick={() => {
+            setSaid("Preparing the report…");
+            download({
+              shared,
+              results,
+              verdicts,
+              bills,
+              link,
+              date: new Date(),
+            }).then(
+              () => setSaid("Report downloaded."),
+              () => setSaid("The report could not be made. Try again."),
+            );
+          }}
+        >
+          Download report
+        </button>
+        <button
+          type="button"
+          className="second"
+          onClick={() => {
+            navigator.clipboard.writeText(link).then(
+              () => setSaid("Link copied."),
+              () => setSaid("Copy the link from the box above."),
+            );
+          }}
+        >
+          Copy link
+        </button>
+        <button
+          type="button"
+          className="link"
+          onClick={() => dialog.current?.close()}
+        >
+          Keep tuning
+        </button>
+      </div>
+      <p role="status">{said}</p>
+    </dialog>
+  );
+}

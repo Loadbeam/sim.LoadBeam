@@ -1,0 +1,105 @@
+.cockpit .bar .link:disabled {
+  color: var(--quiet);
+  cursor: default;
+  text-decoration: none;
+}
+
+.notice {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 16px;
+  background: var(--hit);
+}
+
+.finish {
+  width: min(680px, 94vw);
+  max-height: 90dvh;
+  padding: 20px 24px;
+  border: 2px solid var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.finish::backdrop {
+  background: #00000088;
+}
+
+.cockpit .finish h2 {
+  font-size: 1.7rem;
+}
+
+.finish h3 {
+  margin-top: 16px;
+  font-size: 1.1rem;
+}
+
+.finish p {
+  margin: 4px 0;
+}
+
+.finish table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.finish th,
+.finish td {
+  padding: 5px 10px 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.finish thead th {
+  color: var(--quiet);
+}
+
+.finish td:last-child {
+  font-weight: 600;
+}
+
+.share {
+  display: block;
+  margin-top: 16px;
+  font-weight: 600;
+}
+
+.share input {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--quiet);
+  border-radius: 0;
+  background: var(--empty);
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.cockpit .actions .run,
+.cockpit .actions .second {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+.cockpit .actions .run {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.finish [role="status"] {
+  min-height: 1.4em;
+}

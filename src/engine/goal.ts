@@ -27,10 +27,15 @@ const MONTH = 730 * 3600;
 /** The end of the run shows how fast an ongoing outage uses the budget. */
 const STEADY = 30;
 
+/**
+ * `normalRate` is requests a second on an ordinary day. The month's budget comes
+ * from that, while failures are tested at peak.
+ */
 export function assess(
   result: Result,
   scenario: Scenario,
   goal: Goal,
+  normalRate: number,
 ): Verdict {
   range("Recovery goal in seconds", goal.recovery, 0, 3600);
   range("Availability target", goal.availability, 0.5, 0.999999);
@@ -43,11 +48,7 @@ export function assess(
       budgetGoneAfter: null,
     };
   }
-  const rate = scenario.clients.reduce(
-    (sum, c) => sum + c.requestsPerSecond,
-    0,
-  );
-  const budget = rate * MONTH * (1 - goal.availability);
+  const budget = normalRate * MONTH * (1 - goal.availability);
   const verdict = {
     met: timeToRecovery !== null && timeToRecovery <= goal.recovery,
     why: null,
