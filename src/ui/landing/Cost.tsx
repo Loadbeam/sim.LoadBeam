@@ -1,16 +1,10 @@
-// Produced by the prototype's model: 1,000 requests/s of 5 KB responses on
-// m7g.large targets, losing the main region. Prices are AWS list prices for
-// us-east-1, checked 2026-12-19. SPEC.md section 3.4 says what they count.
-const OPTIONS = [
-  { name: "One region", recovery: null, cost: 1713 },
-  {
-    name: "Second region, Route 53 failover",
-    recovery: 147,
-    cost: 2447,
-  },
-  { name: "Second region, Global Accelerator", recovery: 63, cost: 2650 },
-  { name: "Same, with 10 s health checks", recovery: 27, cost: 2650 },
-] as const;
+import results from "virtual:landing-results";
+
+const { one, dns, accelerated, faster, checkedOn } = results;
+const OPTIONS = [one, dns, accelerated, faster];
+const dollars = (amount: number) => `$${amount.toLocaleString("en")}`;
+const extra = accelerated.cost - one.cost;
+const free = faster.cost === accelerated.cost;
 
 const LONGEST = 240;
 
@@ -20,10 +14,12 @@ export function Cost() {
       <div className="layers-copy">
         <h2 id="cost-title">Price every fix before you ship it</h2>
         <p>
-          A second region behind Global Accelerator adds $937 a month to this
-          stack. Cutting the health check interval from 30 s to 10 s then takes
-          recovery from 63 s to 27 s, and costs nothing. Loadbeam puts the AWS
-          bill next to the outage, so you can see which fix is worth paying for.
+          A second region behind Global Accelerator adds {dollars(extra)} a
+          month to this stack. Cutting the health check interval from 30 s to 10
+          s then takes recovery from {accelerated.recovery} s to{" "}
+          {faster.recovery} s{free && ", and costs nothing"}. Loadbeam puts the
+          AWS bill next to the outage, so you can see which fix is worth paying
+          for.
         </p>
       </div>
       <table className="options">
@@ -50,18 +46,18 @@ export function Cost() {
                     height="10"
                   />
                 </svg>
-                {recovery === null ? "Never recovers" : `${recovery} s`}
+                {recovery === null ? "Does not recover" : `${recovery} s`}
               </td>
-              <td className="price">${cost.toLocaleString("en")}</td>
+              <td className="price">{dollars(cost)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="layers-note">
-        From the prototype&rsquo;s simplified model, at AWS on-demand list
-        prices for us-east-1: 1,000 requests/s, 5 KB responses, m7g.large
-        targets. Not counted: storage, NAT, cross-zone traffic, public IPv4 and
-        discounts.
+        From the simulator, at AWS on-demand list prices for us-east-1 and
+        us-west-2 from {checkedOn}: 1,000 requests/s with a peak of 1.3 times
+        that, 5 KB responses, m7g.large targets. Not counted: storage, NAT,
+        cross-zone traffic, public IPv4 and discounts.
       </p>
     </section>
   );

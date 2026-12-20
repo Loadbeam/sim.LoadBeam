@@ -7,8 +7,11 @@ failover, find the bottleneck, and see what the fix costs. It starts with the
 network layer (DNS and load balancers), then adds compute and storage.
 Everything runs in your browser: no backend, no accounts and no tracking.
 
-**Status:** in development. [SPEC.md](SPEC.md) describes v0.1
-and is published at https://sim.loadbeam.io/docs/.
+**Try it:** https://sim.loadbeam.io/app/
+
+**Status:** in development. The network layer on AWS works today.
+[SPEC.md](SPEC.md) describes v0.1 and is published at
+https://sim.loadbeam.io/docs/.
 
 The simulator shows how a configuration behaves and why. It does not predict the
 exact latency of a real system.

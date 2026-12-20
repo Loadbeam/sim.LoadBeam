@@ -3,7 +3,7 @@
 const LAYERS = [
   {
     name: "Network",
-    status: "v0.1, building now",
+    status: "v0.1, open to try",
     text: "A region dies and traffic fails over to the healthy one. This layer did its job.",
     healthy: "M0 0H100V100H0Z",
     failing: "",
