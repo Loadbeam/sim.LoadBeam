@@ -1,0 +1,134 @@
+import { expect, test } from "vitest";
+import { ENGINE_VERSION } from "../../src/engine/version.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
+import { changes } from "../../src/scenarios/fixes.ts";
+import { REGION_IDS } from "../../src/scenarios/places.ts";
+import { buildStack, change, changeFor } from "../../src/scenarios/setup.ts";
+import {
+  BadLink,
+  decodeLink,
+  encodeLink,
+  type Shared,
+} from "../../src/scenarios/share.ts";
+
+const shared = (change: Partial<Shared> = {}): Shared => {
+  const [example] = EXAMPLES;
+  if (!example) throw new Error("missing example");
+  const { today, proposed, failure } = example;
+  const goal = { recovery: 60, availability: 0.999 };
+  return { today, proposed, failure, goal, load: DEFAULT_LOAD, ...change };
+};
+const { today } = shared();
+const linkOf = (value: unknown) =>
+  `#v1.${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
+const full = (change: object = {}) => ({
+  engine: ENGINE_VERSION,
+  ...shared(),
+  ...change,
+});
+
+test("a link gives back exactly what went in", () => {
+  for (const { today, proposed, failure } of EXAMPLES) {
+    const given = shared({ today, proposed, failure });
+    expect(decodeLink(encodeLink(given))).toEqual({
+      ...given,
+      engine: ENGINE_VERSION,
+    });
+  }
+  expect(decodeLink("")).toBeNull();
+  expect(decodeLink("#")).toBeNull();
+});
+
+test("a setup reached through any suggested fix can be shared", () => {
+  const starts = EXAMPLES.flatMap(({ today, proposed }) => [today, proposed]);
+  const crowded = change(today, { zones: 1, targetsPerZone: 30, capacity: 80 });
+  for (const start of [...starts, crowded]) {
+    for (const fix of changes(buildStack(start), "us-west-2", true)) {
+      const proposed = change(start, changeFor(start, fix));
+      const opened = decodeLink(encodeLink(shared({ proposed })));
+      expect(opened?.proposed).toEqual(proposed);
+    }
+  }
+});
+
+test("the longest possible link fits", () => {
+  const customers = (
+    [
+      "southeast-asia",
+      "west-europe",
+      "australia",
+      "us-east",
+      "us-west",
+    ] as const
+  ).map((location) => ({ location, rate: 99_999 }));
+  const load = { customers, peak: 19.9, responseKb: 9999 };
+  expect(encodeLink(shared({ load })).length).toBeLessThan(3000);
+  expect(REGION_IDS.every((id) => id.length < 16)).toBe(true);
+});
+
+const [customer] = DEFAULT_LOAD.customers;
+test.each<[string, string, string]>([
+  ["too long", `#v1.${"A".repeat(5000)}`, "too long"],
+  ["another address", "#collaborate", "not made by Loadbeam"],
+  ["cut off", encodeLink(shared()).slice(0, 200), "damaged"],
+  ["not base64", "#v1.%%%", "damaged"],
+  ["not an object", linkOf([1]), "must be a group of settings"],
+  ["null", linkOf(null), "must be a group of settings"],
+  [
+    "a field missing",
+    linkOf({ ...full(), goal: undefined }),
+    "the link.goal must be",
+  ],
+  [
+    "an unknown field",
+    linkOf(full({ "<script>": 1 })),
+    "has an unknown field in the link.",
+  ],
+  [
+    "an unknown field deeper down",
+    linkOf(full({ today: { ...today, extra: 1 } })),
+    "unknown field in the link.today",
+  ],
+  [
+    "a number out of range",
+    linkOf(full({ today: { ...today, zones: 99 } })),
+    "the link.today.zones must be a number from 1 to 3.",
+  ],
+  [
+    "a number as text",
+    linkOf(full({ today: { ...today, zones: "2" } })),
+    "the link.today.zones must be a number",
+  ],
+  [
+    "an unknown region",
+    linkOf(full({ today: { ...today, region: "<img src=x>" } })),
+    "the link.today.region must be one of us-east-1",
+  ],
+  [
+    "settings that contradict each other",
+    linkOf(full({ today: { ...today, algorithm: "flow_hash" } })),
+    "settings in the link.today contradict each other",
+  ],
+  [
+    "the same location twice",
+    linkOf(
+      full({ load: { ...DEFAULT_LOAD, customers: [customer, customer] } }),
+    ),
+    "customers must be different locations",
+  ],
+  [
+    "no customers",
+    linkOf(full({ load: { ...DEFAULT_LOAD, customers: [] } })),
+    "customers must be a list of 1 to 5 locations",
+  ],
+  [
+    "an inherited field",
+    linkOf(JSON.parse('{"__proto__":{"today":1}}')),
+    "The link is not valid".slice(4),
+  ],
+])("12: rejects %s", (_, link, message) => {
+  expect(() => decodeLink(link)).toThrow(BadLink);
+  expect(() => decodeLink(link)).toThrow(message);
+  // Nothing from the link itself is repeated back.
+  expect(() => decodeLink(link)).not.toThrow(/<script>|<img/);
+});

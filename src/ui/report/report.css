@@ -1,0 +1,508 @@
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: #fff;
+  color: #111214;
+  font:
+    17px / 1.5 Barlow,
+    system-ui,
+    sans-serif;
+}
+.in {
+  max-width: 1180px;
+  margin: auto;
+  padding-inline: clamp(18px, 4vw, 48px);
+}
+h1,
+h2,
+h3,
+.logo,
+.big {
+  font-family: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+p {
+  max-width: 44rem;
+  margin: 0.6rem 0;
+}
+.note {
+  color: #55585f;
+}
+.hero {
+  background: #101114;
+  color: #f3f3f0;
+  padding: 26px 0 38px;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  align-items: baseline;
+  font-size: 1rem;
+}
+.logo {
+  font-size: 1.9rem;
+  margin-right: auto;
+}
+.logo svg {
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.22em;
+}
+h1 {
+  font-size: clamp(3rem, 8.4vw, 7rem);
+  letter-spacing: -0.02em;
+  margin: clamp(34px, 6vw, 72px) 0 14px;
+}
+.hero p {
+  font-size: 1.2rem;
+  color: #c9cbd1;
+}
+.race {
+  display: grid;
+  grid-template-columns: minmax(11rem, auto) minmax(0, 1fr);
+  gap: 22px clamp(18px, 4vw, 48px);
+  margin-top: 38px;
+  align-items: end;
+}
+.race .big {
+  font-size: clamp(2.6rem, 5.6vw, 4.8rem);
+  max-width: 4.2em;
+}
+.race b {
+  display: block;
+  font-size: 1.1rem;
+  margin-bottom: 6px;
+}
+.lane {
+  position: relative;
+}
+.lane .plot {
+  height: 72px;
+}
+.plot {
+  display: block;
+  width: 100%;
+}
+.ok {
+  fill: #86a1ef;
+}
+.ko {
+  fill: #d3123f;
+}
+.off {
+  fill: #d9dade;
+}
+.hero .ok {
+  fill: #4c66c9;
+}
+.hero .ko {
+  fill: #ff4667;
+}
+.hero .off {
+  fill: #34363c;
+}
+.goal {
+  position: absolute;
+  inset-block: -5px;
+  width: 0;
+  border-left: 3px dotted currentColor;
+}
+.axis {
+  grid-column: 2;
+  position: relative;
+  height: 1.5em;
+  margin-top: -12px;
+}
+.axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.axis .g {
+  font-weight: 600;
+}
+section {
+  padding: clamp(44px, 7vw, 84px) 0 0;
+}
+h2 {
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  letter-spacing: -0.015em;
+}
+h3 {
+  font-size: 1.6rem;
+  margin: 34px 0 4px;
+}
+h3 span {
+  float: right;
+}
+.flow {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.dot {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1.5 17;
+  stroke-dashoffset: var(--o);
+  animation: go 5s linear infinite;
+}
+@keyframes go {
+  to {
+    stroke-dashoffset: calc(var(--o) - 222px);
+  }
+}
+.still {
+  float: right;
+  font-size: 1rem;
+  cursor: pointer;
+}
+body:has(#still:checked) .dot {
+  animation-play-state: paused;
+}
+.scroll {
+  overflow-x: auto;
+}
+.scroll .flow {
+  min-width: 640px;
+}
+.tests {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr) minmax(0, 2fr);
+  gap: 0 clamp(16px, 3vw, 36px);
+  margin-top: 26px;
+}
+.tests > * {
+  border-top: 2px solid;
+  padding: 14px 0 22px;
+}
+.tests h3 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+.tests .lane .plot {
+  height: 34px;
+}
+.tests .big {
+  font-size: 2.1rem;
+  margin: 10px 0 2px;
+}
+.tests .bad .big {
+  color: #d3123f;
+}
+.who {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.diff {
+  background: #101114;
+  color: #f3f3f0;
+  padding: 22px 26px;
+  margin: 22px 0;
+  overflow-x: auto;
+  font:
+    600 1rem / 1.75 "Red Hat Mono",
+    ui-monospace,
+    monospace;
+}
+.diff del,
+.diff ins {
+  display: block;
+  text-decoration: none;
+  white-space: pre;
+}
+.diff del {
+  color: #ff7d94;
+}
+.diff ins {
+  color: #ffdc73;
+}
+.diff div {
+  color: #a9acb3;
+}
+.money {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px clamp(28px, 7vw, 90px);
+  margin: 26px 0 34px;
+}
+.money .big {
+  font-size: clamp(2.8rem, 6.4vw, 5.2rem);
+}
+.part {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 1fr) minmax(0, 5fr);
+  gap: 4px 22px;
+  padding: 12px 0;
+  border-top: 1px solid #d9dade;
+  align-items: center;
+}
+.part b {
+  grid-row: span 2;
+}
+.part div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.part i {
+  height: 20px;
+  min-width: 2px;
+  background: #111214;
+}
+.part div + div i {
+  background: #f2b91d;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+th,
+td {
+  padding: 10px 18px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #d9dade;
+  font-weight: 400;
+}
+thead th {
+  color: #55585f;
+  border-bottom: 2px solid #111214;
+}
+tbody th,
+tfoot th,
+tfoot td {
+  font-weight: 600;
+}
+.num {
+  text-align: right;
+  white-space: nowrap;
+  padding-right: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.aws {
+  display: inline-block;
+  font-weight: 600;
+  padding: 3px 12px;
+  border: 2px solid;
+  text-decoration: none;
+  margin-bottom: 5px;
+}
+.aws:hover {
+  background: #111214;
+  color: #fff;
+}
+:focus-visible {
+  outline: 3px solid #2b50d8;
+  outline-offset: 2px;
+}
+.new {
+  background: #ffdc73;
+  font-weight: 600;
+  padding-left: 10px;
+}
+footer {
+  margin-top: 84px;
+  background: #f0f0f2;
+  padding: 34px 0 48px;
+}
+@media (max-width: 720px) {
+  .race {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .axis {
+    grid-column: 1;
+    margin-top: 0;
+  }
+  .race > :nth-child(3) {
+    margin-top: 20px;
+  }
+  .tests {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tests > * {
+    border: 0;
+    padding: 0 0 16px;
+  }
+  .tests h3 {
+    border-top: 2px solid;
+    padding: 16px 0 10px;
+  }
+  .bill thead {
+    display: none;
+  }
+  .bill tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 12px 0;
+    border-bottom: 1px solid #d9dade;
+  }
+  .bill th,
+  .bill td {
+    border: 0;
+    padding: 2px 0;
+  }
+  .bill td:nth-child(3) {
+    grid-area: 1 / 2;
+  }
+  .bill td:nth-child(2),
+  .bill td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+  .still {
+    display: none;
+  }
+}
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body {
+    font-size: 12px;
+  }
+  .dot {
+    animation: none;
+  }
+  .still {
+    display: none;
+  }
+  .hero .in,
+  .in {
+    padding-inline: 14px;
+  }
+  h1 {
+    font-size: 54px;
+    margin-top: 26px;
+  }
+  section {
+    padding-top: 26px;
+  }
+  section:nth-of-type(n + 2) {
+    break-before: page;
+    padding-top: 0;
+  }
+  .flow {
+    width: 64%;
+  }
+  .scroll .flow {
+    min-width: 0;
+  }
+  .tests {
+    margin-top: 12px;
+  }
+  .tests > * {
+    padding: 6px 0 8px;
+    font-size: 10px;
+  }
+  .tests .lane .plot {
+    height: 24px;
+  }
+  .tests .big {
+    font-size: 22px;
+    margin: 7px 0 0;
+  }
+  .tests h3 {
+    font-size: 17px;
+  }
+  .diff {
+    font-size: 11px;
+    padding: 14px 18px;
+  }
+  th,
+  td {
+    padding-block: 6px;
+  }
+  footer {
+    margin-top: 24px;
+    padding: 18px 0;
+    break-inside: avoid;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  tr,
+  .part,
+  .money,
+  .tests > *,
+  .flow,
+  .diff {
+    break-inside: avoid;
+  }
+}
+.line {
+  fill: none;
+}
+.lane {
+  --at: 0;
+}
+.story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 clamp(18px, 4vw, 48px);
+  margin-top: 30px;
+}
+.story ol {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.story li {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  padding: 8px 0;
+  border-top: 1px solid #d9dade;
+}
+.story time {
+  font-family: "Red Hat Mono", ui-monospace, monospace;
+}
+@media (max-width: 720px) {
+  .story {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .story {
+    break-inside: avoid;
+    margin-top: 12px;
+  }
+  .story li {
+    padding: 3px 0;
+  }
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+}
+.key svg {
+  width: 32px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -2px;
+}

@@ -39,6 +39,8 @@ export interface BillLine {
   region: string | null;
   items: BillItem[];
   total: number;
+  /** Set for load balancers: what AWS's calculator asks for. */
+  traffic?: { newPerSecond: number; gbPerHour: number };
 }
 
 export interface Bill {
@@ -118,8 +120,9 @@ export function bill(
       gb / hours,
     );
     const fee = own[loadBalancer.type];
-    lines.push(
-      line("loadBalancer", region.name, [
+    lines.push({
+      traffic: { newPerSecond: opened, gbPerHour: gb / hours },
+      ...line("loadBalancer", region.name, [
         { quantity: hours, unit: "hours", price: fee.hour },
         {
           quantity: units * hours,
@@ -127,7 +130,7 @@ export function bill(
           price: fee.unit,
         },
       ]),
-    );
+    });
   });
 
   if (global?.type === "GlobalAccelerator") {

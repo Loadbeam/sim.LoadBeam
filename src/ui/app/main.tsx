@@ -1,0 +1,22 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App.tsx";
+import "../fonts/fonts.css";
+import "../base.css";
+import "./stacks.css";
+import "./live.css";
+import "./failures.css";
+import "./deck.css";
+import "./finish.css";
+// Last, because it changes the others on small screens.
+import "./app.css";
+
+const root = document.getElementById("root");
+if (!root) {
+  throw new Error("app/index.html is missing the #root element");
+}
+createRoot(root).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

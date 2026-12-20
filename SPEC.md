@@ -203,11 +203,12 @@ more of both, so neither list may be hard-coded.
 
 ### 4.3 Speed
 
-A change must feel live, and one change means up to 14 runs: seven failures on
-two stacks. So:
+Run must not keep anyone waiting, and one change means up to 14 runs: seven
+failures on two stacks. So they start as soon as something changes, and stay
+hidden until Run is pressed (section 5).
 
 - **While dragging,** only the selected failure on the changed stack reruns, with
-  fewer sampled requests. The plot updates within 100 ms.
+  fewer sampled requests. Before the first run, the diagram follows within 100 ms.
 - **On release,** every failure reruns at full size, selected one first. The
   scorecard is complete within 2 s on the CI runner.
 - **A newer change cancels older work.** Results never arrive out of order.
@@ -279,21 +280,26 @@ highlighted. A stack can also come from an example or pasted Terraform. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 
-**Run.** The selected failure plays on both stacks on one clock. One sentence
-under the timeline states the finding from the results, never from fixed text.
+**Run.** The selected failure plays on both stacks on one clock. No result shows
+before Run. After a change to a stack, the customers or the goal, the last run
+stays on screen where it stopped, marked as the last run, until Run starts a new
+one. One button says Run, or Pause while playing, and Run carries on after a pause
+if nothing changed. The timeline fills in as the clock moves. When it ends, or is
+skipped, one sentence states the finding from the results, never from fixed text,
+and the other failures show theirs.
 
 **Tune.**
 
 1. Settings that can change the selected failure sit above the Proposed diagram.
-   They use vendor names, with a plain explanation and a docs link. Dragging one
-   reruns as it moves (section 4.3).
-2. A dashed outline shows the outage before the change. A dotted line marks the
+   They use vendor names, with a plain explanation and a docs link. The result
+   waits for Run.
+2. A dashed outline shows the outage of the run before. A dotted line marks the
    goal.
 3. Every failure is rechecked, so a fix that breaks something else is visible.
 4. A missed failure offers one change that fixes it. The change is found by
    simulating, so it always works in the model. If none works, it says so.
-5. Each settled change is saved as an attempt with its score and monthly cost.
-   Selecting one restores it.
+5. Each run is saved as an attempt with its score and monthly cost. Selecting one
+   restores it and its result.
 6. Clicking a target, zone or region breaks it on both stacks, and clicking again
    brings it back, even partway through a run.
 
@@ -326,7 +332,8 @@ Rules for drawing:
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 
 **Accessibility:** WCAG 2.2 AA, full keyboard use, no meaning carried by colour
-alone, a table for every chart. Under reduced motion, nothing plays by itself.
+alone, a table for every chart in the cockpit. In the report, words beside each
+chart give its outcome. Under reduced motion, nothing plays by itself.
 
 ### 5.1 Examples
 
@@ -336,7 +343,6 @@ Examples fill in both stacks and select a failure. Each one teaches one thing.
 |---|---|---|---|---|
 | First visit | One region | Two regions, Global Accelerator | Lose the main region | What a second region buys |
 | DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose the main region | DNS caching delays recovery |
-| Uneven zones | NLB, cross-zone off | NLB, cross-zone on | Traffic doubles | Small zones get overloaded |
 | Most targets down | ALB, defaults | ALB, routing and DNS failover at 50% | Most targets fail | Using dead targets trades errors for spread |
 | Slow target | ALB, round robin | ALB, least outstanding | One target slows down | Algorithm choice under a slow host |
 

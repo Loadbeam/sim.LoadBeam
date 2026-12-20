@@ -1,9 +1,5 @@
+import type { Palette } from "../canvas.ts";
 import { type HeroState, heroState } from "./story.ts";
-
-type Palette = Record<
-  "blue" | "gold" | "fail" | "ink" | "ground" | "empty",
-  string
->;
 
 type Band = { x: number; y: number; h: number };
 
@@ -12,25 +8,6 @@ const CLIENTS = [
   { name: "US West", share: 0.25, home: 1 },
   { name: "Western Europe", share: 0.25, home: 0 },
 ];
-
-/** Reads theme colours through the canvas, which resolves light-dark(). */
-export function readPalette(canvas: HTMLCanvasElement): Palette {
-  const before = canvas.style.color;
-  const read = (name: string) => {
-    canvas.style.color = `var(--${name})`;
-    return getComputedStyle(canvas).color;
-  };
-  const palette = {
-    blue: read("blue"),
-    gold: read("gold"),
-    fail: read("fail"),
-    ink: read("ink"),
-    ground: read("ground"),
-    empty: read("empty"),
-  };
-  canvas.style.color = before;
-  return palette;
-}
 
 /**
  * One app, live in two regions. Global Accelerator sends each client to the

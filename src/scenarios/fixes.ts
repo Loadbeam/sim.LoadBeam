@@ -37,7 +37,11 @@ const ZONE_LETTERS = "abcdef";
  * Every single change worth trying, the mildest of each kind first. A second
  * region goes to `spareRegion`, and is only offered when there is one.
  */
-export function changes(stack: Stack, spareRegion: string | null): Change[] {
+export function changes(
+  stack: Stack,
+  spareRegion: string | null,
+  uniform = false,
+): Change[] {
   const { loadBalancer, global, regions } = stack;
   const { healthCheck } = loadBalancer;
   const found: Change[] = [];
@@ -164,7 +168,7 @@ export function changes(stack: Stack, spareRegion: string | null): Change[] {
   // Growing one region is cheaper, and enough when only that one is short.
   const scopes = [
     regions,
-    ...(regions.length > 1 ? regions.map((r) => [r]) : []),
+    ...(regions.length > 1 && !uniform ? regions.map((r) => [r]) : []),
   ];
   for (const scope of scopes) {
     const region = scope.length === 1 ? (scope[0]?.name ?? null) : null;
@@ -229,6 +233,8 @@ export interface Question {
   usage: Usage;
   prices: Prices;
   spareRegion: string | null;
+  /** Whether every region must stay the same size. */
+  uniform: boolean;
 }
 
 /**
@@ -239,9 +245,13 @@ export interface Question {
 export function suggestFix(question: Question): Fix | null {
   const { stack, instanceType, scenario, failure, goal, usage, prices } =
     question;
+  const normalRate = usage.clients.reduce(
+    (sum, { requestsPerSecond }) => sum + requestsPerSecond,
+    0,
+  );
   const cost = (on: Stack) => bill(on, instanceType, usage, prices).total;
   const now = cost(stack);
-  const candidates = changes(stack, question.spareRegion)
+  const candidates = changes(stack, question.spareRegion, question.uniform)
     .flatMap((change): Fix[] => {
       try {
         return [{ ...change, costChange: cost(change.stack) - now }];
@@ -259,7 +269,7 @@ export function suggestFix(question: Question): Fix | null {
           const failures = [failure.build(changed)];
           // Seeds are 32-bit, and the last one is followed by the first.
           const given = { ...scenario, seed: seed % 2 ** 32, failures };
-          return assess(simulate(given, changed), given, goal).met;
+          return assess(simulate(given, changed), given, goal, normalRate).met;
         },
       ),
     ) ?? null

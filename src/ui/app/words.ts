@@ -1,0 +1,171 @@
+import type { Verdict } from "../../engine/goal.ts";
+import {
+  REASONS,
+  type Reason,
+  type Result,
+  type Stack,
+  type TimelineEvent,
+} from "../../engine/types.ts";
+import { FAILS_AT } from "../../scenarios/failures.ts";
+
+export const REASON_NAMES: Record<Reason, string> = {
+  timedOut: "timed out",
+  refused: "connection refused",
+  targetFull: "target full",
+  certificate: "certificate rejected",
+};
+
+export const percent = (share: number): string => {
+  const value = share * 100;
+  return `${value > 0 && value < 1 ? "under 1" : Math.round(value)}%`;
+};
+export const dollars = (amount: number): string =>
+  `$${Math.round(amount).toLocaleString("en")}`;
+export const clock = (time: number): string =>
+  `${time < 0 ? "−" : "+"}${Math.abs(Math.floor(time))}s`;
+
+/** How a failure ended, in a few words. */
+export function outcome(result: Result): string {
+  if (result.cannotHappen !== null) return "Can’t happen";
+  if (result.failed === 0) return "No failed requests";
+  const { timeToRecovery } = result;
+  if (timeToRecovery === null) return "Did not recover";
+  if (timeToRecovery === 0) return "Under 1% failed";
+  return `Recovers in ${Math.round(timeToRecovery)} s`;
+}
+
+function duration(seconds: number): string {
+  if (seconds < 120) return `${Math.round(seconds)} s`;
+  if (seconds < 2 * 3600) return `${Math.round(seconds / 60)} min`;
+  if (seconds < 48 * 3600) return `${Math.round(seconds / 3600)} h`;
+  return `${Math.round(seconds / 86_400)} days`;
+}
+
+/** The result against the goal. Built from the numbers, never from fixed text. */
+export function finding(
+  name: string,
+  result: Result,
+  verdict: Verdict,
+  goal: number,
+): string {
+  if (verdict.why !== null) return verdict.why;
+  if (result.failed === 0) return `${name} loses no requests.`;
+  const { timeToRecovery } = result;
+  if (timeToRecovery === null) {
+    const gone = verdict.budgetGoneAfter;
+    const budget =
+      gone === null
+        ? ""
+        : ` The month’s error budget is gone after ${duration(gone)}.`;
+    return `${name} does not recover.${budget}`;
+  }
+  if (timeToRecovery === 0) {
+    return `${name} stays under 1% errors throughout.`;
+  }
+  const seconds = Math.round(timeToRecovery);
+  const gap = Math.abs(goal - seconds);
+  const against =
+    gap === 0 ? "right on" : `${gap} s ${seconds < goal ? "inside" : "over"}`;
+  return `${name} recovers in ${seconds} s, ${against} the goal.`;
+}
+
+/** Why requests failed, most common first. */
+function causes(result: Result): { name: string; share: string }[] {
+  return REASONS.filter((reason) => result.failedByReason[reason] > 0)
+    .sort((a, b) => result.failedByReason[b] - result.failedByReason[a])
+    .map((reason) => ({
+      name: REASON_NAMES[reason],
+      share: percent(result.failedByReason[reason] / result.failed),
+    }));
+}
+
+/** The same in a few words, for a small space. */
+export function causesInShort(result: Result): string {
+  const found = causes(result);
+  if (found.length === 1) return found[0]?.name ?? "";
+  return found.map(({ name, share }) => `${share} ${name}`).join(", ");
+}
+
+export function reasons(result: Result): string {
+  const found = causes(result);
+  const [only] = found;
+  if (found.length === 1) return `Every failed request: ${only?.name}.`;
+  const list = found.map(({ name, share }) => `${share} ${name}`).join(", ");
+  return `Failed requests: ${list}.`;
+}
+
+export interface Story {
+  at: number;
+  text: string;
+  /** The setting behind it, and its value. */
+  because: string;
+}
+
+/** Events this close together with the same cause read as one. */
+const TOGETHER = 35;
+
+function sentence(event: TimelineEvent, count: number, stack: Stack): string {
+  const region = stack.regions[event.region];
+  const before = stack.regions
+    .slice(0, event.region)
+    .reduce((sum, { zones }) => sum + zones.length, 0);
+  const zone =
+    event.node === null ? "" : (region?.zones[event.node - before]?.name ?? "");
+  const place = region?.name ?? "";
+  const targets = count === 1 ? "1 target" : `${count} targets`;
+  const router =
+    stack.global?.type === "GlobalAccelerator"
+      ? "Global Accelerator"
+      : "Route 53";
+  switch (event.kind) {
+    case "probeFailed":
+      return `${targets} failed a health check in ${place}`;
+    case "targetRemoved":
+      return `${targets} removed in ${place}`;
+    case "targetReturned":
+      return `${targets} back in ${place}`;
+    case "routingFailoverEntered":
+      return `${zone || place} sends traffic to unhealthy targets too`;
+    case "failOpenEntered":
+      return `${zone || place} has no healthy target, so it uses them all`;
+    case "recordWithdrawn":
+      return zone
+        ? `${zone} leaves DNS`
+        : `${router} stops sending clients to ${place}`;
+    case "recordRestored":
+      return zone
+        ? `${zone} is back in DNS`
+        : `${router} sends clients to ${place} again`;
+    case "endpointUnhealthy":
+      return `${router} moves clients out of ${place}`;
+    case "endpointHealthy":
+      return `${router} sends clients to ${place} again`;
+    case "capacityExceeded":
+      return `${targets} full in ${place}, turning requests away`;
+  }
+}
+
+/** The cause timeline, without the single checks that led to each decision. */
+export function stories(result: Result, stack: Stack): Story[] {
+  const groups: { event: TimelineEvent; targets: Set<number | null> }[] = [];
+  for (const event of result.events) {
+    if (event.kind === "probeFailed") continue;
+    // Load balancer nodes decide alone about targets, seconds apart. Their
+    // decisions about a zone stay separate, because zones differ.
+    const aboutTarget = event.target !== null;
+    const group = groups.findLast(
+      ({ event: first }) =>
+        first.kind === event.kind &&
+        first.region === event.region &&
+        (aboutTarget || first.node === event.node) &&
+        event.at - first.at <= TOGETHER,
+    );
+    if (group) group.targets.add(event.target);
+    else groups.push({ event, targets: new Set([event.target]) });
+  }
+  return groups.map(({ event, targets }) => ({
+    at: event.at - FAILS_AT,
+    text: sentence(event, targets.size, stack),
+    because: `${event.setting} ${event.value}`,
+  }));
+}
