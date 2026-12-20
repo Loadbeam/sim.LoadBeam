@@ -5,6 +5,9 @@ import type { Client, Flow, Traffic } from "./traffic.ts";
 const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
 const ZONE_GAP = 3;
+const DOOR_GAP = 8;
+/** Room for a region's name above its zones. */
+const LABEL = 20;
 
 /** The parts of a canvas it draws with, so that a report can stand in for one. */
 export type Pen = Pick<
@@ -91,16 +94,30 @@ export function renderFlow(
   const room = height / regionCount;
   const rack = Math.min(24, (room - 34) / zoneCount - ZONE_GAP);
   const block = zoneCount * (rack + ZONE_GAP);
-  const racksAt = (region: number) => room * (region + 0.5) - block / 2 + 8;
   const into = stack.regions.map((_, region) =>
     traffic.toRegion.reduce((all, row) => all + (row[region]?.sent ?? 0), 0),
   );
   const gate = accelerated
     ? port(columns.accelerator, height / 2, traffic.total.sent)
     : null;
-  const doors = into.map((amount, region) =>
-    port(columns.balancers, racksAt(region) + block / 2, amount),
+  // Behind an accelerator, each load balancer sits level with its share of the
+  // traffic, so ribbons run straight to it. A small gap keeps them apart.
+  let level = gate ? gate.top - (DOOR_GAP * (regionCount - 1)) / 2 : 0;
+  const doors = into.map((amount, region) => {
+    if (!gate)
+      return port(columns.balancers, room * (region + 0.5) + 8, amount);
+    const tall = amount * scale;
+    const door = port(columns.balancers, level + tall / 2, amount);
+    level += tall + DOOR_GAP;
+    return door;
+  });
+  const racks = rackTops(
+    doors.map((door) => door.top + door.height / 2),
+    into,
+    block,
+    height,
   );
+  const racksAt = (region: number) => racks[region] ?? 0;
 
   const lanes: { path: number[]; failing: boolean }[] = [];
   const ribbon = (
@@ -257,6 +274,42 @@ export function renderFlow(
   doors.forEach((door, region) => {
     if ((into[region] ?? 0) > 0) bar(door);
   });
+}
+
+/**
+ * Where each region's zones start. They centre on their load balancer, so that
+ * traffic fans out evenly. Where two regions would overlap, the one with less
+ * traffic makes way.
+ */
+export function rackTops(
+  centres: readonly number[],
+  amounts: readonly number[],
+  block: number,
+  height: number,
+): number[] {
+  const pitch = block + LABEL;
+  const tops = centres.map((centre) => centre - block / 2);
+  const at = (region: number) => tops[region] ?? 0;
+  const busiest = amounts.indexOf(Math.max(...amounts));
+  const last = tops.length - 1;
+  const up = (from: number) => {
+    for (let i = from - 1; i >= 0; i--) {
+      tops[i] = Math.min(at(i), at(i + 1) - pitch);
+    }
+  };
+  const down = (from: number) => {
+    for (let i = from + 1; i <= last; i++) {
+      tops[i] = Math.max(at(i), at(i - 1) + pitch);
+    }
+  };
+  up(busiest);
+  down(busiest);
+  // Then everything back inside the picture.
+  tops[last] = Math.min(at(last), height - block);
+  up(last);
+  tops[0] = Math.max(at(0), LABEL);
+  down(0);
+  return tops;
 }
 
 export function drawFlow(

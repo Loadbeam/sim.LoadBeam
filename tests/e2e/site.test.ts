@@ -257,3 +257,45 @@ test("the page compares recovery with cost", async ({ page }) => {
   await expect(rows.first()).toContainText("Never recovers");
   await expect(rows.last()).toContainText("$2,650");
 });
+
+test("the controls sit at the bottom of any window", async ({ page }) => {
+  const sizes = [
+    [390, 844],
+    [1280, 700],
+    [1908, 948],
+    [2560, 1300],
+  ] as const;
+  await page.goto("/");
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const deck = await page.locator(".flow-deck").boundingBox();
+    const bottom = (deck?.y ?? 0) + (deck?.height ?? 0);
+    expect(Math.abs(bottom - height), `${width}x${height}`).toBeLessThan(2);
+  }
+});
+
+for (const path of ["/", "/docs/"]) {
+  test(`${path} keeps the header in view and leads back up`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const header = page.locator(".top");
+    const up = page.getByRole("link", { name: "Back to the top" });
+    await expect(up).not.toBeInViewport();
+    for (const share of [0.5, 1]) {
+      await page.evaluate(
+        (y) =>
+          window.scrollTo({
+            top: document.body.scrollHeight * y,
+            behavior: "instant",
+          }),
+        share,
+      );
+      expect((await header.boundingBox())?.y).toBe(0);
+      await expect(up).toBeInViewport({ ratio: 1 });
+    }
+    await up.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(up).not.toBeInViewport();
+  });
+}

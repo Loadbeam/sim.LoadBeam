@@ -9,7 +9,9 @@
   --gold: light-dark(#ffdc73, #c99c12);
   --fail: light-dark(#d3123f, #ff4667);
   --focus: light-dark(#2b50d8, #8fa6ff);
-  --gutter: max(5vw, 18px);
+  /* Wide screens keep everything in one centred column. */
+  --column: 1344px;
+  --gutter: max(5vw, 18px, (100vw - var(--column)) / 2);
   --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
 }
 
@@ -27,9 +29,12 @@
 
 html {
   scroll-behavior: smooth;
+  /* Links into the page stop below the header, which stays in view. */
+  scroll-padding-top: 4rem;
 }
 
 body {
+  position: relative;
   margin: 0;
   background: var(--ground);
   color: var(--ink);
@@ -69,13 +74,13 @@ a:hover {
 .outline {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 1.3rem;
+  min-height: 44px;
+  padding: 0 1.1rem;
   border: 2px solid var(--ink);
   background: var(--ink);
   color: var(--ground);
   font:
-    600 1.125rem Barlow,
+    600 1rem Barlow,
     system-ui,
     sans-serif;
   text-decoration: none;
@@ -99,17 +104,20 @@ a:hover {
 }
 
 .top {
-  position: absolute;
+  position: fixed;
+  z-index: 2;
   inset: 0 0 auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--ground);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  padding: 1rem var(--gutter);
+  padding: 0.6rem var(--gutter);
 }
 
 .top strong {
-  font: 700 2rem var(--display);
+  font: 700 1.6rem var(--display);
 }
 
 /* The symbol is as tall as the capital L, 0.7em in this font, and shares its
@@ -135,6 +143,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -160,6 +169,10 @@ a:hover {
   cursor: pointer;
 }
 
+.top .switch {
+  font-size: 1rem;
+}
+
 .switch i {
   position: relative;
   width: 52px;
@@ -181,10 +194,53 @@ a:hover {
   transform: translateX(22px);
 }
 
+/* The button waits below the first screen, then stays in the corner. */
+.up-rail {
+  position: absolute;
+  z-index: 1;
+  top: 130vh;
+  right: 14px;
+  bottom: 14px;
+  pointer-events: none;
+}
+
+.up {
+  position: sticky;
+  top: calc(100svh - 58px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--ground);
+  background: var(--ink);
+  color: var(--ground);
+  pointer-events: auto;
+}
+
+.up:hover {
+  background: var(--fail);
+  color: #ffffff;
+}
+
+.up span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.up svg {
+  width: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+}
+
 /* Phones keep the docs link. The page itself leads to the other one. */
 @media (max-width: 600px) {
   .top strong {
-    font-size: 1.65rem;
+    font-size: 1.5rem;
   }
 
   .top nav a:last-child {

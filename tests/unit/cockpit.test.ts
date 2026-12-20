@@ -4,6 +4,7 @@ import { simulate } from "../../src/engine/simulate.ts";
 import { EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
+import { rackTops } from "../../src/ui/app/draw-flow.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { Playback } from "../../src/ui/app/playback.ts";
 import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
@@ -308,4 +309,19 @@ test("the story names the cause, the setting and its value", () => {
   const texts = stories(simulate(zone, on), on).map(({ text }) => text);
   expect(texts).toContain("us-west-2b leaves DNS");
   expect(CRASH.at).toBe(60);
+});
+
+test("zones centre on their load balancer, and the quieter region makes way", () => {
+  // Room for both: each is centred.
+  expect(rackTops([80, 230], [75, 25], 80, 300)).toEqual([40, 190]);
+  // After a failover the busy region keeps its centre, whichever it is.
+  expect(rackTops([10, 170], [0, 100], 80, 300)).toEqual([20, 130]);
+  expect(rackTops([130, 290], [100, 0], 80, 300)).toEqual([90, 220]);
+  // Never over each other or outside, even without room to centre.
+  for (const centre of [0, 100, 200, 300]) {
+    const [a = 0, b = 0] = rackTops([centre, centre], [50, 50], 80, 300);
+    expect(a).toBeGreaterThanOrEqual(20);
+    expect(b - a).toBeGreaterThanOrEqual(100);
+    expect(b).toBeLessThanOrEqual(220);
+  }
 });
