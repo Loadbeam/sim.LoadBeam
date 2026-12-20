@@ -274,9 +274,9 @@ Everything happens on one screen that never scrolls as a page:
 | Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
 | Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
 
-**Start.** An example is loaded and traffic is already drawn. Proposed copies
-Today, so users enter only what they would change, and differences are
-highlighted. A stack can also come from an example or pasted Terraform. The
+**Start.** An example is loaded and traffic is already drawn. Each stack changes
+only when its own settings do. One button copies Today to Proposed, so users enter
+only what they would change, and differences are highlighted. A stack can also come from an example or pasted Terraform. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 

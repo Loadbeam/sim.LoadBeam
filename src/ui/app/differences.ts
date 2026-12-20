@@ -42,7 +42,7 @@ export function describeChange(before: Plan, after: Plan): string {
       ({ label, proposed }) => `${label} ${proposed}`,
     );
   const proposed = changed("proposed");
-  // Proposed follows Today, so most changes to Today are already in there.
+  // The same change to both stacks is named once.
   const today = changed("today")
     .filter((text) => !proposed.includes(text))
     .map((text) => `Today: ${text}`);
