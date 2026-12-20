@@ -1,5 +1,6 @@
 import type { Failure, Stack } from "../engine/types.ts";
 import { FAILS_AT, FAILURES } from "./failures.ts";
+import { ZONE_LETTERS } from "./places.ts";
 
 /** The id of the failure made by clicking in the diagram. */
 export const OWN = "own";
@@ -8,8 +9,11 @@ export const MOST_BREAKS = 20;
 
 /** Something taken down, in seconds from the start of the run. */
 export interface Break {
-  /** 0 is the main region and 1 the second, in both stacks. */
-  region: number;
+  /**
+   * By name, because an outage is in a real place. It reaches every stack that
+   * runs there and no other.
+   */
+  region: string;
   /** Counted within the region. Null takes the whole region down. */
   zone: number | null;
   at: number;
@@ -26,20 +30,28 @@ export interface Own {
 
 const round = (time: number) => Math.round(time * 10) / 10;
 
-/** A listed failure as something to click on. Losing a place is just a break. */
-export function ownFrom(failure: string): Own {
-  const main = { region: 0, at: FAILS_AT, until: null };
-  if (failure === "region") {
-    return { base: null, breaks: [{ ...main, zone: null }] };
+/**
+ * A listed failure as something to click on. Losing a place is just a break.
+ * Each stack loses its own main region, or a zone there.
+ */
+export function ownFrom(failure: string, mains: readonly string[]): Own {
+  if (failure !== "region" && failure !== "zone") {
+    return { base: failure, breaks: [] };
   }
-  if (failure === "zone") return { base: null, breaks: [{ ...main, zone: 0 }] };
-  return { base: failure, breaks: [] };
+  const zone = failure === "zone" ? 0 : null;
+  const breaks = [...new Set(mains)].map((region) => ({
+    region,
+    zone,
+    at: FAILS_AT,
+    until: null,
+  }));
+  return { base: null, breaks };
 }
 
 /** Whether a click has taken this place down, by itself or with its region. */
 export function isDown(
   own: Own,
-  region: number,
+  region: string,
   zone: number | null,
   time: number,
 ): boolean {
@@ -58,7 +70,7 @@ export function isDown(
  */
 export function toggle(
   own: Own,
-  region: number,
+  region: string,
   zone: number | null,
   time: number,
 ): Own {
@@ -134,10 +146,10 @@ export function isPossible({ breaks }: Own): boolean {
 /** Targets of a stack by region and zone, counted the way the engine does. */
 function targetsIn(stack: Stack, { region, zone }: Break): number[] {
   let first = 0;
-  return stack.regions.flatMap(({ zones }, r) =>
+  return stack.regions.flatMap(({ name, zones }) =>
     zones.flatMap(({ targets }, z) => {
       const own = Array.from({ length: targets }, () => first++);
-      return r === region && (zone === null || zone === z) ? own : [];
+      return name === region && (zone === null || zone === z) ? own : [];
     }),
   );
 }
@@ -155,17 +167,19 @@ export function failuresFor(
   };
   if (id !== OWN) return [listed(id)];
   if (!own) throw new Error("Nothing was broken by hand.");
-  const breaks = own.breaks.filter(
-    ({ region, zone }) =>
-      region < stack.regions.length &&
-      (zone ?? 0) < (stack.regions[region]?.zones.length ?? 0),
-  );
-  const lost = breaks.map(({ region, zone, at, until }): Failure => {
+  const breaks = own.breaks.filter((one) => runsIn(stack, one));
+  const lost = breaks.map(({ region: name, zone, at, until }): Failure => {
+    const region = stack.regions.findIndex((one) => one.name === name);
     const when = until === null ? { at } : { at, until };
     return zone === null
       ? { kind: "regionLoss", region, ...when }
       : { kind: "zoneLoss", region, zone, ...when };
   });
+  // Nothing happens to a stack that runs elsewhere. A surge to the same traffic
+  // marks the moment, so it is measured like any other run.
+  if (own.base === null && lost.length === 0) {
+    return [{ kind: "surge", factor: 1, at: FAILS_AT }];
+  }
   if (own.base === null) return lost;
   const base = listed(own.base);
   if (base.kind !== "crash") return [base, ...lost];
@@ -179,15 +193,13 @@ export function failuresFor(
   return [...crashed, ...lost];
 }
 
-/** Null when the stack does not have this place. */
-export function placeIn(
-  stack: Stack,
-  region: number,
-  zone: number | null,
-): string | null {
-  const place = stack.regions[region];
-  return (zone === null ? place : place?.zones[zone])?.name ?? null;
-}
+/** As AWS names it, such as us-east-1a. */
+export const placeName = (region: string, zone: number | null): string =>
+  zone === null ? region : `${region}${ZONE_LETTERS[zone]}`;
+
+/** Whether a stack runs anything in this place. */
+export const runsIn = (stack: Stack, one: Break): boolean =>
+  targetsIn(stack, one).length > 0;
 
 /** The listed failure under way, which can also change how much clients send. */
 export const playsAs = (id: string, own: Own | null): string =>

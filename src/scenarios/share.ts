@@ -167,7 +167,7 @@ const moment = number(FAILS_AT, DURATION, false);
 /** After this a run is over before it can show a recovery. */
 const latest = DURATION - STAYS_RECOVERED_FOR;
 const broken = object<Break>({
-  region: one(0, 1),
+  region: one(...REGION_IDS),
   zone: (value, name) =>
     value === null ? null : number(0, RANGES.zones.max - 1)(value, name),
   at: number(FAILS_AT, latest, false),

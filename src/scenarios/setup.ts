@@ -17,6 +17,7 @@ import {
   REGION_IDS,
   type RegionId,
   roundTripMs,
+  ZONE_LETTERS,
 } from "./places.ts";
 
 /** What people fill in for one stack. */
@@ -162,8 +163,6 @@ function targetSize(capacity: number): Stack["target"] {
   };
 }
 
-const LETTERS = "abc";
-
 export function buildStack(setup: Setup): Stack {
   const base = setup.balancer === "ALB" ? ALB_DEFAULTS : NLB_DEFAULTS;
   const regions = setup.second ? [setup.region, setup.second] : [setup.region];
@@ -197,7 +196,7 @@ export function buildStack(setup: Setup): Stack {
     regions: regions.map((name) => ({
       name,
       zones: Array.from({ length: setup.zones }, (_, i) => ({
-        name: `${name}${LETTERS[i]}`,
+        name: `${name}${ZONE_LETTERS[i]}`,
         targets: setup.targetsPerZone,
       })),
     })),

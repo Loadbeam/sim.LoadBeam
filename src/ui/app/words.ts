@@ -7,7 +7,7 @@ import {
   type TimelineEvent,
 } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { labelOf, type Own, placeIn } from "../../scenarios/own.ts";
+import { labelOf, type Own, placeName, runsIn } from "../../scenarios/own.ts";
 
 export const REASON_NAMES: Record<Reason, string> = {
   timedOut: "timed out",
@@ -147,11 +147,10 @@ function sentence(event: TimelineEvent, count: number, stack: Stack): string {
 }
 
 /** What was done to a stack by hand, and the failure it was added to. */
-function handmade(own: Own, ...stacks: Stack[]): Story[] {
+function handmade(own: Own): Story[] {
   const because = "by hand";
   const breaks = own.breaks.flatMap(({ region, zone, at, until }) => {
-    const [place] = stacks.flatMap((on) => placeIn(on, region, zone) ?? []);
-    if (place === undefined) return [];
+    const place = placeName(region, zone);
     const down = { at: at - FAILS_AT, text: `${place} goes down`, because };
     if (until === null) return [down];
     const back = `${place} comes back`;
@@ -164,9 +163,9 @@ function handmade(own: Own, ...stacks: Stack[]): Story[] {
   return [...base, ...breaks].sort((a, b) => a.at - b.at);
 }
 
-/** The same in one line. A place only one stack has is named too. */
-export const sequence = (own: Own, ...stacks: Stack[]): string =>
-  handmade(own, ...stacks)
+/** The same in one line. */
+export const sequence = (own: Own): string =>
+  handmade(own)
     .map(({ at, text }) => `${clock(at)} ${text}`)
     .join(", ");
 
@@ -198,7 +197,7 @@ export function stories(
     because: `${event.setting} ${event.value}`,
   }));
   // What happened first, then how the stack reacted to it.
-  return [...(own ? handmade(own, stack) : []), ...reactions].sort(
-    (a, b) => a.at - b.at,
-  );
+  const breaks = own?.breaks.filter((one) => runsIn(stack, one)) ?? [];
+  const done = own ? handmade({ ...own, breaks }) : [];
+  return [...done, ...reactions].sort((a, b) => a.at - b.at);
 }

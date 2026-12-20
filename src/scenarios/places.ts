@@ -31,6 +31,8 @@ export const REGIONS = {
   "ap-southeast-2": [-33.9, 151.2],
 } as const satisfies Record<string, Point>;
 export type RegionId = keyof typeof REGIONS;
+/** Added to a region's name for each of its zones. */
+export const ZONE_LETTERS = "abc";
 export const REGION_IDS = Object.keys(REGIONS) as RegionId[];
 
 const EARTH_KM = 6371;
