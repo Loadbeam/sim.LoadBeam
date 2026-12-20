@@ -7,7 +7,7 @@ import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { drawFlow } from "./draw-flow.ts";
 import type { Playback } from "./playback.ts";
-import { trafficAt } from "./traffic.ts";
+import { ratesAt, trafficAt } from "./traffic.ts";
 import { percent } from "./words.ts";
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
   stack: Stack;
   capacity: number;
   load: Load;
+  failure: string;
   result: Result | undefined;
   /** The most requests a second at any moment, for both stacks. */
   peak: number;
@@ -40,9 +41,15 @@ export function LivePane(props: Props) {
     if (!element) return;
     let palette: Palette = readPalette(element);
     const draw = () => {
-      const { result, stack, load, capacity, peak } = latest.current;
+      const { result, stack, load, capacity, peak, failure } = latest.current;
       if (!result) return;
-      const traffic = trafficAt(result, stack, playback.time + FAILS_AT);
+      const time = playback.time + FAILS_AT;
+      const traffic = trafficAt(
+        result,
+        stack,
+        time,
+        ratesAt(load, failure, time),
+      );
       const clients = load.customers.map(
         ({ location }) => LOCATIONS[location].name,
       );

@@ -79,7 +79,11 @@ export function useResults(
   for (const side of SIDES) {
     for (const [id, key] of Object.entries(keys[side])) {
       const known = remembered.current.get(key);
-      if (known) shown.current[side][id] = known;
+      if (!known) continue;
+      shown.current[side][id] = known;
+      // Still in use, so it becomes the newest and is not the next to go.
+      remembered.current.delete(key);
+      remembered.current.set(key, known);
     }
   }
   const planKey = JSON.stringify(plan);

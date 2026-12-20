@@ -8,13 +8,14 @@ import {
 import type { Verdict } from "../../engine/goal.ts";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
+import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { drawTrack, FIRST, LAST, timeAt } from "./draw-track.ts";
 import { LEAD_IN, type Playback } from "./playback.ts";
 import { STACK_NAMES } from "./StackPanel.tsx";
 import type { Action, Attempt } from "./state.ts";
-import { trafficAt } from "./traffic.ts";
+import { describeTraffic, ratesAt, TABLE_TIMES } from "./traffic.ts";
 import { SIDES, type Side } from "./use-results.ts";
 import {
   clock,
@@ -34,6 +35,8 @@ export interface Score {
 interface Props {
   ran: boolean;
   failure: string;
+  label: string;
+  load: Load;
   goal: number;
   stacks: Record<Side, Stack>;
   results: Partial<Record<Side, Result>>;
@@ -91,7 +94,7 @@ export function Deck(props: Props) {
           {speed}×
         </button>
         <Clock playback={playback} />
-        <p className="quiet">{props.failure}</p>
+        <p className="quiet">{props.label}</p>
       </div>
       <div className="timeline">
         <TimelinePlot {...props} />
@@ -159,8 +162,8 @@ function Clock({ playback }: { playback: Playback }) {
   return <span ref={element} className="clock" />;
 }
 
-function Finding({ ran, results, verdicts, goal, failure }: Props) {
-  if (!ran) return `${failure} is up first. Change anything, then press Run.`;
+function Finding({ ran, results, verdicts, goal, label }: Props) {
+  if (!ran) return `${label} is up first. Change anything, then press Run.`;
   const result = results.proposed;
   const verdict = verdicts.proposed;
   if (!result || !verdict) return "Running…";
@@ -369,26 +372,17 @@ function Numbers({ results, verdicts }: Props) {
 }
 
 /** Both charts in numbers, every this many seconds. */
-const TABLE_STEP = 15;
-
-function TrafficTable({ results, stacks }: Props) {
-  const times = Array.from(
-    { length: Math.floor((LAST - FIRST) / TABLE_STEP) + 1 },
-    (_, i) => FIRST + i * TABLE_STEP,
-  );
+function TrafficTable({ results, stacks, load, failure }: Props) {
   const describe = (side: Side, time: number) => {
     const result = results[side];
     if (!result) return "…";
-    const stack = stacks[side];
-    const { total, toZone } = trafficAt(result, stack, time + FAILS_AT);
-    const failing = percent(total.sent > 0 ? total.failed / total.sent : 0);
-    const zones = toZone.flatMap((flows, region) =>
-      flows.map(({ sent }, i) => {
-        const name = stack.regions[region]?.zones[i]?.name ?? "";
-        return `${name} ${Math.round(sent)}/s`;
-      }),
+    const at = time + FAILS_AT;
+    return describeTraffic(
+      result,
+      stacks[side],
+      at,
+      ratesAt(load, failure, at),
     );
-    return `${failing} failing. ${zones.join(", ")}`;
   };
   return (
     <table className="numbers">
@@ -400,7 +394,7 @@ function TrafficTable({ results, stacks }: Props) {
         </tr>
       </thead>
       <tbody>
-        {times.map((time) => (
+        {TABLE_TIMES.map((time) => (
           <tr key={time}>
             <th scope="row">{clock(time)}</th>
             {SIDES.map((side) => (

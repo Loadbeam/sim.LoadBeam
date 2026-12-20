@@ -81,6 +81,18 @@ export const DEFAULT_SETUP: Setup = {
   ttl: ROUTE53_DEFAULTS.TTL,
 };
 
+/** What the form accepts. The step suits a slider. */
+export const RANGES = {
+  zones: { min: 1, max: 3, step: 1 },
+  targetsPerZone: { min: 1, max: LIMITS.targets, step: 1 },
+  capacity: { min: 10, max: 5000, step: 10 },
+  interval: { min: 5, max: 60, step: 5 },
+  timeout: { min: 2, max: 30, step: 1 },
+  unhealthy: { min: 2, max: 10, step: 1 },
+  recordFailures: { min: 1, max: 10, step: 1 },
+  ttl: { min: 10, max: 300, step: 10 },
+} as const;
+
 const isMultiRegion = (entry: Setup["entry"]) =>
   entry === "failover" || entry === "latency";
 

@@ -7,6 +7,7 @@ import "./stacks.css";
 import "./live.css";
 import "./failures.css";
 import "./deck.css";
+import "./finish.css";
 // Last, because it changes the others on small screens.
 import "./app.css";
 

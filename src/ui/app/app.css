@@ -7,9 +7,10 @@
   line-height: 1.4;
 }
 
+/* The top rows come and go, so this is not a grid with numbered rows. */
 #root {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -132,6 +133,7 @@
 
 .cockpit main {
   display: grid;
+  flex: 1;
   grid-template-columns: 318px minmax(0, 1fr) 316px;
   min-height: 0;
 }
@@ -142,10 +144,6 @@
 }
 
 @media (max-width: 1120px) {
-  #root {
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-
   .panels {
     display: flex;
     gap: 22px;

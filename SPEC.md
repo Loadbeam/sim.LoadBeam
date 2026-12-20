@@ -336,7 +336,6 @@ Examples fill in both stacks and select a failure. Each one teaches one thing.
 |---|---|---|---|---|
 | First visit | One region | Two regions, Global Accelerator | Lose the main region | What a second region buys |
 | DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose the main region | DNS caching delays recovery |
-| Uneven zones | NLB, cross-zone off | NLB, cross-zone on | Traffic doubles | Small zones get overloaded |
 | Most targets down | ALB, defaults | ALB, routing and DNS failover at 50% | Most targets fail | Using dead targets trades errors for spread |
 | Slow target | ALB, round robin | ALB, least outstanding | One target slows down | Algorithm choice under a slow host |
 

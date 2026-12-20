@@ -6,7 +6,7 @@ import { FAILURES } from "../../src/scenarios/failures.ts";
 import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
-import { trafficAt } from "../../src/ui/app/traffic.ts";
+import { ratesAt, trafficAt } from "../../src/ui/app/traffic.ts";
 import {
   clock,
   finding,
@@ -14,6 +14,7 @@ import {
   reasons,
   stories,
 } from "../../src/ui/app/words.ts";
+import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
 import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { CRASH, region, scenario, stack } from "./fixtures.ts";
 
@@ -120,31 +121,82 @@ test("going back to an attempt restores all of it, without a copy", () => {
   expect(again.current).toBe(2);
 });
 
-// 300 requests/s, two thirds nearer to us-east-1 but all sent there, because
-// failover routing uses one region.
-test("traffic is in requests a second, whatever the sample", () => {
+// Failover routing sends all 300 requests/s to one region.
+const RATES = [200, 100];
+test("traffic is what clients send, whatever the sample", () => {
   const on = stack({}, { global: ROUTE53_DEFAULTS, regions: TWO });
   const given = scenario({ failures: [LOSS] });
   for (const limit of [300_000, 30_000]) {
     const result = simulate(given, on, limit);
-    const before = trafficAt(result, on, 50);
-    expect(before.total.sent).toBeGreaterThan(230);
-    expect(before.total.sent).toBeLessThan(370);
-    expect(before.toRegion[0]?.[0]?.sent).toBeGreaterThan(130);
+    const before = trafficAt(result, on, 50, RATES);
+    expect(before.total.sent).toBeCloseTo(300, 6);
+    expect(before.toRegion[0]?.[0]?.sent).toBeCloseTo(200, 6);
     expect(before.toRegion[0]?.[1]?.sent).toBe(0);
     const zones = before.toZone[0]?.reduce((sum, { sent }) => sum + sent, 0);
-    expect(zones).toBeCloseTo(before.total.sent, 6);
+    expect(zones).toBeCloseTo(300, 6);
     // In a dead region requests stop at the load balancer.
-    const during = trafficAt(result, on, 70);
-    expect(during.total.failed).toBe(during.total.sent);
+    const during = trafficAt(result, on, 70, RATES);
+    expect(during.total.failed).toBeCloseTo(300, 6);
     expect(during.toZone[0]).toEqual([
       { sent: 0, failed: 0 },
       { sent: 0, failed: 0 },
     ]);
-    const end = trafficAt(result, on, 9999);
+    const end = trafficAt(result, on, 9999, RATES);
     expect(end.toRegion[0]?.[0]?.sent).toBe(0);
     expect(end.total.failed).toBe(0);
   }
+});
+
+test("ribbons hold still until something happens, then change at once", () => {
+  const on = stack({}, { global: GLOBAL_ACCELERATOR_DEFAULTS, regions: TWO });
+  const result = simulate(scenario({ failures: [LOSS] }), on);
+  const left = result.events.find(({ kind }) => kind === "endpointUnhealthy");
+  const moved = left?.at ?? 0;
+  const widths = (time: number) => {
+    const { toRegion, toZone } = trafficAt(result, on, time, RATES);
+    return [...toRegion, ...toZone]
+      .flat()
+      .flatMap(({ sent, failed }) => [sent, failed]);
+  };
+  // The most any ribbon moves between two frames, as a share of all traffic.
+  const jump = (time: number) => {
+    const next = widths(time + 0.05);
+    return (
+      Math.max(...widths(time).map((w, i) => Math.abs(w - (next[i] ?? 0)))) /
+      300
+    );
+  };
+  for (let time = 5; time < 300; time += 0.05) {
+    const real = [60, moved].some((at) => time < at && time + 0.05 >= at);
+    if (!real) expect(jump(time), `${time}`).toBeLessThan(0.002);
+  }
+  expect(jump(59.97)).toBeGreaterThan(0.5);
+  expect(jump(moved - 0.01)).toBeGreaterThan(0.5);
+});
+
+test("removing a target shows at once, and nothing fails early", () => {
+  const on = stack();
+  const result = simulate(scenario(), on);
+  const [first] = result.events.filter(({ kind }) => kind === "targetRemoved");
+  const removed = first?.at ?? 0;
+  expect(removed).toBeGreaterThan(80);
+  const failed = (time: number) =>
+    trafficAt(result, on, time, RATES).total.failed;
+  for (const time of [50, 57, 59.9]) expect(failed(time)).toBe(0);
+  expect(failed(60.1)).toBeGreaterThan(0);
+  // Only seconds from the same side of the removal count.
+  const before = [1, 2, 3, 4].map((ago) => failed(removed - ago));
+  const usual = failed(75);
+  for (const share of before) {
+    expect(share / usual).toBeGreaterThan(0.7);
+  }
+});
+
+test("a surge doubles what clients send", () => {
+  const { load } = INITIAL.plan;
+  expect(ratesAt(load, "surge", 59)).toEqual([650, 325, 325]);
+  expect(ratesAt(load, "surge", 60)).toEqual([1300, 650, 650]);
+  expect(ratesAt(load, "region", 60)).toEqual([650, 325, 325]);
 });
 
 test("the words come from the results", () => {

@@ -8,7 +8,7 @@ import {
 } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
 
-const REASON_NAMES: Record<Reason, string> = {
+export const REASON_NAMES: Record<Reason, string> = {
   timedOut: "timed out",
   refused: "connection refused",
   targetFull: "target full",
@@ -70,13 +70,24 @@ export function finding(
 }
 
 /** Why requests failed, most common first. */
-export function reasons(result: Result): string {
-  const found = REASONS.filter((reason) => result.failedByReason[reason] > 0)
+function causes(result: Result): { name: string; share: string }[] {
+  return REASONS.filter((reason) => result.failedByReason[reason] > 0)
     .sort((a, b) => result.failedByReason[b] - result.failedByReason[a])
     .map((reason) => ({
       name: REASON_NAMES[reason],
       share: percent(result.failedByReason[reason] / result.failed),
     }));
+}
+
+/** The same in a few words, for a small space. */
+export function causesInShort(result: Result): string {
+  const found = causes(result);
+  if (found.length === 1) return found[0]?.name ?? "";
+  return found.map(({ name, share }) => `${share} ${name}`).join(", ");
+}
+
+export function reasons(result: Result): string {
+  const found = causes(result);
   const [only] = found;
   if (found.length === 1) return `Every failed request: ${only?.name}.`;
   const list = found.map(({ name, share }) => `${share} ${name}`).join(", ");

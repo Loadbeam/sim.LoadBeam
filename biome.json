@@ -1,13 +1,29 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!pnpm-lock.yaml", "!**/*.md", "!prototype"] },
-  "formatter": { "indentStyle": "space" },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!pnpm-lock.yaml", "!**/*.md", "!prototype"]
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
   "linter": {
     "rules": {
-      "style": { "noNonNullAssertion": "error", "useImportType": "error" },
-      "suspicious": { "noExplicitAny": "error", "noConsole": "error" },
-      "security": { "noDangerouslySetInnerHtml": "error" }
+      "style": {
+        "noNonNullAssertion": "error",
+        "useImportType": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noConsole": "error"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error"
+      }
     }
   },
   "overrides": [
@@ -38,7 +54,23 @@
     },
     {
       "includes": ["scripts/**", ".claude/hooks/**"],
-      "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/ui/report/report.css"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDescendingSpecificity": "off"
+          }
+        }
+      }
     }
   ]
 }

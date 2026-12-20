@@ -1,5 +1,5 @@
 import { REGION_IDS } from "../../scenarios/places.ts";
-import type { Setup } from "../../scenarios/setup.ts";
+import { RANGES, type Setup } from "../../scenarios/setup.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 
 type Value = Setup[keyof Setup];
@@ -50,17 +50,17 @@ const FIELDS = {
   zones: {
     label: "Zones per region",
     help: "Availability zones with targets and a load balancer node.",
-    range: { min: 1, max: 3, step: 1 },
+    range: RANGES.zones,
   },
   targetsPerZone: {
     label: "Targets per zone",
     help: "Instances behind the load balancer in each zone.",
-    range: { min: 1, max: 30, step: 1 },
+    range: RANGES.targetsPerZone,
   },
   capacity: {
     label: "Requests/s per target",
     help: "What one target can serve. Load test yours, because it decides whether the rest can cope when some fail.",
-    range: { min: 10, max: 5000, step: 10 },
+    range: RANGES.capacity,
   },
   instanceType: {
     label: "Instance type",
@@ -121,7 +121,7 @@ const FIELDS = {
     unit: "s",
     help: "Time between health checks of a target. Shorter finds failures sooner, and makes a slow target easier to mistake for a dead one.",
     docs: `${ALB}/target-group-health-checks.html`,
-    range: { min: 5, max: 60, step: 5 },
+    range: RANGES.interval,
   },
   timeout: {
     label: "Check timeout",
@@ -129,14 +129,14 @@ const FIELDS = {
     unit: "s",
     help: "How long a check waits for an answer. It must be below the interval.",
     docs: `${ALB}/target-group-health-checks.html`,
-    range: { min: 2, max: 30, step: 1 },
+    range: RANGES.timeout,
   },
   unhealthy: {
     label: "Failures to remove",
     vendor: "UnhealthyThresholdCount",
     help: "Failed checks in a row before a target is removed.",
     docs: `${ALB}/target-group-health-checks.html`,
-    range: { min: 2, max: 10, step: 1 },
+    range: RANGES.unhealthy,
   },
   routingPercent: {
     label: "Routing failover",
@@ -165,7 +165,7 @@ const FIELDS = {
     vendor: "FailureThreshold",
     help: "Failed checks in a row before a checker calls a region unhealthy.",
     docs: `${AWS}/Route53/latest/APIReference/API_HealthCheckConfig.html`,
-    range: { min: 1, max: 10, step: 1 },
+    range: RANGES.recordFailures,
     applies: usesRoute53,
   },
   ttl: {
@@ -174,7 +174,7 @@ const FIELDS = {
     unit: "s",
     help: "How long clients keep an answer. After a failover they use the dead region until it runs out.",
     docs: `${AWS}/prescriptive-guidance/latest/dynamodb-global-tables/route-53-request-routing.html`,
-    range: { min: 10, max: 300, step: 10 },
+    range: RANGES.ttl,
     applies: usesRoute53,
   },
 } satisfies Record<keyof Setup, Omit<Field, "key">>;

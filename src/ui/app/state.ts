@@ -10,6 +10,7 @@ import {
   type Load,
   type Setup,
 } from "../../scenarios/setup.ts";
+import type { Shared } from "../../scenarios/share.ts";
 
 /** Everything that decides the results. */
 export interface Plan {
@@ -59,6 +60,12 @@ export type Action =
   | { do: "run" }
   | { do: "restore"; id: number }
   | { do: "panel"; panel: Panel };
+
+/** The state a shared link opens in: already run, so its result shows. */
+export function openedState({ failure, ...plan }: Shared): State {
+  const shared = { ...INITIAL, plan, failure, ran: true };
+  return keep(shared, plan, "Shared link");
+}
 
 const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
   today: example.today,

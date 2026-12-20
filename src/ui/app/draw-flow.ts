@@ -6,6 +6,27 @@ const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
 const ZONE_GAP = 3;
 
+/** The parts of a canvas it draws with, so that a report can stand in for one. */
+export type Pen = Pick<
+  CanvasRenderingContext2D,
+  | "fillStyle"
+  | "strokeStyle"
+  | "globalAlpha"
+  | "lineWidth"
+  | "lineCap"
+  | "lineDashOffset"
+  | "font"
+  | "beginPath"
+  | "moveTo"
+  | "lineTo"
+  | "bezierCurveTo"
+  | "fill"
+  | "stroke"
+  | "fillRect"
+  | "fillText"
+  | "setLineDash"
+> & { measureText(text: string): { width: number } };
+
 export interface Scene {
   traffic: Traffic;
   stack: Stack;
@@ -28,15 +49,13 @@ interface Port {
  * Ribbon width is requests a second. Colour is the region that serves them, or
  * failure. Only components in the path are drawn, so Route 53 is not.
  */
-export function drawFlow(
-  canvas: HTMLCanvasElement,
+export function renderFlow(
+  pen: Pen,
+  { width, height }: { width: number; height: number },
   palette: Palette,
   { traffic, stack, clients, capacity, peak }: Scene,
   travel: number,
 ): void {
-  const start = startDrawing(canvas);
-  if (!start) return;
-  const { pen, width, height } = start;
   const hues = [palette.blue, palette.gold];
   const narrow = width < 480;
   const accelerated = stack.global?.type === "GlobalAccelerator";
@@ -227,4 +246,14 @@ export function drawFlow(
   doors.forEach((door, region) => {
     if ((into[region] ?? 0) > 0) bar(door);
   });
+}
+
+export function drawFlow(
+  canvas: HTMLCanvasElement,
+  palette: Palette,
+  scene: Scene,
+  travel: number,
+): void {
+  const start = startDrawing(canvas);
+  if (start) renderFlow(start.pen, start, palette, scene, travel);
 }

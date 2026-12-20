@@ -2,7 +2,8 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { bill } from "../../cost/bill.ts";
 import { assess, type Verdict } from "../../engine/goal.ts";
 import type { Result } from "../../engine/types.ts";
-import { FAILURES } from "../../scenarios/failures.ts";
+import { ENGINE_VERSION } from "../../engine/version.ts";
+import { FAILURES, SURGE } from "../../scenarios/failures.ts";
 import {
   buildScenario,
   buildStack,
@@ -10,10 +11,12 @@ import {
   type Load,
   type Setup,
 } from "../../scenarios/setup.ts";
+import { BadLink, decodeLink } from "../../scenarios/share.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import { currentTheme, setTheme, type Theme } from "../theme.ts";
 import { Deck } from "./Deck.tsx";
 import { FailurePanel } from "./FailurePanel.tsx";
+import { Finish } from "./Finish.tsx";
 import { LivePane } from "./LivePane.tsx";
 import { NumberField } from "./NumberField.tsx";
 import { LEAD_IN, Playback } from "./playback.ts";
@@ -21,9 +24,11 @@ import { STACK_NAMES, StackPanel } from "./StackPanel.tsx";
 import {
   type Attempt,
   INITIAL,
+  openedState,
   type Panel,
   type Plan,
   reduce,
+  type State,
 } from "./state.ts";
 import { Tuning } from "./Tuning.tsx";
 import { keysFor, SIDES, type Side, useResults } from "./use-results.ts";
@@ -45,8 +50,28 @@ const billFor = ({ load }: Plan, setup: Setup) =>
 const countTargets = ({ second, zones, targetsPerZone }: Setup) =>
   (second === "" ? 1 : 2) * zones * targetsPerZone;
 
+/** A shared link in the address, or the first example. */
+function openLink(): { state: State; notice: string | null } {
+  try {
+    const opened = decodeLink(window.location.hash);
+    if (!opened) return { state: INITIAL, notice: null };
+    const { engine, ...shared } = opened;
+    const notice =
+      engine === ENGINE_VERSION
+        ? null
+        : "This link was made with another version of the simulator, so its results may differ.";
+    return { state: openedState(shared), notice };
+  } catch (error) {
+    if (!(error instanceof BadLink)) throw error;
+    return { state: INITIAL, notice: `${error.message} Showing the example.` };
+  }
+}
+
 export function App() {
-  const [state, dispatch] = useReducer(reduce, INITIAL);
+  const [arrival] = useState(openLink);
+  const [state, dispatch] = useReducer(reduce, arrival.state);
+  const [notice, setNotice] = useState(arrival.notice);
+  const [finishing, setFinishing] = useState(false);
   const [playback] = useState(() => new Playback());
   const { plan, failure, ran, dragFrom, attempts, current, panel } = state;
   const dragging = dragFrom !== null;
@@ -126,6 +151,13 @@ export function App() {
     }
   };
 
+  // A link pasted into an open page changes only what follows the #.
+  useEffect(() => {
+    const reload = () => window.location.reload();
+    window.addEventListener("hashchange", reload);
+    return () => window.removeEventListener("hashchange", reload);
+  }, []);
+
   // Before the first run, traffic already flows unless motion is unwelcome.
   useEffect(() => {
     if (!prefersStill()) playback.play();
@@ -136,8 +168,14 @@ export function App() {
     if (ran) watch();
   }, [failure]);
 
+  const complete =
+    !dragging &&
+    error === null &&
+    SIDES.every((side) =>
+      Object.values(keysFor(plan, side)).every((key) => remembered.has(key)),
+    );
   const label = FAILURES.find(({ id }) => id === failure)?.label ?? "";
-  const peak = normalRate(load) * load.peak * (failure === "surge" ? 2 : 1);
+  const peak = normalRate(load) * load.peak * (failure === "surge" ? SURGE : 1);
 
   return (
     <>
@@ -185,8 +223,30 @@ export function App() {
             ))}
           </select>
         </label>
+        {ran && (
+          <button
+            type="button"
+            className="link"
+            disabled={!complete}
+            onClick={() => setFinishing(true)}
+          >
+            Finish
+          </button>
+        )}
         <ThemeSwitch />
       </header>
+      {notice && (
+        <p className="notice" role="alert">
+          {notice}
+          <button
+            type="button"
+            className="link"
+            onClick={() => setNotice(null)}
+          >
+            Close
+          </button>
+        </p>
+      )}
       <nav className="panels" aria-label="Panels">
         {PANELS.map(({ id, label: text }) => (
           <button
@@ -210,6 +270,7 @@ export function App() {
               stack={stacks[side]}
               capacity={plan[side].capacity}
               load={load}
+              failure={failure}
               result={results[side][failure]}
               peak={peak}
               playback={playback}
@@ -238,7 +299,9 @@ export function App() {
       </main>
       <Deck
         ran={ran}
-        failure={label}
+        failure={failure}
+        label={label}
+        load={load}
         goal={goal.recovery}
         stacks={stacks}
         results={pick(results, failure)}
@@ -253,6 +316,15 @@ export function App() {
         onRun={onRun}
         dispatch={dispatch}
       />
+      {finishing && (
+        <Finish
+          shared={{ ...plan, failure }}
+          results={results}
+          verdicts={verdicts}
+          bills={bills}
+          onClose={() => setFinishing(false)}
+        />
+      )}
     </>
   );
 }

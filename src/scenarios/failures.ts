@@ -3,6 +3,8 @@ import type { Failure, Stack } from "../engine/types.ts";
 /** When every failure starts, so the traffic before it shows as normal. */
 export const FAILS_AT = 60;
 const MOST = 0.6;
+/** How many times more traffic a surge brings. */
+export const SURGE = 2;
 
 export interface FailurePreset {
   id: string;
@@ -73,7 +75,7 @@ export const FAILURES: readonly FailurePreset[] = [
   {
     id: "surge",
     label: "Traffic doubles",
-    build: () => ({ kind: "surge", factor: 2, at }),
+    build: () => ({ kind: "surge", factor: SURGE, at }),
   },
   {
     id: "certificate",

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -130,7 +131,7 @@ test("traffic can be stopped before the first run", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("19: keyboard alone can run, tune, scrub and go back", async ({
+test("19: keyboard alone can run, scrub, tune, go back and finish", async ({
   page,
 }) => {
   await page.goto("/app/");
@@ -151,6 +152,30 @@ test("19: keyboard alone can run, tune, scrub and go back", async ({
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Numbers" })).toBeFocused();
   await expect(page.getByRole("tabpanel")).toContainText("Failed requests");
+
+  const panel = async (name: "Stacks" | "Live") => {
+    if (isPhone(page)) await press(name);
+  };
+  await panel("Stacks");
+  const interval = page.getByLabel("Check interval, Proposed");
+  await interval.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("10");
+  await page.keyboard.press("Enter");
+  await page.getByRole("tab", { name: "Numbers" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Attempts" })).toBeFocused();
+  await press(/^First run/);
+  await expect(interval).toHaveValue("30");
+  const finishing = page.getByRole("button", { name: "Finish" });
+  await expect(finishing).toBeEnabled({ timeout: 15_000 });
+  await press("Finish");
+  await expect(
+    page.getByRole("dialog", { name: "Finish this run" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(finishing).toBeFocused();
 });
 
 test("Proposed follows Today, and marks what differs", async ({ page }) => {
@@ -218,5 +243,118 @@ test("the page never scrolls, and fits 360 px", async ({ page }) => {
       return [scrollWidth - clientWidth, scrollHeight - clientHeight];
     });
     expect(size).toEqual([0, 0]);
+  }
+});
+
+async function finish(page: Page) {
+  await run(page);
+  await page.getByRole("button", { name: "Finish" }).click({ timeout: 15_000 });
+  return page.getByRole("dialog", { name: "Finish this run" });
+}
+
+test("23: the downloaded report is complete and loads nothing", async ({
+  page,
+  context,
+}) => {
+  const dialog = await finish(page);
+  await expect(dialog).toContainText("Second region");
+  await expect(dialog).toContainText("Proposed meets the goal in");
+  const total = (await dialog.locator("p").first().innerText()).match(
+    /\$[\d,]+ a month/,
+  );
+  const waiting = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download report" }).click();
+  const file = await waiting;
+  expect(file.suggestedFilename()).toMatch(
+    /^loadbeam-report-\d{4}-\d\d-\d\d\.html$/,
+  );
+  await expect(dialog.getByRole("status")).toHaveText("Report downloaded.");
+
+  const report = await context.newPage();
+  const problems: string[] = [];
+  report.on("console", (message) => problems.push(message.text()));
+  report.on("request", (request) => {
+    if (!/^(data|about|file):/.test(request.url())) {
+      problems.push(request.url());
+    }
+  });
+  await report.setContent(await readFile(await file.path(), "utf8"));
+  await expect(
+    report.getByRole("heading", { name: "Lose the main region" }).first(),
+  ).toBeVisible();
+  await expect(report.getByText(total?.[0] ?? "missing").first()).toBeVisible();
+  const overflow = await report.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  const { violations } = await new AxeBuilder({ page: report })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("a shared link opens the same run", async ({ page }) => {
+  const dialog = await finish(page);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+  const link = await dialog.getByLabel("Link to this run").inputValue();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  const said = await page.locator(".finding").innerText();
+
+  await page.goto("about:blank");
+  await page.goto(link);
+  await expect(page.locator(".finding")).toHaveText(said);
+  await expect(
+    page.getByRole("button", { name: /^Shared link/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("12: a damaged link says so and shows the example", async ({ page }) => {
+  await page.goto("/app/#v1.not-a-link");
+  await expect(page.getByRole("alert")).toContainText(
+    "This link is damaged. Part of it may be missing. Showing the example.",
+  );
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run" })).toBeVisible();
+});
+
+test("a link from another engine version opens with a warning", async ({
+  page,
+}) => {
+  const dialog = await finish(page);
+  const link = await dialog.getByLabel("Link to this run").inputValue();
+  const [address, payload = ""] = link.split("#v1.");
+  const content = JSON.parse(Buffer.from(payload, "base64url").toString());
+  const other = { ...content, engine: content.engine + 1 };
+  const changed = Buffer.from(JSON.stringify(other)).toString("base64url");
+  await page.goto("about:blank");
+  await page.goto(`${address}#v1.${changed}`);
+  await expect(page.getByRole("alert")).toContainText("results may differ");
+  await expect(page.locator(".finding")).toContainText("Proposed recovers");
+});
+
+test("Finish still works after many changes", async ({ page }) => {
+  test.setTimeout(120_000);
+  await run(page);
+  await show(page, "Stacks");
+  const finishing = page.getByRole("button", { name: "Finish" });
+  const set = async (name: string, to: number) => {
+    const field = page.getByLabel(`${name}, Proposed`);
+    await field.fill(String(to));
+    await field.press("Enter");
+    await expect(finishing).toBeEnabled({ timeout: 15_000 });
+  };
+  // Three times ten stacks, seven failures each, is more than is remembered.
+  for (const failures of [3, 4, 5]) {
+    await set("Failures to remove", failures);
+    for (let targets = 6; targets < 16; targets++) {
+      await set("Targets per zone", targets);
+    }
   }
 });
