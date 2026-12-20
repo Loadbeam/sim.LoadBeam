@@ -124,7 +124,7 @@ export function Landing({ version }: { version: string }) {
             <a href={DOCS}>Docs</a>
             <a href="#collaborate">Collaborate</a>
             <a className="solid" href={SIMULATOR} aria-label="Open simulator">
-              Open <span className="wide">simulator</span>
+              <span className="wide">Open</span> <span>simulator</span>
             </a>
           </nav>
           <button
@@ -146,17 +146,12 @@ export function Landing({ version }: { version: string }) {
               Break it here, <br />
               not in production.
             </h1>
-            <div>
-              <p>
-                Loadbeam is an outage simulator for your whole infrastructure
-                stack. Kill a region, watch the failover, find the bottleneck,
-                and see what the fix costs. The network layer works today.
-                Compute and storage come next.
-              </p>
-              <a className="solid" href={SIMULATOR}>
-                Open the simulator
-              </a>
-            </div>
+            <p>
+              Loadbeam is an outage simulator for your whole infrastructure
+              stack, across the network, compute and storage layers. Kill a
+              region, watch the failover, find the bottleneck, and see what the
+              fix costs.
+            </p>
           </div>
           <HeroFlow />
         </section>

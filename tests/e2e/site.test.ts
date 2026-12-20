@@ -310,8 +310,8 @@ test("the landing page leads to the simulator, and shows its numbers", async ({
   const recovery = (await outage.innerText()).trim();
 
   await page
-    .locator(".hero-copy")
-    .getByRole("link", { name: "Open the simulator" })
+    .locator(".top")
+    .getByRole("link", { name: "Open simulator" })
     .click();
   await expect(page).toHaveURL(/\/app\/$/);
   const total = page.locator(".costs tfoot");

@@ -253,6 +253,14 @@ a:hover {
   .top nav .wide {
     display: none;
   }
+
+  .top nav .solid span:last-child::first-letter {
+    text-transform: uppercase;
+  }
+
+  .top nav .solid span:last-child {
+    display: inline-block;
+  }
 }
 
 /* The smallest phones need a tighter header to fit the logo. */
@@ -273,5 +281,13 @@ a:hover {
 
   .switch i::after {
     transition: none;
+  }
+}
+
+/* The narrowest phones keep the switch and drop its word. */
+@media (max-width: 380px) {
+  .top .switch {
+    gap: 0;
+    font-size: 0;
   }
 }
