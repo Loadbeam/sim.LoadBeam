@@ -136,35 +136,6 @@ export function change(setup: Setup, part: Partial<Setup>): Setup {
   return settle(next);
 }
 
-/**
- * Changes Today. Proposed follows wherever it was the same, so it keeps only
- * the differences its owner chose.
- */
-export function changeToday(
-  today: Setup,
-  proposed: Setup,
-  part: Partial<Setup>,
-): { today: Setup; proposed: Setup } {
-  const next = change(today, part);
-  const followed: Partial<Setup> = {};
-  const own: Partial<Setup> = {};
-  for (const key of Object.keys(next) as (keyof Setup)[]) {
-    const same = proposed[key] === today[key];
-    if (!same) Object.assign(own, { [key]: proposed[key] });
-    else if (next[key] !== today[key]) {
-      Object.assign(followed, { [key]: next[key] });
-    }
-  }
-  // Following into its own second region would leave Proposed with only one, so
-  // the two trade places.
-  if (followed.region && followed.region === proposed.second) {
-    own.second = today.region;
-  }
-  // What follows can bring new defaults along. Its own choices win over those.
-  const moved = change(proposed, followed);
-  return { today: next, proposed: settle({ ...moved, ...own }) };
-}
-
 const minimum = (percentage: number | "off"): MinimumHealthy => ({
   count: 1,
   percentage,

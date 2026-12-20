@@ -16,7 +16,6 @@ import {
   buildUsage,
   change,
   changeFor,
-  changeToday,
   DEFAULT_SETUP,
   type Setup,
 } from "../../src/scenarios/setup.ts";
@@ -40,36 +39,6 @@ test("settings that depend on each other stay consistent", () => {
   expect(
     change(DEFAULT_SETUP, { routingPercent: 60, dnsPercent: 20 }).dnsPercent,
   ).toBe(60);
-});
-
-test("Proposed follows Today except where it differs", () => {
-  const proposed = change(DEFAULT_SETUP, { targetsPerZone: 6 });
-  const next = changeToday(DEFAULT_SETUP, proposed, {
-    targetsPerZone: 5,
-    interval: 20,
-  });
-  expect(next.today).toMatchObject({ targetsPerZone: 5, interval: 20 });
-  expect(next.proposed).toMatchObject({ targetsPerZone: 6, interval: 20 });
-});
-
-test("what Proposed follows never leaves it broken", () => {
-  const least = change(DEFAULT_SETUP, {
-    algorithm: "least_outstanding_requests",
-    crossZone: false,
-  });
-  const network = changeToday(DEFAULT_SETUP, least, { balancer: "NLB" });
-  expect(network.proposed).toMatchObject({
-    balancer: "NLB",
-    algorithm: "flow_hash",
-    crossZone: false,
-    timeout: 10,
-  });
-  const moved = changeToday(DEFAULT_SETUP, two, { region: "us-west-2" });
-  expect(moved.proposed).toMatchObject({
-    region: "us-west-2",
-    second: "us-east-1",
-    entry: "failover",
-  });
 });
 
 // Slots are whole, so the speed must make up the difference.

@@ -67,6 +67,21 @@ const RUN = { do: "run" } as const;
 const END = { do: "end" } as const;
 const tick = (failure: string) => ({ do: "tick", failure }) as const;
 
+test("a change to one stack never touches the other", () => {
+  const keys = Object.keys(DEFAULT_SETUP) as (keyof Setup)[];
+  const other = { ...DEFAULT_SETUP, ...EXAMPLES[0]?.proposed };
+  for (const key of keys) {
+    const part = { [key]: other[key] };
+    expect(after({ do: "today", part }).plan.proposed).toBe(
+      INITIAL.plan.proposed,
+    );
+    expect(after({ do: "proposed", part }).plan.today).toBe(INITIAL.plan.today);
+  }
+  const fewer = after({ do: "today", part: { zones: 1 } }).plan;
+  expect(fewer.today.zones).toBe(1);
+  expect(fewer.proposed.zones).toBe(INITIAL.plan.proposed.zones);
+});
+
 test("only a run adds an attempt, named after what changed", () => {
   expect(after(set(20)).attempts).toEqual([]);
   const tuned = after(RUN, drag(25), drag(20), { do: "drop" });

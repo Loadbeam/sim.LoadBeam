@@ -194,14 +194,16 @@ test("19: keyboard alone can run, scrub, tune, go back and finish", async ({
   await expect(finishing).toBeFocused();
 });
 
-test("Proposed follows Today, and marks what differs", async ({ page }) => {
+test("each stack changes alone, and what differs is marked", async ({
+  page,
+}) => {
   await page.goto("/app/");
   await show(page, "Stacks");
   const today = page.getByLabel("Check interval, Today");
   const proposed = page.getByLabel("Check interval, Proposed");
   await today.fill("20");
   await today.press("Enter");
-  await expect(proposed).toHaveValue("20");
+  await expect(proposed).toHaveValue("30");
   await proposed.fill("9999");
   await proposed.press("Tab");
   await expect(proposed).toHaveValue("60");

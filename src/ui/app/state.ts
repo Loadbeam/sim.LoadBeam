@@ -6,12 +6,7 @@ import {
 } from "../../scenarios/examples.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
 import { listed, OWN, type Own, ownFrom, toggle } from "../../scenarios/own.ts";
-import {
-  change,
-  changeToday,
-  type Load,
-  type Setup,
-} from "../../scenarios/setup.ts";
+import { change, type Load, type Setup } from "../../scenarios/setup.ts";
 import type { Shared } from "../../scenarios/share.ts";
 import { describeChange } from "./differences.ts";
 
@@ -264,8 +259,7 @@ export function reduce(state: State, action: Action): State {
       return { ...changed, failure, ticked: [failure] };
     }
     case "today": {
-      const both = changeToday(plan.today, plan.proposed, action.part);
-      return edit(state, { ...plan, ...both });
+      return edit(state, { ...plan, today: change(plan.today, action.part) });
     }
     case "proposed": {
       const proposed = change(plan.proposed, action.part);
