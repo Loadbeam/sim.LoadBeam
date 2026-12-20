@@ -5,6 +5,7 @@ import type { Client, Flow, Traffic } from "./traffic.ts";
 const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
 const ZONE_GAP = 3;
+const DOOR_GAP = 8;
 
 /** The parts of a canvas it draws with, so that a report can stand in for one. */
 export type Pen = Pick<
@@ -98,9 +99,18 @@ export function renderFlow(
   const gate = accelerated
     ? port(columns.accelerator, height / 2, traffic.total.sent)
     : null;
-  const doors = into.map((amount, region) =>
-    port(columns.balancers, racksAt(region) + block / 2, amount),
-  );
+  // Behind an accelerator, each load balancer sits level with its share of the
+  // traffic, so ribbons run straight to it. A small gap keeps them apart.
+  let level = gate ? gate.top - (DOOR_GAP * (regionCount - 1)) / 2 : 0;
+  const doors = into.map((amount, region) => {
+    if (!gate) {
+      return port(columns.balancers, racksAt(region) + block / 2, amount);
+    }
+    const tall = amount * scale;
+    const door = port(columns.balancers, level + tall / 2, amount);
+    level += tall + DOOR_GAP;
+    return door;
+  });
 
   const lanes: { path: number[]; failing: boolean }[] = [];
   const ribbon = (
