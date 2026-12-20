@@ -42,8 +42,8 @@ export function drawFlow(
   const end = width - edge;
   const across = (share: number) => edge + (end - edge) * share;
   const gate = { x: across(0.34), y: height * 0.5 };
-  const east = { x: across(0.6), y: height * 0.3 };
-  const west = { x: across(0.6), y: height * 0.76 };
+  const east = { x: across(0.6), y: 0 };
+  const west = { x: across(0.6), y: 0 };
   const doors = [east, west] as const;
   const racks = across(small ? 0.78 : 0.82);
 
@@ -61,10 +61,13 @@ export function drawFlow(
       .filter((load) => load.region === region)
       .reduce((total, load) => total + load.share, 0);
 
-  for (const [region, door] of doors.entries()) {
-    const half = (regionShare(region) * scale) / 2;
-    door.y = Math.min(height - half - 6, Math.max(half + 6, door.y));
-  }
+  // Each load balancer sits level with its share of the traffic, so ribbons run
+  // straight to it. A small gap keeps the two apart.
+  const gateTop = gate.y - scale / 2;
+  const apart = small ? 4 : 5;
+  const eastHeight = regionShare(0) * scale;
+  east.y = gateTop - apart + eastHeight / 2;
+  west.y = gateTop + apart + eastHeight + (regionShare(1) * scale) / 2;
 
   const dots: Array<{ path: Path2D; color: string }> = [];
   // Failure spreads from the dead region back towards the customers.
@@ -120,7 +123,6 @@ export function drawFlow(
   const gap = height * (small ? 0.05 : 0.06);
   let clientY =
     (height - scale - gap * (CLIENTS.length - 1)) / 2 + height * 0.02;
-  const gateTop = gate.y - scale / 2;
   let gateY = gateTop;
   const clientTop = clientY;
   const labels: Array<{ name: string; y: number }> = [];
@@ -163,7 +165,7 @@ export function drawFlow(
   const rackHeight = small ? 10 : Math.max(12, height * 0.04);
   for (const region of [0, 1] as const) {
     const door = doors[region];
-    const home = height * (region === 0 ? 0.3 : 0.76);
+    const home = height * (region === 1 ? 0.76 : small ? 0.36 : 0.41);
     const share = regionShare(region);
     const dead = region === 0 && state.broken > 0.05;
     const step = rackHeight + (small ? 4 : 6);
@@ -229,8 +231,11 @@ export function drawFlow(
     const door = doors[region];
     const half = (regionShare(region) * scale) / 2;
     if (half < 0.5) continue;
-    const below = door.y + half + 20;
-    pen.fillText("ALB", door.x, below < height ? below : door.y - half - 9);
+    pen.fillText(
+      "ALB",
+      door.x,
+      region === 0 ? door.y - half - 9 : door.y + half + 20,
+    );
   }
   for (const label of labels) {
     const x = small ? 12 : edge + 6;
