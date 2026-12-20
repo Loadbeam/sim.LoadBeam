@@ -15,8 +15,18 @@ async function show(page: Page, panel: "Stacks" | "Live" | "Failures") {
 
 async function run(page: Page) {
   await page.goto("/app/");
+  await rerun(page);
+}
+
+/** Runs the plan and goes straight to its result. */
+async function rerun(page: Page) {
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Proposed");
+  await page
+    .getByRole("button", { name: "Play" })
+    .or(page.getByRole("button", { name: "Pause" }))
+    .waitFor();
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  await expect(page.locator(".finding")).toContainText(/Proposed .*\./);
 }
 
 test("a first run explains itself, without errors or requests", async ({
@@ -52,6 +62,8 @@ test("17 and 22: the suggested fix meets the goal at the cost it named", async (
   const fix = page.getByRole("button", { name: /^Try: / });
   await expect(fix).toContainText("no extra cost", { timeout: 15_000 });
   await fix.click();
+  await rerun(page);
+  await show(page, "Failures");
   await expect(page.getByRole("status")).toContainText("inside the goal");
   await expect(fix).toHaveCount(0);
   expect(await total.innerText()).toBe(before);
@@ -66,6 +78,8 @@ test("tuning updates the result and keeps one attempt", async ({ page }) => {
   await slider.focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await expect(slider).toHaveAttribute("aria-valuetext", "10 s");
+  await expect(page.locator(".attempts li")).toHaveCount(1);
+  await rerun(page);
   await expect(page.getByRole("status")).toContainText("inside the goal");
   await expect(
     page.getByRole("button", { name: /^Check interval 10 s/ }),
@@ -90,6 +104,7 @@ test("a slider let go where it began still finishes every result", async ({
   await slider.focus();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
+  await rerun(page);
   await show(page, "Failures");
   await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator(".attempts li")).toHaveCount(1);
@@ -140,6 +155,8 @@ test("19: keyboard alone can run, scrub, tune, go back and finish", async ({
     await page.keyboard.press("Enter");
   };
   await press(/^Run$/);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await press("Skip to the result");
   await expect(page.getByRole("status")).toContainText("Proposed recovers");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   await time.focus();
@@ -199,9 +216,11 @@ test("examples load both stacks and their failure", async ({ page }) => {
   await page
     .getByLabel("Example")
     .selectOption({ label: "A slow target and the algorithm" });
+  await rerun(page);
   await expect(page.getByRole("status")).toContainText(
     "Proposed loses no requests.",
   );
+  await show(page, "Stacks");
   await expect(page.getByLabel("Algorithm, Proposed")).toHaveValue("1");
 });
 
@@ -224,7 +243,9 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 test("with reduced motion nothing plays by itself", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await run(page);
+  await page.goto("/app/");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.locator(".finding")).toContainText("Proposed recovers");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   await expect(time).toHaveAttribute("aria-valuetext", "+60s");
   await page.waitForTimeout(500);
@@ -348,7 +369,10 @@ test("Finish still works after many changes", async ({ page }) => {
     const field = page.getByLabel(`${name}, Proposed`);
     await field.fill(String(to));
     await field.press("Enter");
+    await expect(finishing).toBeDisabled();
+    await rerun(page);
     await expect(finishing).toBeEnabled({ timeout: 15_000 });
+    await show(page, "Stacks");
   };
   // Three times ten stacks, seven failures each, is more than is remembered.
   for (const failures of [3, 4, 5]) {
@@ -357,4 +381,48 @@ test("Finish still works after many changes", async ({ page }) => {
       await set("Targets per zone", targets);
     }
   }
+});
+
+test("nothing shows a result until the run has played to its end", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  const finding = page.locator(".finding");
+  const status = page.locator(".pane .status").last();
+  const time = page.getByRole("slider", { name: "Time since the failure" });
+  const nothing = async () => {
+    await expect(status).toHaveText("Not run yet");
+    await expect(page.locator(".score")).toHaveCount(0);
+    await expect(finding).not.toContainText("Proposed");
+    // The clock cannot be moved to look ahead.
+    await time.focus();
+    await page.keyboard.press("End");
+    await expect(time).toHaveAttribute("aria-valuetext", "−30s");
+  };
+  await nothing();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(finding).toContainText(
+    "is playing. The result shows at the end",
+  );
+  await expect(page.locator(".score")).toHaveCount(0);
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  await expect(finding).toContainText("Proposed recovers");
+  await expect(page.locator(".score")).toHaveCount(14);
+
+  // Typing a new value is exactly where it used to show through.
+  await show(page, "Stacks");
+  const targets = page.getByLabel("Targets per zone, Proposed");
+  await targets.fill("2");
+  await targets.press("Enter");
+  await expect(finding).toContainText("Press Run to see the new result");
+  await nothing();
+  await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
+
+  // Left alone, a run ends and shows its result by itself.
+  await page.getByRole("button", { name: /^Speed/ }).click();
+  await page.getByRole("button", { name: /^Speed/ }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(finding).toContainText("playing");
+  await expect(finding).toContainText("Proposed", { timeout: 20_000 });
+  await expect(page.locator(".attempts li")).toHaveCount(2);
 });

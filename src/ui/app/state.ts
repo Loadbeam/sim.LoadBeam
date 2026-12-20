@@ -11,6 +11,7 @@ import {
   type Setup,
 } from "../../scenarios/setup.ts";
 import type { Shared } from "../../scenarios/share.ts";
+import { describeChange } from "./differences.ts";
 
 /** Everything that decides the results. */
 export interface Plan {
@@ -31,17 +32,20 @@ export type Panel = "stacks" | "live" | "failures";
 export interface State {
   plan: Plan;
   failure: string;
-  /** Results stay hidden until the first run. */
+  /** Whether the plan, as it is now, has been run. Any change needs a new run. */
   ran: boolean;
-  /**
-   * The plan when a slider started moving, or null. While it moves, answers must
-   * be quick rather than complete.
-   */
+  /** Whether that run has played to its end, so every result may show. */
+  ended: boolean;
+  /** Whether the selected failure's result shows in full from the start. */
+  known: boolean;
+  /** The plan when a slider started moving, or null. */
   dragFrom: Plan | null;
-  /** The plan before the last change, for the dashed outline. */
+  /** The plan that ran last. */
+  last: Plan | null;
+  /** The plan that ran before that one, for the dashed outline. */
   before: Plan | null;
   attempts: Attempt[];
-  /** The attempt that matches the plan. */
+  /** The attempt on screen, or null while the plan has not been run. */
   current: number | null;
   /** Which panel small screens show. */
   panel: Panel;
@@ -49,22 +53,23 @@ export interface State {
 
 export type Action =
   | { do: "example"; id: string }
-  | { do: "today"; part: Partial<Setup>; label: string }
-  | { do: "proposed"; part: Partial<Setup>; label: string }
+  | { do: "today"; part: Partial<Setup> }
+  | { do: "proposed"; part: Partial<Setup> }
   | { do: "copyToday" }
   | { do: "drag"; part: Partial<Setup> }
-  | { do: "drop"; label: string }
-  | { do: "load"; load: Load; label: string }
-  | { do: "goal"; goal: Goal; label: string }
+  | { do: "drop" }
+  | { do: "load"; load: Load }
+  | { do: "goal"; goal: Goal }
   | { do: "pick"; failure: string }
   | { do: "run" }
+  | { do: "end" }
   | { do: "restore"; id: number }
   | { do: "panel"; panel: Panel };
 
 /** The state a shared link opens in: already run, so its result shows. */
 export function openedState({ failure, ...plan }: Shared): State {
-  const shared = { ...INITIAL, plan, failure, ran: true };
-  return keep(shared, plan, "Shared link");
+  const ran = run({ ...INITIAL, plan, failure }, "Shared link");
+  return { ...ran, ended: true, known: true };
 }
 
 const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
@@ -79,32 +84,42 @@ export const INITIAL: State = {
   plan: planOf(first, DEFAULT_LOAD, { recovery: 60, availability: 0.999 }),
   failure: first.failure,
   ran: false,
+  ended: false,
+  known: false,
   dragFrom: null,
+  last: null,
   before: null,
   attempts: [],
   current: null,
   panel: "live",
 };
 
-/**
- * Keeps the plan as an attempt once there is something to compare it with. An
- * identical earlier attempt becomes the current one instead.
- */
-function keep(state: State, plan: Plan, label: string): State {
-  const text = JSON.stringify(plan);
-  const last = state.dragFrom ?? state.plan;
-  const changed = JSON.stringify(last) !== text;
-  const before = changed ? last : state.before;
-  const next = { ...state, plan, dragFrom: null, before };
-  if (!state.ran) return next;
-  const same = state.attempts.find((one) => JSON.stringify(one.plan) === text);
-  if (same) return { ...next, current: same.id };
-  const id = (state.attempts.at(-1)?.id ?? 0) + 1;
+const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A changed plan has no result until it runs. */
+function edit(state: State, plan: Plan): State {
+  if (same(state.plan, plan)) return { ...state, dragFrom: null };
   return {
-    ...next,
-    attempts: [...state.attempts, { id, label, plan }],
-    current: id,
+    ...state,
+    plan,
+    ran: false,
+    ended: false,
+    known: false,
+    dragFrom: null,
+    current: null,
   };
+}
+
+/** Runs the plan and keeps it as an attempt, unless an earlier one is equal. */
+function run(state: State, label: string): State {
+  const { plan, last } = state;
+  const before = last && !same(last, plan) ? last : state.before;
+  const next = { ...state, ran: true, dragFrom: null, last: plan, before };
+  const equal = state.attempts.find((one) => same(one.plan, plan));
+  if (equal) return { ...next, current: equal.id };
+  const id = (state.attempts.at(-1)?.id ?? 0) + 1;
+  const attempts = [...state.attempts, { id, label, plan }];
+  return { ...next, attempts, current: id };
 }
 
 export function reduce(state: State, action: Action): State {
@@ -114,52 +129,48 @@ export function reduce(state: State, action: Action): State {
       const example = EXAMPLES.find(({ id }) => id === action.id);
       if (!example) return state;
       const next = planOf(example, plan.load, plan.goal);
-      return {
-        ...keep(state, next, example.label),
-        failure: example.failure,
-      };
+      const changed = edit(state, next);
+      return reduce(changed, { do: "pick", failure: example.failure });
     }
     case "today": {
       const both = changeToday(plan.today, plan.proposed, action.part);
-      return keep(state, { ...plan, ...both }, action.label);
+      return edit(state, { ...plan, ...both });
     }
     case "proposed": {
       const proposed = change(plan.proposed, action.part);
-      return keep(state, { ...plan, proposed }, action.label);
+      return edit(state, { ...plan, proposed });
     }
     case "copyToday":
-      return keep(state, { ...plan, proposed: plan.today }, "Same as Today");
+      return edit(state, { ...plan, proposed: plan.today });
     case "drag": {
       // Always from where the drag began, so that passing through an extreme
       // value leaves nothing behind.
       const dragFrom = state.dragFrom ?? plan;
       const proposed = change(dragFrom.proposed, action.part);
-      return { ...state, plan: { ...plan, proposed }, dragFrom };
+      return { ...edit(state, { ...plan, proposed }), dragFrom };
     }
     case "drop":
-      return state.dragFrom ? keep(state, plan, action.label) : state;
+      return state.dragFrom ? { ...state, dragFrom: null } : state;
     case "load":
-      return keep(state, { ...plan, load: action.load }, action.label);
+      return edit(state, { ...plan, load: action.load });
     case "goal":
-      return keep(state, { ...plan, goal: action.goal }, action.label);
+      return edit(state, { ...plan, goal: action.goal });
     case "pick":
-      return { ...state, failure: action.failure };
-    case "run":
+      if (action.failure === state.failure) return state;
+      return { ...state, failure: action.failure, known: false };
+    case "run": {
       if (state.ran) return state;
-      return {
-        ...keep({ ...state, ran: true }, plan, "First run"),
-        panel: "live",
-      };
+      const { last } = state;
+      const label = last ? describeChange(last, plan) : "First run";
+      return { ...run(state, label), panel: "live" };
+    }
+    case "end":
+      return state.ran && !state.ended ? { ...state, ended: true } : state;
     case "restore": {
       const attempt = state.attempts.find(({ id }) => id === action.id);
       if (!attempt) return state;
-      return {
-        ...state,
-        plan: attempt.plan,
-        current: attempt.id,
-        dragFrom: null,
-        before: plan,
-      };
+      const back = run({ ...state, plan: attempt.plan }, attempt.label);
+      return { ...back, ended: true, known: true };
     }
     case "panel":
       return { ...state, panel: action.panel };

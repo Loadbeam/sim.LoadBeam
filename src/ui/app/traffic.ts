@@ -1,5 +1,6 @@
 import type { Result, Stack, TimelineEvent } from "../../engine/types.ts";
 import { FAILS_AT, SURGE } from "../../scenarios/failures.ts";
+import { LOCATIONS } from "../../scenarios/places.ts";
 import { DURATION, type Load } from "../../scenarios/setup.ts";
 import { FIRST } from "./draw-track.ts";
 import { percent } from "./words.ts";
@@ -183,4 +184,24 @@ export function describeTraffic(
 export function ratesAt(load: Load, failure: string, time: number): number[] {
   const times = failure === "surge" && time >= FAILS_AT ? SURGE : 1;
   return load.customers.map(({ rate }) => rate * load.peak * times);
+}
+
+export interface Client {
+  name: string;
+  /** How its traffic comes about, or nothing when it is as entered. */
+  sum: string;
+}
+
+/** Who sends traffic, and how the amount at a moment comes about. */
+export function clientsAt(load: Load, failure: string, time: number): Client[] {
+  const surging = failure === "surge" && time >= FAILS_AT;
+  const times = [
+    ...(load.peak === 1 ? [] : [`× ${load.peak} peak`]),
+    ...(surging ? [`× ${SURGE} surge`] : []),
+  ];
+  return load.customers.map(({ location, rate }) => ({
+    name: LOCATIONS[location].name,
+    sum:
+      times.length > 0 ? [rate.toLocaleString("en"), ...times].join(" ") : "",
+  }));
 }

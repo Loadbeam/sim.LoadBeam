@@ -14,14 +14,14 @@ import type { Answer, Job } from "./jobs.ts";
 import { Pool } from "./pool.ts";
 import type { Plan } from "./state.ts";
 
-/** Enough to draw the plot well, and quick enough to follow a slider. */
+/** Quick enough for the diagram to follow a slider. */
 const QUICK_SAMPLE = 50_000;
 /** About ten attempts. Each result is a few hundred KB. */
 const REMEMBERED = 150;
 
 export const SIDES = ["today", "proposed"] as const;
 export type Side = (typeof SIDES)[number];
-/** By failure id. Missing until the first answer arrives. */
+/** By failure id. Missing until this plan's own answer arrives. */
 export type Results = Record<Side, Record<string, Result>>;
 
 const createWorker = () =>
@@ -60,7 +60,8 @@ export function useResults(
 ): Simulation {
   const [pool, setPool] = useState<Pool | null>(null);
   const remembered = useRef(new Map<string, Result>());
-  const shown = useRef<Results>({ today: {}, proposed: {} });
+  /** The latest quick answer, while a slider moves. */
+  const quick = useRef<{ key: string; result: Result } | null>(null);
   const fixes = useRef(new Map<string, Fix | null>());
   const errors = useRef(new Map<string, string>());
   const [, refresh] = useState(0);
@@ -76,11 +77,17 @@ export function useResults(
     today: keysFor(plan, "today"),
     proposed: keysFor(plan, "proposed"),
   };
+  // An older result never stands in: it belongs to another stack.
+  const results: Results = { today: {}, proposed: {} };
   for (const side of SIDES) {
     for (const [id, key] of Object.entries(keys[side])) {
       const known = remembered.current.get(key);
-      if (!known) continue;
-      shown.current[side][id] = known;
+      if (!known) {
+        const rough = quick.current;
+        if (rough?.key === key) results[side][id] = rough.result;
+        continue;
+      }
+      results[side][id] = known;
       // Still in use, so it becomes the newest and is not the next to go.
       remembered.current.delete(key);
       remembered.current.set(key, known);
@@ -92,21 +99,15 @@ export function useResults(
   useEffect(() => {
     if (!pool) return;
     const scenario = buildScenario(plan.load);
-    const answer =
-      (side: Side, id: string, key: string, complete: boolean) =>
-      (reply: Answer) => {
-        if (reply.kind === "error") {
-          errors.current.set(key, reply.message);
-          // An older result would pass for this stack's.
-          delete shown.current[side][id];
-          refresh((n) => n + 1);
-          return;
-        }
-        if (reply.kind !== "run") return;
-        shown.current[side][id] = reply.result;
-        if (complete) remember(remembered.current, key, reply.result);
-        refresh((n) => n + 1);
-      };
+    const answer = (key: string, complete: boolean) => (reply: Answer) => {
+      if (reply.kind === "error") errors.current.set(key, reply.message);
+      if (reply.kind === "run") {
+        const { result } = reply;
+        if (complete) remember(remembered.current, key, result);
+        else quick.current = { key, result };
+      }
+      refresh((n) => n + 1);
+    };
     const run = (side: Side, id: string, sampleLimit: number): Job => ({
       kind: "run",
       stack: buildStack(plan[side]),
@@ -123,7 +124,7 @@ export function useResults(
       pool.submit("drag", [
         {
           job: run("proposed", failure, QUICK_SAMPLE),
-          done: answer("proposed", failure, key, false),
+          done: answer(key, false),
         },
       ]);
       return;
@@ -142,7 +143,7 @@ export function useResults(
           return [
             {
               job: run(side, id, SAMPLE_LIMIT),
-              done: answer(side, id, key, true),
+              done: answer(key, true),
             },
           ];
         }),
@@ -184,7 +185,7 @@ export function useResults(
   }, [pool, searching, fixKey]);
 
   return {
-    results: shown.current,
+    results,
     remembered: remembered.current,
     fix: searching ? fixes.current.get(fixKey) : null,
     error:

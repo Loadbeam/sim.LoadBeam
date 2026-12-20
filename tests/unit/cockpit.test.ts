@@ -1,12 +1,13 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { assess } from "../../src/engine/goal.ts";
 import { simulate } from "../../src/engine/simulate.ts";
 import { EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
+import { Playback } from "../../src/ui/app/playback.ts";
 import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
-import { ratesAt, trafficAt } from "../../src/ui/app/traffic.ts";
+import { clientsAt, ratesAt, trafficAt } from "../../src/ui/app/traffic.ts";
 import {
   clock,
   finding,
@@ -57,68 +58,109 @@ test("every failure offers settings that apply to the stack", () => {
 const after = (...actions: Parameters<typeof reduce>[1][]): State =>
   actions.reduce(reduce, INITIAL);
 
-test("attempts start with the first run, and dragging adds only one", () => {
-  const part = (interval: number) => ({ interval });
-  expect(
-    after({ do: "proposed", part: part(20), label: "x" }).attempts,
-  ).toEqual([]);
-  const state = after(
-    { do: "run" },
-    { do: "drag", part: part(25) },
-    { do: "drag", part: part(20) },
-    { do: "drop", label: "Check interval 20 s" },
-  );
+const set = (interval: number) =>
+  ({ do: "proposed", part: { interval } }) as const;
+const drag = (interval: number) =>
+  ({ do: "drag", part: { interval } }) as const;
+const RUN = { do: "run" } as const;
+
+test("only a run adds an attempt, named after what changed", () => {
+  expect(after(set(20)).attempts).toEqual([]);
+  const tuned = after(RUN, drag(25), drag(20), { do: "drop" });
+  expect(tuned.attempts).toHaveLength(1);
+  expect(tuned.dragFrom).toBeNull();
+  const state = [
+    RUN,
+    set(10),
+    { do: "goal", goal: { recovery: 45, availability: 0.999 } } as const,
+    RUN,
+    { do: "copyToday" } as const,
+    RUN,
+    { do: "example", id: "slow" } as const,
+    RUN,
+  ].reduce(reduce, tuned);
   expect(state.attempts.map(({ label }) => label)).toEqual([
     "First run",
     "Check interval 20 s",
+    "Check interval 10 s and 1 more",
+    expect.stringMatching(/^Second region None and \d more$/),
+    "A slow target and the algorithm",
   ]);
-  expect(state.dragFrom).toBeNull();
-  expect(state.plan.proposed.interval).toBe(20);
+});
+
+test("any change takes the result away until the next run", () => {
+  const ended = after(RUN, { do: "end" });
+  expect(ended).toMatchObject({ ran: true, ended: true, current: 1 });
+  const { load, goal } = INITIAL.plan;
+  const changes: Parameters<typeof reduce>[1][] = [
+    set(10),
+    drag(10),
+    { do: "today", part: { interval: 10 } },
+    { do: "load", load: { ...load, peak: 2 } },
+    { do: "goal", goal: { ...goal, recovery: 45 } },
+    { do: "copyToday" },
+    { do: "example", id: "slow" },
+  ];
+  for (const action of changes) {
+    const state = reduce(ended, action);
+    expect(state).toMatchObject({ ran: false, ended: false, current: null });
+    // A late end of the old run must not reveal the new one.
+    expect(reduce(state, { do: "end" }).ended).toBe(false);
+  }
+  // The same value again is not a change, and neither is another failure.
+  expect(reduce(ended, set(30)).ran).toBe(true);
+  expect(reduce(ended, { do: "pick", failure: "zone" })).toMatchObject({
+    ran: true,
+    ended: true,
+    known: false,
+  });
 });
 
 test("a drag leaves behind only where it ended", () => {
-  const drag = (interval: number) =>
-    ({ do: "drag", part: { interval } }) as const;
-  const label = "Check interval";
-  const state = after({ do: "run" }, drag(5), drag(20), { do: "drop", label });
+  const state = after(RUN, drag(5), drag(20), { do: "drop" });
   expect(state.plan.proposed).toMatchObject({ interval: 20, timeout: 5 });
-  // Back where it began: the drag is over, and nothing is new.
-  const back = after({ do: "run" }, drag(20), drag(30), { do: "drop", label });
-  expect(back.dragFrom).toBeNull();
+  const back = after(RUN, drag(20), drag(30), { do: "drop" }, RUN);
   expect(back.plan).toEqual(INITIAL.plan);
   expect(back.attempts).toHaveLength(1);
+  expect(back.current).toBe(1);
 });
 
-test("the outline shows the plan before the last change", () => {
-  const set = (interval: number) =>
-    ({ do: "proposed", part: { interval }, label: `${interval}` }) as const;
+test("the outline shows the run before this one", () => {
   const was = (state: State) => state.before?.proposed.interval;
-  const three = after({ do: "run" }, set(20), set(15));
+  const three = after(RUN, set(20), RUN, set(15), set(10), RUN);
   expect(was(three)).toBe(20);
   const back = reduce(three, { do: "restore", id: 1 });
-  expect(was(back)).toBe(15);
-  expect(was(reduce(back, set(10)))).toBe(30);
+  expect(was(back)).toBe(10);
+  expect(was([set(5), RUN].reduce(reduce, back))).toBe(30);
 });
 
-test("going back to an attempt restores all of it, without a copy", () => {
-  const run = after(
-    { do: "run" },
-    {
-      do: "proposed",
-      part: { interval: 10 },
-      label: "Check interval 10 s",
-    },
-  );
+test("going back to an attempt shows all of it, without a copy", () => {
+  const run = after(RUN, set(10), RUN);
   const back = reduce(run, { do: "restore", id: 1 });
   expect(back.plan).toEqual(INITIAL.plan);
-  expect(back.current).toBe(1);
-  const again = reduce(back, {
-    do: "proposed",
-    part: { interval: 10 },
-    label: "Check interval 10 s",
-  });
+  expect(back).toMatchObject({ current: 1, ended: true, known: true });
+  const again = [set(10), RUN].reduce(reduce, back);
   expect(again.attempts).toHaveLength(2);
   expect(again.current).toBe(2);
+});
+
+test("the clock reveals a run only as far as it has played", () => {
+  const clock = new Playback();
+  clock.seek(100);
+  expect(clock).toMatchObject({ time: -30, reached: -30, finished: false });
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  clock.begin(false);
+  clock.seek(100);
+  clock.seek(20);
+  expect(clock).toMatchObject({ time: 20, reached: 100, finished: false });
+  clock.skip();
+  expect(clock).toMatchObject({ reached: 300, finished: true });
+  clock.reset();
+  expect(clock).toMatchObject({ reached: -30, finished: false });
+  clock.begin(true);
+  expect(clock.finished).toBe(true);
+  vi.unstubAllGlobals();
 });
 
 // Failover routing sends all 300 requests/s to one region.
@@ -197,6 +239,11 @@ test("a surge doubles what clients send", () => {
   expect(ratesAt(load, "surge", 59)).toEqual([650, 325, 325]);
   expect(ratesAt(load, "surge", 60)).toEqual([1300, 650, 650]);
   expect(ratesAt(load, "region", 60)).toEqual([650, 325, 325]);
+  const sum = (failure: string, time: number, peak = load.peak) =>
+    clientsAt({ ...load, peak }, failure, time)[0]?.sum;
+  expect(sum("surge", 60)).toBe("500 × 1.3 peak × 2 surge");
+  expect(sum("surge", 59)).toBe("500 × 1.3 peak");
+  expect(sum("region", 60, 1)).toBe("");
 });
 
 test("the words come from the results", () => {

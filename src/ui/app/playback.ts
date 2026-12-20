@@ -16,8 +16,10 @@ export class Playback {
   travel = 0;
   playing = false;
   speed = 1;
-  /** Before the first run only the dots move. */
+  /** Until a run starts, only the dots move and the clock stands still. */
   running = false;
+  /** How far this run has played. Nothing after it may show. */
+  reached = FIRST;
   private frame = 0;
   private last = 0;
   private readonly listeners = new Set<() => void>();
@@ -42,9 +44,39 @@ export class Playback {
     for (const listener of this.listeners) listener();
   }
 
+  get finished(): boolean {
+    return this.running && this.reached >= LAST;
+  }
+
+  /** Back to normal traffic, with no failure to look at yet. */
+  reset(): void {
+    this.running = false;
+    this.time = FIRST;
+    this.reached = FIRST;
+    this.changed();
+  }
+
+  /** Starts a run. `known` shows all of its result from the start. */
+  begin(known: boolean): void {
+    this.running = true;
+    this.time = LEAD_IN;
+    this.reached = known ? LAST : LEAD_IN;
+    this.play();
+  }
+
   seek(time: number): void {
+    if (!this.running) return;
+    const before = this.finished;
     this.time = Math.max(FIRST, Math.min(LAST, time));
-    this.draw();
+    this.reached = Math.max(this.reached, this.time);
+    if (this.finished === before) this.draw();
+    else this.changed();
+  }
+
+  /** Shows the whole result now. */
+  skip(): void {
+    this.pause();
+    this.seek(LAST);
   }
 
   play(): void {
@@ -80,6 +112,7 @@ export class Playback {
     this.travel += passed * DRIFT;
     if (this.running) {
       this.time = Math.min(LAST, this.time + passed * PACE * this.speed);
+      this.reached = Math.max(this.reached, this.time);
       if (this.time >= LAST) {
         this.pause();
         return;

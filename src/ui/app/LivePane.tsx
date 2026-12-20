@@ -1,13 +1,12 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { LOCATIONS } from "../../scenarios/places.ts";
 import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { drawFlow } from "./draw-flow.ts";
 import type { Playback } from "./playback.ts";
-import { ratesAt, trafficAt } from "./traffic.ts";
+import { clientsAt, ratesAt, trafficAt } from "./traffic.ts";
 import { percent } from "./words.ts";
 
 interface Props {
@@ -18,6 +17,8 @@ interface Props {
   load: Load;
   failure: string;
   result: Result | undefined;
+  /** Before a run, traffic shows where it goes but not how it fares. */
+  ran: boolean;
   /** The most requests a second at any moment, for both stacks. */
   peak: number;
   playback: Playback;
@@ -41,25 +42,37 @@ export function LivePane(props: Props) {
     if (!element) return;
     let palette: Palette = readPalette(element);
     const draw = () => {
-      const { result, stack, load, capacity, peak, failure } = latest.current;
-      if (!result) return;
+      const { result, stack, load, capacity, peak, failure, ran } =
+        latest.current;
+      if (!result) {
+        // The old picture stays a moment longer, but not its result.
+        if (!ran && status.current) {
+          status.current.textContent = "Not run yet";
+          status.current.className = "status";
+        }
+        return;
+      }
       const time = playback.time + FAILS_AT;
-      const traffic = trafficAt(
-        result,
-        stack,
-        time,
-        ratesAt(load, failure, time),
-      );
-      const clients = load.customers.map(
-        ({ location }) => LOCATIONS[location].name,
-      );
+      const rates = ratesAt(load, failure, time);
+      const traffic = trafficAt(result, stack, time, rates);
+      if (!ran) {
+        for (const flow of [...traffic.toRegion, ...traffic.toZone].flat()) {
+          flow.failed = 0;
+        }
+        traffic.total.failed = 0;
+      }
+      const clients = clientsAt(load, failure, time);
       const scene = { traffic, stack, clients, capacity, peak };
       drawFlow(element, palette, scene, playback.travel);
 
       const { sent, failed } = traffic.total;
       const share = sent > 0 ? failed / sent : 0;
       const bad = share >= NOTICEABLE;
-      const text = bad ? `${percent(share)} failing` : "Serving everyone";
+      const text = !ran
+        ? "Not run yet"
+        : bad
+          ? `${percent(share)} failing`
+          : "Serving everyone";
       const changed = status.current?.textContent !== text;
       if (status.current && (changed || outdated.current)) {
         outdated.current = false;

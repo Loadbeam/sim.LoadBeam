@@ -1,5 +1,5 @@
 import { type Dispatch, useEffect, useRef } from "react";
-import { change, type Setup } from "../../scenarios/setup.ts";
+import type { Setup } from "../../scenarios/setup.ts";
 import { display, type Field, tuning } from "./fields.ts";
 import { Control } from "./StackPanel.tsx";
 import type { Action } from "./state.ts";
@@ -30,9 +30,7 @@ export function Tuning({ failure, setup, dispatch }: Props) {
               field={one}
               set={(value) => {
                 const part: Partial<Setup> = { [one.key]: value };
-                const after = display(one, change(setup, part));
-                const label = `${one.label} ${after}`;
-                dispatch({ do: "proposed", part, label });
+                dispatch({ do: "proposed", part });
               }}
             />
           )}
@@ -59,7 +57,7 @@ function Slider({ field: one, setup, dispatch }: SliderProps) {
   // stays silent when the slider returns to where it began.
   const drop = () => {
     clearTimeout(timer.current);
-    dispatch({ do: "drop", label: `${one.label} ${display(one, setup)}` });
+    dispatch({ do: "drop" });
   };
   const latest = useRef(drop);
   latest.current = drop;

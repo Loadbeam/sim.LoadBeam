@@ -12,6 +12,7 @@ import { dollars, outcome } from "./words.ts";
 
 interface Props {
   selected: string;
+  /** Whether the run has ended, so that its results may show. */
   ran: boolean;
   results: Results;
   verdicts: Record<Side, Record<string, Verdict>>;
@@ -29,8 +30,8 @@ export function FailurePanel(props: Props) {
       <h2>Failures</h2>
       <p className="quiet">
         {ran
-          ? "Pick one to watch. All are rechecked as you tune."
-          : "Pick one to watch first. All of them run."}
+          ? "Pick one to watch."
+          : "Pick one to watch. The results show when the run ends."}
       </p>
       <ul>
         {FAILURES.map(({ id, label }) => {
@@ -94,7 +95,7 @@ function Suggestion({ fix, proposed, dispatch }: Props) {
     <button
       type="button"
       className="fix link"
-      onClick={() => dispatch({ do: "proposed", part, label })}
+      onClick={() => dispatch({ do: "proposed", part })}
     >
       Try: {label}, {cost}
     </button>

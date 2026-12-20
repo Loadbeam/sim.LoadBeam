@@ -203,11 +203,12 @@ more of both, so neither list may be hard-coded.
 
 ### 4.3 Speed
 
-A change must feel live, and one change means up to 14 runs: seven failures on
-two stacks. So:
+Run must not keep anyone waiting, and one change means up to 14 runs: seven
+failures on two stacks. So they start as soon as something changes, and stay
+hidden until Run is pressed (section 5).
 
 - **While dragging,** only the selected failure on the changed stack reruns, with
-  fewer sampled requests. The plot updates within 100 ms.
+  fewer sampled requests. The diagram follows within 100 ms.
 - **On release,** every failure reruns at full size, selected one first. The
   scorecard is complete within 2 s on the CI runner.
 - **A newer change cancels older work.** Results never arrive out of order.
@@ -279,21 +280,24 @@ highlighted. A stack can also come from an example or pasted Terraform. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 
-**Run.** The selected failure plays on both stacks on one clock. One sentence
-under the timeline states the finding from the results, never from fixed text.
+**Run.** The selected failure plays on both stacks on one clock. No result shows
+before Run, and any change to a stack, the customers or the goal takes it away
+until the next Run. The timeline fills in as the clock moves. When it ends, or is
+skipped, one sentence states the finding from the results, never from fixed text,
+and the other failures show theirs.
 
 **Tune.**
 
 1. Settings that can change the selected failure sit above the Proposed diagram.
-   They use vendor names, with a plain explanation and a docs link. Dragging one
-   reruns as it moves (section 4.3).
-2. A dashed outline shows the outage before the change. A dotted line marks the
+   They use vendor names, with a plain explanation and a docs link. The diagram
+   follows as one is dragged (section 4.3). The result waits for Run.
+2. A dashed outline shows the outage of the run before. A dotted line marks the
    goal.
 3. Every failure is rechecked, so a fix that breaks something else is visible.
 4. A missed failure offers one change that fixes it. The change is found by
    simulating, so it always works in the model. If none works, it says so.
-5. Each settled change is saved as an attempt with its score and monthly cost.
-   Selecting one restores it.
+5. Each run is saved as an attempt with its score and monthly cost. Selecting one
+   restores it and its result.
 6. Clicking a target, zone or region breaks it on both stacks, and clicking again
    brings it back, even partway through a run.
 

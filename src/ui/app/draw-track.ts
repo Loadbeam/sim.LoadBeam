@@ -16,6 +16,8 @@ export interface Track {
   ghost: Result | null;
   goal: number;
   time: number;
+  /** Nothing after this moment is drawn, because it has not played yet. */
+  reached: number;
 }
 
 /** Where the plot starts. Small screens have no room for names. */
@@ -74,7 +76,7 @@ function sentPerStep(result: Result): number[] {
 export function drawTrack(
   canvas: HTMLCanvasElement,
   palette: Palette,
-  { lanes, ghost, goal, time }: Track,
+  { lanes, ghost, goal, time, reached }: Track,
 ): void {
   const start = startDrawing(canvas);
   if (!start) return;
@@ -92,12 +94,15 @@ export function drawTrack(
       pen.fillText(name, 0, top + tall / 2 + 4);
     }
     const shown = result !== null && result.cannotHappen === null;
-    pen.fillStyle = shown ? palette.blue : palette.line;
+    pen.fillStyle = palette.line;
     pen.fillRect(left, top, width - left, tall);
     if (!shown) return;
+    const end = Math.floor(reached);
+    pen.fillStyle = palette.blue;
+    pen.fillRect(left, top, Math.round(at(end)) - left, tall);
     const sent = sentPerStep(result);
     const patterns = REASONS.map((reason) => pattern(pen, reason, palette));
-    for (let second = FIRST; second < LAST; second++) {
+    for (let second = FIRST; second < end; second++) {
       const total = sent[second + FAILS_AT] ?? 0;
       if (total === 0) continue;
       const x = Math.round(at(second));

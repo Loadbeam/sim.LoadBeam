@@ -1,6 +1,6 @@
 import type { Stack } from "../../engine/types.ts";
 import { type Palette, startDrawing } from "../canvas.ts";
-import type { Flow, Traffic } from "./traffic.ts";
+import type { Client, Flow, Traffic } from "./traffic.ts";
 
 const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
@@ -30,7 +30,7 @@ export type Pen = Pick<
 export interface Scene {
   traffic: Traffic;
   stack: Stack;
-  clients: readonly string[];
+  clients: readonly Client[];
   /** Requests a second one target can serve. */
   capacity: number;
   /** The most traffic at any moment, so that both stacks share one scale. */
@@ -84,7 +84,7 @@ export function renderFlow(
     y += spare / (groups + 1);
     const source = port(columns.clients, y + size / 2, size / scale);
     y += size;
-    return { source, name: clients[i] ?? "" };
+    return { source, name: clients[i]?.name ?? "", sum: clients[i]?.sum ?? "" };
   });
   const regionCount = stack.regions.length;
   const zoneCount = Math.max(...stack.regions.map(({ zones }) => zones.length));
@@ -223,8 +223,8 @@ export function renderFlow(
     pen.fillStyle = palette.ink;
     pen.fillRect(x, top, BAR, Math.max(4, tall));
   };
-  const tag = (text: string, x: number, base: number) => {
-    pen.font = `600 13px ${FONT}`;
+  const tag = (text: string, x: number, base: number, weight = "600") => {
+    pen.font = `${weight} 13px ${FONT}`;
     const wide = pen.measureText(text).width;
     pen.fillStyle = palette.ground;
     pen.globalAlpha = 0.86;
@@ -233,11 +233,22 @@ export function renderFlow(
     pen.fillStyle = palette.ink;
     pen.fillText(text, x, base);
   };
-  for (const { source, name } of sources) {
+  // A sum needs a second line. Either every ribbon has room for one or none.
+  const roomy = sources.every(
+    ({ source }) => source.height + spare / (groups + 1) >= 40,
+  );
+  for (const { source, name, sum } of sources) {
     bar(source);
     const rate = Math.round(source.height / scale).toLocaleString("en");
     const text = narrow ? name : `${name} ${rate}/s`;
-    tag(text, source.x + 13, source.top + source.height / 2 + 4);
+    const x = source.x + 13;
+    const middle = source.top + source.height / 2 + 4;
+    if (narrow || sum === "" || !roomy) {
+      tag(text, x, middle);
+    } else {
+      tag(text, x, middle - 9);
+      tag(sum, x, middle + 9, "400");
+    }
   }
   if (gate) {
     bar(gate);

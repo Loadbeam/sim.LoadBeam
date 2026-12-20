@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { bill } from "../../cost/bill.ts";
 import { assess, type Verdict } from "../../engine/goal.ts";
 import type { Result } from "../../engine/types.ts";
@@ -19,7 +26,7 @@ import { FailurePanel } from "./FailurePanel.tsx";
 import { Finish } from "./Finish.tsx";
 import { LivePane } from "./LivePane.tsx";
 import { NumberField } from "./NumberField.tsx";
-import { LEAD_IN, Playback } from "./playback.ts";
+import { Playback } from "./playback.ts";
 import { STACK_NAMES, StackPanel } from "./StackPanel.tsx";
 import {
   type Attempt,
@@ -73,7 +80,8 @@ export function App() {
   const [notice, setNotice] = useState(arrival.notice);
   const [finishing, setFinishing] = useState(false);
   const [playback] = useState(() => new Playback());
-  const { plan, failure, ran, dragFrom, attempts, current, panel } = state;
+  const { plan, failure, ran, ended, known, dragFrom } = state;
+  const { attempts, current, panel } = state;
   const dragging = dragFrom !== null;
   const { load, goal } = plan;
 
@@ -108,6 +116,10 @@ export function App() {
     [plan],
   );
 
+  const finished = useSyncExternalStore(
+    playback.watch,
+    () => playback.finished,
+  );
   // Scores stay known after their results have been forgotten.
   const scores = useRef(new Map<string, { met: number; of: number }>());
   const scoreOf = (attempt: Attempt) => {
@@ -124,31 +136,17 @@ export function App() {
     scores.current.set(key, score);
     return score;
   };
-  // The dashed outline is the outage before the change.
-  const earlier = dragFrom ?? state.before;
-  const ghost = earlier
-    ? (remembered.get(keysFor(earlier, "proposed")[failure] ?? "") ?? null)
+  const ghost = state.before
+    ? (remembered.get(keysFor(state.before, "proposed")[failure] ?? "") ?? null)
     : null;
 
-  const watch = () => {
-    playback.running = true;
-    if (prefersStill()) {
-      playback.pause();
-      playback.seek(goal.recovery);
-      return;
-    }
-    playback.time = LEAD_IN;
-    playback.play();
-  };
   const onRun = () => {
-    if (!ran) {
-      dispatch({ do: "run" });
-      watch();
-    } else if (playback.playing) {
-      playback.pause();
-    } else {
-      playback.play();
-    }
+    // A plan that cannot run says why, and waits for a change.
+    if (error !== null) return;
+    if (!ran) dispatch({ do: "run" });
+    else if (!playback.running) return;
+    else if (playback.playing) playback.pause();
+    else playback.play();
   };
 
   // A link pasted into an open page changes only what follows the #.
@@ -163,10 +161,24 @@ export function App() {
     if (!prefersStill()) playback.play();
     return () => playback.pause();
   }, [playback]);
-  // Only another failure starts over, not every change to the goal.
+  // Another plan or failure has not been seen yet, so the clock goes back.
   useEffect(() => {
-    if (ran) watch();
-  }, [failure]);
+    const moving = playback.playing || playback.running;
+    playback.reset();
+    if (moving && !prefersStill()) playback.play();
+  }, [playback, ran, current, failure]);
+  const ready =
+    ran && SIDES.every((side) => results[side][failure] !== undefined);
+  useEffect(() => {
+    if (!ready || playback.running) return;
+    playback.begin(known || prefersStill());
+    if (!prefersStill()) return;
+    playback.pause();
+    playback.seek(goal.recovery);
+  }, [playback, ready, current, failure]);
+  useEffect(() => {
+    if (finished) dispatch({ do: "end" });
+  }, [finished]);
 
   const complete =
     !dragging &&
@@ -197,7 +209,6 @@ export function App() {
               dispatch({
                 do: "goal",
                 goal: { ...goal, recovery },
-                label: `Goal ${recovery} s`,
               })
             }
           />
@@ -212,7 +223,6 @@ export function App() {
               dispatch({
                 do: "goal",
                 goal: { ...goal, availability },
-                label: `Availability ${nines(availability)}`,
               });
             }}
           >
@@ -223,11 +233,11 @@ export function App() {
             ))}
           </select>
         </label>
-        {ran && (
+        {attempts.length > 0 && (
           <button
             type="button"
             className="link"
-            disabled={!complete}
+            disabled={!ended || !complete}
             onClick={() => setFinishing(true)}
           >
             Finish
@@ -272,6 +282,7 @@ export function App() {
               load={load}
               failure={failure}
               result={results[side][failure]}
+              ran={ran}
               peak={peak}
               playback={playback}
             >
@@ -287,7 +298,7 @@ export function App() {
         </section>
         <FailurePanel
           selected={failure}
-          ran={ran}
+          ran={ended}
           results={results}
           verdicts={verdicts}
           fix={fix}
@@ -299,6 +310,8 @@ export function App() {
       </main>
       <Deck
         ran={ran}
+        ended={ended}
+        finished={finished}
         failure={failure}
         label={label}
         load={load}

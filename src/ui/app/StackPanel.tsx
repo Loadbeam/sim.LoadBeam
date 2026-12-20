@@ -5,8 +5,8 @@ import {
   LOCATIONS,
   type LocationId,
 } from "../../scenarios/places.ts";
-import { change, type Load, type Setup } from "../../scenarios/setup.ts";
-import { display, type Field, field, SECTIONS } from "./fields.ts";
+import type { Load, Setup } from "../../scenarios/setup.ts";
+import { type Field, field, SECTIONS } from "./fields.ts";
 import { NumberField } from "./NumberField.tsx";
 import type { Action, Plan } from "./state.ts";
 
@@ -103,9 +103,7 @@ function Cell({ side, field: one, plan, dispatch }: CellProps) {
   const label = `${one.label}, ${STACK_NAMES[side]}`;
   const set = (value: Setup[keyof Setup]) => {
     const part: Partial<Setup> = { [one.key]: value };
-    const after = display(one, change(setup, part));
-    const prefix = side === "today" ? "Today: " : "";
-    dispatch({ do: side, part, label: `${prefix}${one.label} ${after}` });
+    dispatch({ do: side, part });
   };
   return (
     <td className={differs ? "differs" : undefined}>
@@ -169,17 +167,14 @@ function Customers({
   dispatch: Dispatch<Action>;
 }) {
   const { customers } = load;
-  const update = (part: Partial<Load>, label: string) =>
-    dispatch({ do: "load", load: { ...load, ...part }, label });
+  const update = (part: Partial<Load>) =>
+    dispatch({ do: "load", load: { ...load, ...part } });
   const replace = (index: number, part: Partial<Load["customers"][number]>) =>
-    update(
-      {
-        customers: customers.map((one, i) =>
-          i === index ? { ...one, ...part } : one,
-        ),
-      },
-      "Customers changed",
-    );
+    update({
+      customers: customers.map((one, i) =>
+        i === index ? { ...one, ...part } : one,
+      ),
+    });
   const unused = (current?: LocationId) =>
     LOCATION_IDS.filter(
       (id) => id === current || !customers.some((one) => one.location === id),
@@ -218,10 +213,9 @@ function Customers({
               type="button"
               aria-label={`Remove ${LOCATIONS[location].name}`}
               onClick={() =>
-                update(
-                  { customers: customers.filter((_, other) => other !== i) },
-                  `Without ${LOCATIONS[location].name}`,
-                )
+                update({
+                  customers: customers.filter((_, other) => other !== i),
+                })
               }
             >
               ✕
@@ -235,10 +229,9 @@ function Customers({
             type="button"
             className="link"
             onClick={() =>
-              update(
-                { customers: [...customers, { location: spare, rate: 100 }] },
-                `With ${LOCATIONS[spare].name}`,
-              )
+              update({
+                customers: [...customers, { location: spare, rate: 100 }],
+              })
             }
           >
             Add a location
@@ -252,7 +245,7 @@ function Customers({
           min={1}
           max={20}
           step={0.1}
-          onCommit={(peak) => update({ peak }, `Peak ${peak}×`)}
+          onCommit={(peak) => update({ peak })}
         />
       </div>
       <div className="customer">
@@ -263,9 +256,7 @@ function Customers({
           value={load.responseKb}
           min={1}
           max={10_000}
-          onCommit={(responseKb) =>
-            update({ responseKb }, `Response ${responseKb} KB`)
-          }
+          onCommit={(responseKb) => update({ responseKb })}
         />
       </div>
     </fieldset>

@@ -33,7 +33,12 @@ export interface Score {
 }
 
 interface Props {
+  /** Whether the plan, as it is now, has been run. */
   ran: boolean;
+  /** Whether that run has ended once. */
+  ended: boolean;
+  /** Whether the selected failure has played to its end. */
+  finished: boolean;
   failure: string;
   label: string;
   load: Load;
@@ -56,16 +61,17 @@ const TABS = ["Attempts", "Events", "Numbers", "Table"] as const;
 const SPEEDS = [1, 2, 4];
 
 export function Deck(props: Props) {
-  const { ran, playback, onRun, error } = props;
+  const { ran, finished, playback, onRun, error } = props;
   const [tab, setTab] = useState<(typeof TABS)[number]>("Attempts");
   useSyncExternalStore(playback.watch, playback.getVersion);
-  const { playing, speed } = playback;
+  const { playing, running, speed } = playback;
+  const waiting = ran && !running && error === null;
 
   return (
     <footer className="deck">
       <div className="transport">
         <button type="button" className="run" onClick={onRun}>
-          {!ran ? "Run" : playing ? "Pause" : "Play"}
+          {waiting ? "Running…" : !running ? "Run" : playing ? "Pause" : "Play"}
         </button>
         {!ran && (
           <button
@@ -74,6 +80,15 @@ export function Deck(props: Props) {
             onClick={() => (playing ? playback.pause() : playback.play())}
           >
             {playing ? "❚❚" : "▶"}
+          </button>
+        )}
+        {ran && (
+          <button
+            type="button"
+            aria-label="Skip to the result"
+            onClick={() => playback.skip()}
+          >
+            ⇥
           </button>
         )}
         <button
@@ -133,10 +148,12 @@ export function Deck(props: Props) {
           // biome-ignore lint/a11y/noNoninteractiveTabindex: It scrolls, so keyboards must reach it.
           tabIndex={0}
         >
-          {!ran ? (
-            <p className="quiet">Press Run to see what happens.</p>
-          ) : tab === "Attempts" ? (
+          {tab === "Attempts" && props.attempts.length > 0 ? (
             <Attempts {...props} />
+          ) : !ran ? (
+            <p className="quiet">Press Run to see what happens.</p>
+          ) : !finished ? (
+            <p className="quiet">This shows when the run ends.</p>
           ) : tab === "Events" ? (
             <Events {...props} />
           ) : tab === "Numbers" ? (
@@ -162,11 +179,17 @@ function Clock({ playback }: { playback: Playback }) {
   return <span ref={element} className="clock" />;
 }
 
-function Finding({ ran, results, verdicts, goal, label }: Props) {
-  if (!ran) return `${label} is up first. Change anything, then press Run.`;
+function Finding(props: Props) {
+  const { ran, finished, attempts, results, verdicts, goal, label } = props;
+  if (!ran) {
+    return attempts.length === 0
+      ? `${label} is up first. Change anything, then press Run.`
+      : "Something changed. Press Run to see the new result.";
+  }
   const result = results.proposed;
   const verdict = verdicts.proposed;
   if (!result || !verdict) return "Running…";
+  if (!finished) return `${label} is playing. The result shows at the end.`;
   const why = result.failed > 0 ? ` ${reasons(result)}` : "";
   return (
     <>
@@ -192,8 +215,8 @@ function TimelinePlot(props: Props) {
         name: STACK_NAMES[side],
         result: ran ? (results[side] ?? null) : null,
       }));
-      const { time } = playback;
-      drawTrack(element, palette, { lanes, ghost, goal, time });
+      const { time, reached } = playback;
+      drawTrack(element, palette, { lanes, ghost, goal, time, reached });
       element.setAttribute("aria-valuenow", String(Math.round(time)));
       element.setAttribute("aria-valuetext", clock(time));
     };
@@ -255,11 +278,13 @@ function TimelinePlot(props: Props) {
   );
 }
 
-function Attempts({ attempts, current, scoreOf, costOf, dispatch }: Props) {
+function Attempts(props: Props) {
+  const { attempts, current, ended, scoreOf, costOf, dispatch } = props;
   return (
     <ul className="attempts">
       {attempts.toReversed().map((attempt) => {
-        const score = scoreOf(attempt);
+        const hidden = attempt.id === current && !ended;
+        const score = hidden ? null : scoreOf(attempt);
         return (
           <li key={attempt.id}>
             <button

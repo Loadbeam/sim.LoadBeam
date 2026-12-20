@@ -12,6 +12,7 @@ import { renderFlow } from "../app/draw-flow.ts";
 import { FIRST, LAST } from "../app/draw-track.ts";
 import { field } from "../app/fields.ts";
 import {
+  clientsAt,
   describeTraffic,
   ratesAt,
   TABLE_TIMES,
@@ -265,9 +266,7 @@ export function buildReport(input: ReportInput): string {
     const stack = stacks[side];
     const time = moment + FAILS_AT;
     const traffic = trafficAt(result, stack, time, rates);
-    const clients = load.customers.map(
-      ({ location }) => LOCATIONS[location].name,
-    );
+    const clients = clientsAt(load, failure, time);
     const { capacity } = shared[side];
     const scene = { traffic, stack, clients, capacity, peak };
     renderFlow(pen, { width: 1000, height: 260 }, INK, scene, 0);
