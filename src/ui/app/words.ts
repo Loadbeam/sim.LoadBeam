@@ -7,6 +7,7 @@ import {
   type TimelineEvent,
 } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
+import { labelOf, type Own, placeIn } from "../../scenarios/own.ts";
 
 export const REASON_NAMES: Record<Reason, string> = {
   timedOut: "timed out",
@@ -145,8 +146,36 @@ function sentence(event: TimelineEvent, count: number, stack: Stack): string {
   }
 }
 
+/** What was done to a stack by hand, and the failure it was added to. */
+function handmade(own: Own, ...stacks: Stack[]): Story[] {
+  const because = "by hand";
+  const breaks = own.breaks.flatMap(({ region, zone, at, until }) => {
+    const [place] = stacks.flatMap((on) => placeIn(on, region, zone) ?? []);
+    if (place === undefined) return [];
+    const down = { at: at - FAILS_AT, text: `${place} goes down`, because };
+    if (until === null) return [down];
+    const back = `${place} comes back`;
+    return [down, { at: until - FAILS_AT, text: back, because }];
+  });
+  const base =
+    own.base === null
+      ? []
+      : [{ at: 0, text: labelOf(own.base), because: "from the list" }];
+  return [...base, ...breaks].sort((a, b) => a.at - b.at);
+}
+
+/** The same in one line. A place only one stack has is named too. */
+export const sequence = (own: Own, ...stacks: Stack[]): string =>
+  handmade(own, ...stacks)
+    .map(({ at, text }) => `${clock(at)} ${text}`)
+    .join(", ");
+
 /** The cause timeline, without the single checks that led to each decision. */
-export function stories(result: Result, stack: Stack): Story[] {
+export function stories(
+  result: Result,
+  stack: Stack,
+  own: Own | null = null,
+): Story[] {
   const groups: { event: TimelineEvent; targets: Set<number | null> }[] = [];
   for (const event of result.events) {
     if (event.kind === "probeFailed") continue;
@@ -163,9 +192,13 @@ export function stories(result: Result, stack: Stack): Story[] {
     if (group) group.targets.add(event.target);
     else groups.push({ event, targets: new Set([event.target]) });
   }
-  return groups.map(({ event, targets }) => ({
+  const reactions = groups.map(({ event, targets }) => ({
     at: event.at - FAILS_AT,
     text: sentence(event, targets.size, stack),
     because: `${event.setting} ${event.value}`,
   }));
+  // What happened first, then how the stack reacted to it.
+  return [...(own ? handmade(own, stack) : []), ...reactions].sort(
+    (a, b) => a.at - b.at,
+  );
 }

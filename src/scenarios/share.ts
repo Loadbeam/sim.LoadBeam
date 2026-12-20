@@ -1,9 +1,18 @@
 import type { Goal } from "../engine/goal.ts";
+import { STAYS_RECOVERED_FOR } from "../engine/measure.ts";
 import { ENGINE_VERSION } from "../engine/version.ts";
 import { AWS_PRICES } from "../vendors/aws-prices.ts";
-import { FAILURES } from "./failures.ts";
+import { FAILS_AT, FAILURES } from "./failures.ts";
+import {
+  type Break,
+  isPossible,
+  listed,
+  MOST_BREAKS,
+  OWN,
+  type Own,
+} from "./own.ts";
 import { LOCATION_IDS, type LocationId, REGION_IDS } from "./places.ts";
-import { change, type Load, RANGES, type Setup } from "./setup.ts";
+import { change, DURATION, type Load, RANGES, type Setup } from "./setup.ts";
 
 /** Everything a link has to carry to give the same result. */
 export interface Shared {
@@ -11,6 +20,8 @@ export interface Shared {
   proposed: Setup;
   load: Load;
   goal: Goal;
+  /** What was broken by hand, or null. */
+  own: Own | null;
   failure: string;
   /** The failures that were tested. */
   tests: string[];
@@ -35,7 +46,11 @@ const LONGEST = 4096;
 const MOST_CUSTOMERS = 5;
 
 export function encodeLink(shared: Shared): string {
-  const text = JSON.stringify({ engine: ENGINE_VERSION, ...shared });
+  const text = JSON.stringify({
+    engine: ENGINE_VERSION,
+    ...shared,
+    own: shared.own ?? undefined,
+  });
   const base64 = btoa(text);
   return (
     PREFIX +
@@ -148,11 +163,43 @@ const customers: Reader<Load["customers"]> = (value, name) => {
 
 const IDS = FAILURES.map(({ id }) => id);
 
+const moment = number(FAILS_AT, DURATION, false);
+/** After this a run is over before it can show a recovery. */
+const latest = DURATION - STAYS_RECOVERED_FOR;
+const broken = object<Break>({
+  region: one(0, 1),
+  zone: (value, name) =>
+    value === null ? null : number(0, RANGES.zones.max - 1)(value, name),
+  at: number(FAILS_AT, latest, false),
+  until: (value, name) => (value === null ? null : moment(value, name)),
+});
+const own: Reader<Own | null> = (value, name) => {
+  // Links made before anything could be broken by hand do not have it.
+  if (value === undefined) return null;
+  const read = object<Own>({
+    // Losing a place is a break, so it is never the failure underneath.
+    base: (id, label) =>
+      id === null
+        ? null
+        : one(...IDS.filter((id) => id !== "zone" && id !== "region"))(
+            id,
+            label,
+          ),
+    breaks: (list, label) =>
+      Array.isArray(list) && list.length <= MOST_BREAKS
+        ? list.map((each) => broken(each, label))
+        : fail(label, `a list of up to ${MOST_BREAKS} places`),
+  })(value, name);
+  return isPossible(read) && (read.base !== null || read.breaks.length > 0)
+    ? read
+    : fail(`${name}.breaks`, "places that fail one after another");
+};
+
 const tests: Reader<string[]> = (value, name) => {
   // Links made before failures could be chosen had tested them all.
   if (value === undefined) return IDS;
-  const listed = Array.isArray(value) ? value : [];
-  const read = IDS.filter((id) => listed.includes(id));
+  const given = Array.isArray(value) ? value : [];
+  const read = [...IDS, OWN].filter((id) => given.includes(id));
   // Every one known, none twice, and in the order they play.
   return read.length > 0 && JSON.stringify(read) === JSON.stringify(value)
     ? read
@@ -172,7 +219,8 @@ const opened = object<Opened>({
     recovery: number(1, 270),
     availability: one(0.99, 0.999, 0.9995, 0.9999),
   }),
-  failure: one(...IDS),
+  own,
+  failure: one(...IDS, OWN),
   tests,
 });
 
@@ -204,6 +252,9 @@ export function decodeLink(hash: string): Opened | null {
     throw new BadLink(
       "This link is not valid: the failure on screen was not tested.",
     );
+  }
+  if (!read.tests.every((id) => listed(read.own).includes(id))) {
+    throw new BadLink("This link is not valid: it does not say what broke.");
   }
   return read;
 }

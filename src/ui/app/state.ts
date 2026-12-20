@@ -4,7 +4,8 @@ import {
   EXAMPLES,
   type Example,
 } from "../../scenarios/examples.ts";
-import { FAILURES } from "../../scenarios/failures.ts";
+import { FAILS_AT } from "../../scenarios/failures.ts";
+import { listed, OWN, type Own, ownFrom, toggle } from "../../scenarios/own.ts";
 import {
   change,
   changeToday,
@@ -20,6 +21,8 @@ export interface Plan {
   proposed: Setup;
   load: Load;
   goal: Goal;
+  /** What was broken by clicking on it, or null. */
+  own: Own | null;
 }
 
 export interface Attempt {
@@ -54,6 +57,8 @@ export interface State {
     replay: number;
     /** The failures that have played to their end. */
     done: string[];
+    /** Where something broke while it played, so it carries on from there. */
+    cut: number | null;
   } | null;
   /** The plan that ran before the one on screen, for the dashed outline. */
   before: Plan | null;
@@ -76,6 +81,8 @@ export type Action =
   | { do: "tick"; failure: string }
   | { do: "tickAll" }
   | { do: "watch"; failure: string }
+  /** `time` is the moment on screen, or null to have it ready for the next run. */
+  | { do: "break"; region: number; zone: number | null; time: number | null }
   | { do: "run" }
   | { do: "end" }
   | { do: "restore"; id: number }
@@ -92,6 +99,7 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
   proposed: example.proposed,
   load,
   goal,
+  own: null,
 });
 
 const [first] = EXAMPLES as [Example];
@@ -117,7 +125,10 @@ function edit(state: State, plan: Plan): State {
   const { shown } = state;
   const ran = shown !== null && same(shown.plan, plan);
   const failure = ran ? shown.failure : state.failure;
-  return { ...state, plan, ran, failure, dragFrom: null };
+  // What is no longer broken by hand cannot be tested either.
+  const ids = listed(plan.own);
+  const ticked = state.ticked.filter((id) => ids.includes(id));
+  return { ...state, plan, ran, ticked, failure, dragFrom: null };
 }
 
 /**
@@ -131,7 +142,14 @@ function run(state: State, label: string, done: string[] = []): State {
     ...state,
     ran: true,
     dragFrom: null,
-    shown: { plan, failure, run: (shown?.run ?? 0) + 1, replay: 0, done },
+    shown: {
+      plan,
+      failure,
+      run: (shown?.run ?? 0) + 1,
+      replay: 0,
+      done,
+      cut: null,
+    },
     before,
   };
   const equal = state.attempts.find((one) => same(one.plan, plan));
@@ -140,8 +158,6 @@ function run(state: State, label: string, done: string[] = []): State {
   const attempts = [...state.attempts, { id, label, plan, tested: done }];
   return { ...next, attempts, current: id };
 }
-
-const IDS = FAILURES.map(({ id }) => id);
 
 /** A run starts with the failure being tuned for, then goes down the list. */
 const firstOf = (failure: string, ticked: string[]): string =>
@@ -153,7 +169,86 @@ export const nextOf = (ticked: string[], done: string[]): string | undefined =>
 
 function play(state: State, failure: string | undefined): State {
   if (!failure || !state.shown) return state;
-  return { ...state, failure, shown: { ...state.shown, failure } };
+  return { ...state, failure, shown: { ...state.shown, failure, cut: null } };
+}
+
+const NOTHING: Own = { base: null, breaks: [] };
+
+/** The failure on screen, as something to click on. */
+export const ownOnScreen = (failure: string, own: Own | null): Own =>
+  failure === OWN && own ? own : ownFrom(failure);
+
+/** The run on screen carries on from here with something broken or back. */
+function breakNow(
+  state: State,
+  region: number,
+  zone: number | null,
+  time: number,
+): State {
+  const { shown } = state;
+  if (!shown) return state;
+  const { failure, done } = shown;
+  const from = ownOnScreen(failure, shown.plan.own);
+  const own = toggle(from, region, zone, time + FAILS_AT);
+  if (own === from || (own.base === null && own.breaks.length === 0)) {
+    return state;
+  }
+  const plan = { ...state.plan, own };
+  // What was playing is now part of this, so it does not wait to play again.
+  const ticked = listed(own).filter((id) =>
+    id === OWN || (id === failure && !done.includes(id))
+      ? id === OWN
+      : state.ticked.includes(id),
+  );
+  const now = state.attempts.find(({ id }) => id === state.current);
+  if (!now) return state;
+  const changed = {
+    ...now,
+    plan,
+    tested: now.tested.filter((id) => id !== OWN),
+  };
+  // What was broken before has its result, so this is another attempt.
+  const another = now.tested.includes(OWN);
+  if (another) {
+    changed.id = (state.attempts.at(-1)?.id ?? 0) + 1;
+    changed.label = describeChange(now.plan, plan);
+  }
+  const attempts = another
+    ? [...state.attempts, changed]
+    : state.attempts.map((one) => (one === now ? changed : one));
+  return {
+    ...state,
+    plan,
+    ticked,
+    failure: OWN,
+    attempts,
+    current: changed.id,
+    shown: {
+      ...shown,
+      plan,
+      failure: OWN,
+      replay: shown.replay + 1,
+      done: done.filter((id) => id !== OWN),
+      // What was just clicked shows at once, even a moment after something else.
+      cut: Math.max(time, (own.breaks.at(-1)?.at ?? 0) - FAILS_AT),
+    },
+  };
+}
+
+/**
+ * Breaks something, or not, when the next run starts. What a click did later in
+ * an earlier run does not happen again.
+ */
+function breakNext(state: State, region: number, zone: number | null): State {
+  const next = toggle(state.plan.own ?? NOTHING, region, zone, FAILS_AT);
+  const own = next.breaks.length > 0 ? next : null;
+  const ticked = state.ticked.filter((id) => id !== OWN);
+  const changed = edit(
+    { ...state, ticked: own ? [...ticked, OWN] : ticked },
+    { ...state.plan, own },
+  );
+  if (changed.ran) return changed;
+  return { ...changed, failure: own ? OWN : firstOf(INITIAL.failure, ticked) };
 }
 
 export function reduce(state: State, action: Action): State {
@@ -194,22 +289,31 @@ export function reduce(state: State, action: Action): State {
     case "tick": {
       const { failure } = action;
       const on = !state.ticked.includes(failure);
-      const ticked = IDS.filter((id) =>
+      const ticked = listed(plan.own).filter((id) =>
         id === failure ? on : state.ticked.includes(id),
       );
       if (state.ran) return { ...state, ticked };
       return { ...state, ticked, failure: firstOf(state.failure, ticked) };
     }
     case "tickAll": {
-      const all = state.ticked.length === IDS.length;
-      return { ...state, ticked: all ? [] : IDS };
+      const all = listed(plan.own);
+      return {
+        ...state,
+        ticked: state.ticked.length === all.length ? [] : all,
+      };
     }
     case "watch": {
       const { failure } = action;
       if (!state.shown?.done.includes(failure)) return state;
       const replay = state.shown.replay + 1;
-      const shown = { ...state.shown, failure, replay };
+      const shown = { ...state.shown, failure, replay, cut: null };
       return state.ran ? { ...state, failure, shown } : { ...state, shown };
+    }
+    case "break": {
+      const { region, zone, time } = action;
+      return time !== null && state.ran
+        ? breakNow(state, region, zone, time)
+        : breakNext(state, region, zone);
     }
     case "run": {
       const { shown, ticked } = state;
@@ -235,10 +339,13 @@ export function reduce(state: State, action: Action): State {
       const attempt = state.attempts.find(({ id }) => id === action.id);
       if (!attempt) return state;
       const { plan: old, label, tested } = attempt;
+      // It may have nothing broken by hand, or something else.
+      const ids = listed(old.own);
+      const ticked = state.ticked.filter((id) => ids.includes(id));
       const failure = tested.includes(state.failure)
         ? state.failure
-        : (tested[0] ?? state.failure);
-      return run({ ...state, plan: old, failure }, label, tested);
+        : (tested[0] ?? firstOf(INITIAL.failure, ticked));
+      return run({ ...state, ticked, plan: old, failure }, label, tested);
     }
     case "panel":
       return { ...state, panel: action.panel };

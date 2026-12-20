@@ -5,6 +5,7 @@ import "../fonts/fonts.css";
 import "../base.css";
 import "./stacks.css";
 import "./live.css";
+import "./breaks.css";
 import "./failures.css";
 import "./deck.css";
 import "./finish.css";

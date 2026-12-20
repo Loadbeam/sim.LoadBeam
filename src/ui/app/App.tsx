@@ -11,6 +11,7 @@ import { assess, type Verdict } from "../../engine/goal.ts";
 import type { Result } from "../../engine/types.ts";
 import { ENGINE_VERSION } from "../../engine/version.ts";
 import { FAILURES, SURGE } from "../../scenarios/failures.ts";
+import { labelOf, listed, OWN, playsAs } from "../../scenarios/own.ts";
 import {
   buildScenario,
   buildStack,
@@ -34,6 +35,7 @@ import {
   INITIAL,
   nextOf,
   openedState,
+  ownOnScreen,
   type Panel,
   type Plan,
   reduce,
@@ -41,7 +43,7 @@ import {
 } from "./state.ts";
 import { Tuning } from "./Tuning.tsx";
 import { keysFor, SIDES, type Side, useResults } from "./use-results.ts";
-import { dollars } from "./words.ts";
+import { dollars, sequence } from "./words.ts";
 
 const PANELS: { id: Panel; label: string }[] = [
   { id: "stacks", label: "Stacks" },
@@ -166,8 +168,12 @@ export function App() {
   const played = attempts
     .find((one) => JSON.stringify(one.plan) === before)
     ?.tested.includes(playing);
+  // Breaks made by hand compare only when they are the same ones.
+  const comparable =
+    playing !== OWN ||
+    JSON.stringify(state.before?.own) === JSON.stringify(view.own);
   const ghost =
-    state.before && played
+    state.before && played && comparable
       ? (remembered.get(keysFor(state.before, "proposed")[playing] ?? "") ??
         null)
       : null;
@@ -197,6 +203,10 @@ export function App() {
   }, [playback]);
   // Another run or failure has not been seen yet, so the clock goes back.
   useEffect(() => {
+    if (typeof shown?.cut === "number") {
+      playback.cut(shown.cut);
+      return;
+    }
     const moving = playback.playing || playback.running;
     playback.reset();
     if (moving && !prefersStill()) playback.play();
@@ -205,6 +215,7 @@ export function App() {
     (ran || known) &&
     SIDES.every((side) => results[side][playing] !== undefined);
   useEffect(() => {
+    if (ready && playback.held) playback.release(prefersStill());
     if (!ready || playback.running) return;
     playback.begin(known || prefersStill());
     if (!prefersStill()) return;
@@ -227,13 +238,14 @@ export function App() {
       done.every((id) => remembered.has(keysFor(plan, side)[id] ?? "")),
     );
   const named = shown ? playing : ticked.length > 0 ? failure : null;
-  const label = FAILURES.find(({ id }) => id === named)?.label ?? "";
+  const label = named === null ? "" : labelOf(named);
+  const under = playsAs(playing, view.own);
   const ahead = ticked.filter((id) => !done.includes(id)).length;
   const progress =
     ticked.length > 1 && !known
       ? `, ${ticked.length - ahead + 1} of ${ticked.length},`
       : "";
-  const peak = normalRate(load) * load.peak * (playing === "surge" ? SURGE : 1);
+  const peak = normalRate(load) * load.peak * (under === "surge" ? SURGE : 1);
 
   return (
     <>
@@ -329,11 +341,16 @@ export function App() {
               stack={stacks[side]}
               capacity={view[side].capacity}
               load={load}
-              failure={playing}
+              failure={under}
               result={results[side][playing]}
               ran={shown !== null}
               stale={stale}
               peak={peak}
+              now={ran ? ownOnScreen(playing, view.own) : null}
+              next={plan.own}
+              onBreak={(region, zone, time) =>
+                dispatch({ do: "break", region, zone, time })
+              }
               playback={playback}
             >
               {side === "proposed" && (
@@ -348,6 +365,16 @@ export function App() {
         </section>
         <FailurePanel
           selected={playing}
+          broken={
+            plan.own
+              ? sequence(
+                  plan.own,
+                  buildStack(plan.proposed),
+                  buildStack(plan.today),
+                )
+              : ""
+          }
+          listed={listed(plan.own)}
           ticked={ticked}
           done={done}
           ran={ran}
@@ -369,6 +396,7 @@ export function App() {
         label={label}
         progress={progress}
         nothing={!ran && ticked.length === 0}
+        own={view.own}
         load={load}
         goal={view.goal.recovery}
         stacks={stacks}
@@ -389,7 +417,7 @@ export function App() {
           shared={{
             ...plan,
             failure: known ? playing : (done.at(-1) ?? failure),
-            tests: FAILURES.flatMap(({ id }) => (done.includes(id) ? id : [])),
+            tests: listed(plan.own).filter((id) => done.includes(id)),
           }}
           results={results}
           verdicts={verdicts}
@@ -401,7 +429,7 @@ export function App() {
   );
 }
 
-/** Every failure starts at the same moment, so any one of them will do here. */
+/** Every run first fails at the same moment, so any failure will do here. */
 function judge(result: Result, { load, today, goal }: Plan): Verdict {
   const [first] = FAILURES;
   const failures = first ? [first.build(buildStack(today))] : [];

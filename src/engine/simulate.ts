@@ -11,7 +11,7 @@ import {
   type RegionState,
   updateDns,
 } from "./load-balancer.ts";
-import { Latencies, timeToRecovery } from "./measure.ts";
+import { Latencies, longestRecovery } from "./measure.ts";
 import { ln, logNormal, type Stream, stream } from "./random.ts";
 import { Target, type Window } from "./target.ts";
 import { Traffic } from "./traffic.ts";
@@ -138,6 +138,8 @@ export function simulate(
     return target;
   });
   let certificateValid = true;
+  /** When each node last went down or came back. */
+  const turned = new Map<Node, number>();
   const during = ({ at, until }: Failure, set: (active: boolean) => void) => {
     agenda.add(at, () => set(true));
     if (until !== undefined) agenda.add(until, () => set(false));
@@ -157,29 +159,35 @@ export function simulate(
       during(failure, (active) => {
         for (const node of lostNodes(failure)) {
           node.down = active;
+          turned.set(node, active ? failure.at : (failure.until ?? 0));
           if (active) node.deaths.shift();
         }
       });
       for (const node of lostNodes(failure)) node.deaths.push(failure.at);
     }
-    // When a whole region is lost, all its addresses are equally dead, so
-    // taking some out of DNS would change nothing.
-    if (failure.kind === "zoneLoss") {
+    if (failure.kind === "regionLoss" || failure.kind === "zoneLoss") {
       const region = regions[failure.region] as RegionState;
-      const [node] = lostNodes(failure) as [Node];
-      const settle = (down: boolean) => (now: number) => {
-        if (node.down !== down || node.lost === down) return;
-        const cause = {
-          setting: "nodeFailover",
-          value: loadBalancer.nodeFailover,
-        };
-        node.lost = down;
-        if (down) node.absence = cause;
-        updateDns(region, cause, now, events);
+      const cause = {
+        setting: "nodeFailover",
+        value: loadBalancer.nodeFailover,
       };
-      agenda.add(failure.at + loadBalancer.nodeFailover, settle(true));
-      if (failure.until !== undefined) {
-        agenda.add(failure.until + loadBalancer.nodeFailover, settle(false));
+      for (const node of lostNodes(failure)) {
+        const settle = (down: boolean, since: number) => (now: number) => {
+          // It turned again in the meantime, so a later call decides.
+          if (turned.get(node) !== since || node.lost === down) return;
+          node.lost = down;
+          if (down) node.absence = cause;
+          updateDns(region, cause, now, events);
+        };
+        const { at, until } = failure;
+        // When a whole region is lost, all its addresses are equally dead, so
+        // taking some out of DNS would change nothing.
+        if (failure.kind === "zoneLoss") {
+          agenda.add(at + loadBalancer.nodeFailover, settle(true, at));
+        }
+        if (until !== undefined) {
+          agenda.add(until + loadBalancer.nodeFailover, settle(false, until));
+        }
       }
     }
   }
@@ -441,7 +449,8 @@ export function simulate(
   const requests = total(sentPerStep);
   const failed = total(errorsPerStep);
 
-  const failedAt = failures[0]?.at;
+  const startsAt = [...new Set(failures.map(({ at }) => at))];
+  const [failedAt] = startsAt;
   // Overload can change routing at the same time, so look only for changes
   // about what failed.
   const change = events.find(
@@ -480,10 +489,9 @@ export function simulate(
     latencyMs: latencies.summary(),
     timeToDetection:
       failedAt === undefined || !change ? null : change.at - failedAt,
-    timeToRecovery:
-      failedAt === undefined
-        ? null
-        : timeToRecovery(sentPerStep, errorsPerStep, failedAt),
+    timeToRecovery: longestRecovery(sentPerStep, errorsPerStep, startsAt),
+    startsAt,
+    endsAt: failures.flatMap(({ until }) => until ?? []),
     perTarget,
     failedPerStep,
     links: [toNodes, toTargets],

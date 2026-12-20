@@ -15,6 +15,8 @@ export interface Track {
   /** Proposed before the last change. */
   ghost: Result | null;
   goal: number;
+  /** When something was broken or brought back by hand. */
+  marks: readonly number[];
   time: number;
   /** Nothing after this moment is drawn, because it has not played yet. */
   reached: number;
@@ -76,7 +78,7 @@ function sentPerStep(result: Result): number[] {
 export function drawTrack(
   canvas: HTMLCanvasElement,
   palette: Palette,
-  { lanes, ghost, goal, time, reached }: Track,
+  { lanes, ghost, goal, marks, time, reached }: Track,
 ): void {
   const start = startDrawing(canvas);
   if (!start) return;
@@ -152,6 +154,9 @@ export function drawTrack(
   };
   pen.fillStyle = palette.ink;
   pen.fillRect(at(0) - 1, 0, 2, bottom);
+  for (const second of marks) {
+    if (second <= reached) pen.fillRect(at(second) - 1, 0, 2, bottom);
+  }
   // A goal close to the failure leaves no room for both names.
   if (goal > 35) label(0, "Failure", false);
   for (const second of [120, 180, 240]) {

@@ -2,8 +2,8 @@ import type { Usage } from "../../cost/bill.ts";
 import type { Goal } from "../../engine/goal.ts";
 import { simulate } from "../../engine/simulate.ts";
 import type { Result, Scenario, Stack } from "../../engine/types.ts";
-import { FAILURES } from "../../scenarios/failures.ts";
 import { type Fix, suggestFix } from "../../scenarios/fixes.ts";
+import { failuresFor, type Own } from "../../scenarios/own.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 
 /** Everything here is copied between threads, so it holds no functions. */
@@ -11,6 +11,8 @@ interface Question {
   stack: Stack;
   scenario: Scenario;
   failure: string;
+  /** What was broken by hand, when that is the failure. */
+  own: Own | null;
 }
 
 export interface RunJob extends Question {
@@ -35,16 +37,19 @@ export type Answer =
 
 export function work(job: Job): Answer {
   try {
-    const failure = FAILURES.find(({ id }) => id === job.failure);
-    if (!failure) throw new Error(`Unknown failure "${job.failure}".`);
+    const build = (on: Stack) => failuresFor(job.failure, job.own, on);
     if (job.kind === "fix") {
-      const question = { ...job, failure, prices: AWS_PRICES, uniform: true };
+      const question = { ...job, build, prices: AWS_PRICES, uniform: true };
       return { kind: "fix", fix: suggestFix(question) };
     }
     const { stack, scenario, sampleLimit } = job;
-    const failures = [failure.build(stack)];
+    const failures = build(stack);
     const result = simulate({ ...scenario, failures }, stack, sampleLimit);
-    return { kind: "run", result };
+    const cannotHappen =
+      failures.length === 0
+        ? "This stack has nothing in the places you broke."
+        : result.cannotHappen;
+    return { kind: "run", result: { ...result, cannotHappen } };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { kind: "error", message };

@@ -6,8 +6,10 @@ const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
 const ZONE_GAP = 3;
 const DOOR_GAP = 8;
-/** Room for a region's name above its zones. */
-const LABEL = 20;
+/** Room for a region's name above its zones. Enough to click on. */
+const LABEL = 24;
+/** The smallest height a pointer can hit with ease, from WCAG 2.2. */
+const TARGET = 24;
 
 /** The parts of a canvas it draws with, so that a report can stand in for one. */
 export type Pen = Pick<
@@ -40,6 +42,14 @@ export interface Scene {
   peak: number;
 }
 
+/** Where a region's name or one of its zones is drawn. */
+export interface Spot {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 /** A place ribbons start from or end at, filled from the top down. */
 interface Port {
   x: number;
@@ -50,7 +60,8 @@ interface Port {
 
 /**
  * Ribbon width is requests a second. Colour is the region that serves them, or
- * failure. Only components in the path are drawn, so Route 53 is not.
+ * failure. Only components in the path are drawn, so Route 53 is not. Returns
+ * where each region is, followed by its zones.
  */
 export function renderFlow(
   pen: Pen,
@@ -58,7 +69,7 @@ export function renderFlow(
   palette: Palette,
   { traffic, stack, clients, capacity, peak }: Scene,
   travel: number,
-): void {
+): Spot[] {
   const hues = [palette.blue, palette.gold];
   const narrow = width < 480;
   const accelerated = stack.global?.type === "GlobalAccelerator";
@@ -92,7 +103,7 @@ export function renderFlow(
   const regionCount = stack.regions.length;
   const zoneCount = Math.max(...stack.regions.map(({ zones }) => zones.length));
   const room = height / regionCount;
-  const rack = Math.min(24, (room - 34) / zoneCount - ZONE_GAP);
+  const rack = Math.min(24, (room - LABEL) / zoneCount - ZONE_GAP);
   const block = zoneCount * (rack + ZONE_GAP);
   const into = stack.regions.map((_, region) =>
     traffic.toRegion.reduce((all, row) => all + (row[region]?.sent ?? 0), 0),
@@ -188,14 +199,28 @@ export function renderFlow(
 
   // Each region's load balancer to its zones, and how full those are.
   const end = width - (narrow ? 14 : 20);
+  const spots: Spot[] = [];
   traffic.toZone.forEach((zones, region) => {
     const door = doors[region];
     const place = stack.regions[region];
     if (!door || !place) return;
     door.used = 0;
     const hue = hues[region] ?? "";
+    const left = columns.zones;
+    spots.push({
+      left,
+      top: racksAt(region) - LABEL - ZONE_GAP / 2,
+      width: end - left,
+      height: LABEL,
+    });
     zones.forEach((flow, i) => {
       const top = racksAt(region) + i * (rack + ZONE_GAP);
+      spots.push({
+        left,
+        top: top - ZONE_GAP / 2,
+        width: end - left,
+        height: rack + ZONE_GAP,
+      });
       const thickness = Math.min(rack, flow.sent * scale);
       const to = {
         x: columns.zones,
@@ -274,7 +299,13 @@ export function renderFlow(
   doors.forEach((door, region) => {
     if ((into[region] ?? 0) > 0) bar(door);
   });
+  return spots;
 }
+
+/** The least height in which every region and zone can be clicked. */
+export const heightFor = ({ regions }: Stack): number =>
+  regions.length *
+  (LABEL + TARGET * Math.max(...regions.map(({ zones }) => zones.length)));
 
 /**
  * Where each region's zones start. They centre on their load balancer, so that
@@ -317,7 +348,7 @@ export function drawFlow(
   palette: Palette,
   scene: Scene,
   travel: number,
-): void {
+): Spot[] {
   const start = startDrawing(canvas);
-  if (start) renderFlow(start.pen, start, palette, scene, travel);
+  return start ? renderFlow(start.pen, start, palette, scene, travel) : [];
 }

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Goal } from "../../engine/goal.ts";
 import { SAMPLE_LIMIT } from "../../engine/simulate.ts";
 import type { Result, Scenario, Stack } from "../../engine/types.ts";
-import { FAILURES } from "../../scenarios/failures.ts";
 import type { Fix } from "../../scenarios/fixes.ts";
+import { listed, OWN, type Own } from "../../scenarios/own.ts";
 import { spareRegion } from "../../scenarios/places.ts";
 import {
   buildScenario,
@@ -27,14 +27,18 @@ export type Results = Record<Side, Record<string, Result>>;
 const createWorker = () =>
   new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 
-const keyOf = (stack: Stack, scenario: Scenario, failure: string) =>
-  JSON.stringify([failure, stack, scenario]);
+const keyOf = (
+  stack: Stack,
+  scenario: Scenario,
+  failure: string,
+  own: Own | null,
+) => JSON.stringify([failure, failure === OWN && own, stack, scenario]);
 
 export function keysFor(plan: Plan, side: Side): Record<string, string> {
   const stack = buildStack(plan[side]);
   const scenario = buildScenario(plan.load);
   return Object.fromEntries(
-    FAILURES.map(({ id }) => [id, keyOf(stack, scenario, id)]),
+    listed(plan.own).map((id) => [id, keyOf(stack, scenario, id, plan.own)]),
   );
 }
 
@@ -126,6 +130,7 @@ export function useResults(
       stack: buildStack(plan[side]),
       scenario,
       failure: id,
+      own: plan.own,
       sampleLimit,
     });
 
@@ -180,6 +185,7 @@ export function useResults(
           stack: buildStack(setup),
           scenario: buildScenario(plan.load),
           failure,
+          own: plan.own,
           instanceType: setup.instanceType,
           goal: plan.goal,
           usage: buildUsage(plan.load),

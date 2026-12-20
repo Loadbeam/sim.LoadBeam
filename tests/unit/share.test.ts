@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { ENGINE_VERSION } from "../../src/engine/version.ts";
 import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
 import { changes } from "../../src/scenarios/fixes.ts";
+import { MOST_BREAKS, OWN } from "../../src/scenarios/own.ts";
 import { REGION_IDS } from "../../src/scenarios/places.ts";
 import { buildStack, change, changeFor } from "../../src/scenarios/setup.ts";
 import {
@@ -23,6 +24,7 @@ const shared = (change: Partial<Shared> = {}): Shared => {
     failure,
     tests,
     goal,
+    own: null,
     load: DEFAULT_LOAD,
     ...change,
   };
@@ -33,6 +35,7 @@ const linkOf = (value: unknown) =>
 const full = (change: object = {}) => ({
   engine: ENGINE_VERSION,
   ...shared(),
+  own: undefined,
   ...change,
 });
 
@@ -81,6 +84,23 @@ test("the longest possible link fits", () => {
   expect(REGION_IDS.every((id) => id.length < 16)).toBe(true);
 });
 
+const broken = { region: 0, zone: 1, at: 80.5, until: null };
+const ownLink = (part: object) =>
+  linkOf(full({ own: { base: null, breaks: [{ ...broken, ...part }] } }));
+
+test("a link carries what was broken by hand", () => {
+  const breaks = Array.from({ length: MOST_BREAKS }, (_, i) => ({
+    region: i % 2,
+    zone: 1,
+    at: 60.5 + i * 10,
+    until: 65.5 + i * 10,
+  }));
+  const own = { base: "surge", breaks };
+  const link = encodeLink(shared({ own, tests: ["region", OWN] }));
+  expect(link.length).toBeLessThan(4096);
+  expect(decodeLink(link)).toMatchObject({ own, tests: ["region", OWN] });
+});
+
 const [customer] = DEFAULT_LOAD.customers;
 test.each<[string, string, string]>([
   ["too long", `#v1.${"A".repeat(5000)}`, "too long"],
@@ -113,6 +133,19 @@ test.each<[string, string, string]>([
     "a number as text",
     linkOf(full({ today: { ...today, zones: "2" } })),
     "the link.today.zones must be a number",
+  ],
+  ["a break that ends first", ownLink({ until: 60 }), "fail one after another"],
+  ["a break before the run", ownLink({ at: -1 }), "a number from 60 to 330"],
+  ["a break of nowhere", ownLink({ region: 2 }), "must be one of 0, 1"],
+  [
+    "two breaks at once",
+    linkOf(full({ own: { base: null, breaks: [broken, broken] } })),
+    "fail one after another",
+  ],
+  [
+    "a test of breaks that are missing",
+    linkOf(full({ tests: ["region", "own"] })),
+    "does not say what broke",
   ],
   ["no failures", linkOf(full({ tests: [] })), "must be a list of failures"],
   [
