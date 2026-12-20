@@ -209,8 +209,8 @@ hidden until Run is pressed (section 5).
 
 - **While dragging,** only the selected failure on the changed stack reruns, with
   fewer sampled requests. Before the first run, the diagram follows within 100 ms.
-- **On release,** every failure reruns at full size, selected one first. The
-  scorecard is complete within 2 s on the CI runner.
+- **On release,** every ticked failure reruns at full size, selected one first. The
+  results of all seven are ready within 2 s on the CI runner.
 - **A newer change cancels older work.** Results never arrive out of order.
 - The unchanged stack is never rerun.
 
@@ -271,7 +271,7 @@ Everything happens on one screen that never scrolls as a page:
 | Top | The goal and Finish. No headline: the panels show the result |
 | Left | Customers and traffic, then Today and Proposed side by side |
 | Centre | Live topology for Today above Proposed, with the settings that matter |
-| Right | Every failure with a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
+| Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
 | Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
 
 **Start.** An example is loaded and traffic is already drawn. Proposed copies
@@ -280,13 +280,14 @@ highlighted. A stack can also come from an example or pasted Terraform. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 
-**Run.** The selected failure plays on both stacks on one clock. No result shows
+**Run.** The ticked failures play one after another, the one being tuned for first,
+each on both stacks on one clock. One is ticked at first, and one box ticks them all. Each result shows as its
+failure ends, and selecting it plays that failure again. No result shows
 before Run. After a change to a stack, the customers or the goal, the last run
 stays on screen where it stopped, marked as the last run, until Run starts a new
 one. One button says Run, or Pause while playing, and Run carries on after a pause
 if nothing changed. The timeline fills in as the clock moves. When it ends, or is
-skipped, one sentence states the finding from the results, never from fixed text,
-and the other failures show theirs.
+skipped, one sentence states the finding from the results, never from fixed text.
 
 **Tune.**
 
@@ -295,7 +296,8 @@ and the other failures show theirs.
    waits for Run.
 2. A dashed outline shows the outage of the run before. A dotted line marks the
    goal.
-3. Every failure is rechecked, so a fix that breaks something else is visible.
+3. Ticking more failures shows whether a fix breaks something else. Their results
+   join the same attempt.
 4. A missed failure offers one change that fixes it. The change is found by
    simulating, so it always works in the model. If none works, it says so.
 5. Each run is saved as an attempt with its score and monthly cost. Selecting one
@@ -309,7 +311,7 @@ cost of both stacks. It copies a share link and downloads a report.
 **Report.** One HTML file that works offline, fits a phone and prints one topic to a
 page, with no scripts and no outside files. It looks like the cockpit: the chosen
 failure opens it, both topologies show moving traffic with a way to pause it, and
-the changes read as a diff. It holds the goal and traffic, every failure with both outage
+the changes read as a diff. It holds the goal and traffic, every failure tested with both outage
 plots, both configurations with the changes marked, and each line of both bills
 with its quantity and price. It also holds the share link, the date, the engine
 version, what is not counted and the sources.
@@ -348,7 +350,7 @@ Examples fill in both stacks and select a failure. Each one teaches one thing.
 
 ### 5.2 Share links
 
-Both stacks, customers, goal and selected failure live in the URL fragment as `#v1.<payload>`, so it is never sent
+Both stacks, customers, goal, the failures tested and the one on screen live in the URL fragment as `#v1.<payload>`, so it is never sent
 to the server. Links are untrusted input: maximum 4 KB, parsed against a strict
 schema, range-checked, unknown fields rejected, never rendered as HTML. An
 invalid link shows what is wrong and loads the default scenario.

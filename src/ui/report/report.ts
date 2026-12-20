@@ -227,6 +227,8 @@ const PARTS: [string, BillLine["part"][]][] = [
 export function buildReport(input: ReportInput): string {
   const { shared, results, verdicts, bills, link, date } = input;
   const { load, goal, failure } = shared;
+  const tested = FAILURES.filter(({ id }) => shared.tests.includes(id));
+  const untested = FAILURES.filter((one) => !tested.includes(one));
   const named = (id: string) =>
     FAILURES.find((preset) => preset.id === id)?.label ?? "";
   const of = (side: Side, id: string) => {
@@ -290,7 +292,7 @@ export function buildReport(input: ReportInput): string {
 
   const seen = REASONS.filter((reason) =>
     SIDES.some((side) =>
-      Object.values(results[side]).some((r) => r.failedByReason[reason] > 0),
+      tested.some(({ id }) => of(side, id).result.failedByReason[reason] > 0),
     ),
   );
   const key = seen
@@ -353,7 +355,7 @@ export function buildReport(input: ReportInput): string {
 <h1>${named(failure)}</h1><p>${escapeHtml(finding(NAMES.proposed, chosen.result, chosen.verdict, goal.recovery))} ${chosen.result.failed > 0 ? escapeHtml(reasons(chosen.result)) : ""}</p>
 <div class="race">${both((side) => `<div><b>${NAMES[side]}</b><div class="big">${headline(of(side, failure).result)}</div></div><div class="lane">${plot(of(side, failure).result)}${goalLine}</div>`)}<div class="axis">${goal.recovery > 34 ? `<span style="left:${position(0)}">Failure</span>` : ""}<span class="g" style="left:${position(goal.recovery)}">Goal ${goal.recovery} s</span>${ticks}</div></div></div></header>
 <main class="in"><section><label class="still"><input type="checkbox" id="still"> Pause traffic</label><h2>Where the traffic goes</h2><p>${moment} s after the failure. Width is requests per second, red is failing, and each other colour is the region serving it.</p>${both((side) => `<h3>${NAMES[side]}</h3><div class="scroll" tabindex="0" role="region" aria-label="${NAMES[side]}, traffic">${ribbons(side)}</div>`)}<div class="story">${both(story)}</div></section>
-<section><h2>Every failure, both stacks</h2><p>Each stack, as configured below, simulated through all ${FAILURES.length} failures at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.</p>${key && `<p class="key">${key}</p>`}<div class="tests">${FAILURES.map(({ id }) => test(id)).join("")}</div></section>
+<section><h2>${untested.length === 0 ? "Every failure" : "Failures tested"}, both stacks</h2><p>Each stack, as configured below, simulated through ${untested.length === 0 ? "all " : ""}${tested.length} ${tested.length === 1 ? "failure" : "failures"} at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.${untested.length > 0 ? ` Not tested: ${untested.map(({ label }) => label).join(", ")}.` : ""}</p>${key && `<p class="key">${key}</p>`}<div class="tests">${tested.map(({ id }) => test(id)).join("")}</div></section>
 <section><h2>What to change</h2>${changes.length > 0 ? `<div class="diff" tabindex="0" role="region" aria-label="What to change"><div>Today to Proposed</div>${diff}</div>` : "<p>Nothing. Both stacks are the same.</p>"}<h3>Full configuration</h3><table><thead><tr><th scope="col">Setting</th><th scope="col">Today</th><th scope="col">Proposed</th></tr></thead><tbody>${settings}</tbody></table></section>
 <section><h2>What it costs</h2><div class="money">${both((side) => `<div><b>${NAMES[side]}, a month</b><div class="big">${dollars(bills[side].total)}</div>${dollars(bills[side].total * 12)} a year, ${targets(side)} targets</div>`)}<div><b>Difference, a month</b><div class="big">${more === 0 ? "None" : `${more > 0 ? "+" : "−"}${dollars(Math.abs(more))}`}</div></div></div>
 ${PARTS.map(([name, parts]) => `<div class="part"><b>${name}</b>${both((side) => `<div><i style="width:${((part(side, parts) / most) * 80).toFixed(1)}%"></i>${dollars(part(side, parts))}</div>`)}</div>`).join("")}<p class="note">Black is Today, gold is Proposed.</p></section>

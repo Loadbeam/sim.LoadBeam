@@ -1,4 +1,4 @@
-import type { Dispatch } from "react";
+import { type Dispatch, useEffect, useRef } from "react";
 import type { Bill, BillLine } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
 import { FAILURES } from "../../scenarios/failures.ts";
@@ -11,8 +11,11 @@ import { type Results, SIDES, type Side } from "./use-results.ts";
 import { dollars, outcome } from "./words.ts";
 
 interface Props {
+  /** The failure on screen, or first in the next run. */
   selected: string;
-  /** Whether the run has ended, so that its results may show. */
+  ticked: string[];
+  /** The failures this run has finished, whose results may show. */
+  done: string[];
   ran: boolean;
   /** Whether the settings have changed since that run. */
   stale: boolean;
@@ -26,30 +29,62 @@ interface Props {
 }
 
 export function FailurePanel(props: Props) {
-  const { selected, ran, stale, results, verdicts, dispatch } = props;
+  const { selected, ticked, done, ran, stale, results, verdicts } = props;
+  const { dispatch } = props;
+  const now = useRef<HTMLLIElement>(null);
+  // As one failure follows another, the list keeps up.
+  useEffect(() => {
+    if (selected) now.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
   return (
     <section className="failures" aria-label="Failures">
       <h2>Failures</h2>
       <p className="quiet">
-        {ran && stale
-          ? "From the last run. Press Run to check the new settings."
-          : ran
-            ? "Pick one to watch."
-            : "Pick one to watch. The results show when the run ends."}
+        {stale
+          ? "From the last run. Press Run to test the new settings."
+          : "Tick what to test. Run plays them one after another."}
       </p>
+      <label className="tick all">
+        <input
+          type="checkbox"
+          checked={ticked.length === FAILURES.length}
+          onChange={() => dispatch({ do: "tickAll" })}
+        />
+        Test all {FAILURES.length}
+      </label>
       <ul>
         {FAILURES.map(({ id, label }) => {
-          const missed = ran && verdicts.proposed[id]?.met === false;
+          const tested = done.includes(id);
+          const missed = tested && verdicts.proposed[id]?.met === false;
+          const waiting = ran && !tested && ticked.includes(id);
           return (
-            <li key={id}>
-              <button
-                type="button"
-                aria-pressed={id === selected}
-                onClick={() => dispatch({ do: "pick", failure: id })}
-              >
-                <strong>{label}</strong>
-                {ran &&
-                  SIDES.map((side) => {
+            <li
+              key={id}
+              ref={id === selected ? now : undefined}
+              className={id === selected ? "now" : undefined}
+            >
+              <label className="tick">
+                <input
+                  type="checkbox"
+                  checked={ticked.includes(id)}
+                  onChange={() => dispatch({ do: "tick", failure: id })}
+                />
+                {label}
+              </label>
+              {waiting && (
+                <p className="state quiet">
+                  {id === selected ? "Playing" : "Waiting"}
+                </p>
+              )}
+              {tested && (
+                <button
+                  type="button"
+                  className="scores"
+                  aria-pressed={id === selected}
+                  onClick={() => dispatch({ do: "watch", failure: id })}
+                >
+                  <span className="hidden">Watch {label}.</span>
+                  {SIDES.map((side) => {
                     const result = results[side][id];
                     const met = verdicts[side][id]?.met;
                     return (
@@ -65,17 +100,12 @@ export function FailurePanel(props: Props) {
                                 : "Goal missed."}
                           </span>
                         </i>
-                        <span>
-                          {result
-                            ? outcome(result)
-                            : stale
-                              ? "Not run"
-                              : "Running…"}
-                        </span>
+                        <span>{result ? outcome(result) : "Running…"}</span>
                       </span>
                     );
                   })}
-              </button>
+                </button>
+              )}
               {missed && !stale && id === selected && <Suggestion {...props} />}
             </li>
           );

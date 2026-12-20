@@ -4,6 +4,7 @@ import {
   EXAMPLES,
   type Example,
 } from "../../scenarios/examples.ts";
+import { FAILURES } from "../../scenarios/failures.ts";
 import {
   change,
   changeToday,
@@ -25,26 +26,35 @@ export interface Attempt {
   id: number;
   label: string;
   plan: Plan;
+  /** The failures that have played to their end with this plan. */
+  tested: string[];
 }
 
 export type Panel = "stacks" | "live" | "failures";
 
 export interface State {
   plan: Plan;
+  /** The failures to run, in the order they play. */
+  ticked: string[];
+  /** The one being tuned for: on screen, or first in the next run. */
   failure: string;
   /** Whether the plan, as it is now, has been run. Any change needs a new run. */
   ran: boolean;
-  /** Whether the run on screen has played to its end, so all of it may show. */
-  ended: boolean;
-  /** Whether the selected failure's result shows in full from the start. */
-  known: boolean;
   /** The plan when a slider started moving, or null. */
   dragFrom: Plan | null;
   /**
    * The run on screen. It stays there while the plan changes, until the next
    * run. Null before the first.
    */
-  shown: { plan: Plan; failure: string; run: number } | null;
+  shown: {
+    plan: Plan;
+    failure: string;
+    run: number;
+    /** Goes up each time a finished failure is played again. */
+    replay: number;
+    /** The failures that have played to their end. */
+    done: string[];
+  } | null;
   /** The plan that ran before the one on screen, for the dashed outline. */
   before: Plan | null;
   attempts: Attempt[];
@@ -63,16 +73,18 @@ export type Action =
   | { do: "drop" }
   | { do: "load"; load: Load }
   | { do: "goal"; goal: Goal }
-  | { do: "pick"; failure: string }
+  | { do: "tick"; failure: string }
+  | { do: "tickAll" }
+  | { do: "watch"; failure: string }
   | { do: "run" }
   | { do: "end" }
   | { do: "restore"; id: number }
   | { do: "panel"; panel: Panel };
 
 /** The state a shared link opens in: already run, so its result shows. */
-export function openedState({ failure, ...plan }: Shared): State {
-  const ran = run({ ...INITIAL, plan, failure }, "Shared link");
-  return { ...ran, ended: true, known: true };
+export function openedState({ failure, tests, ...plan }: Shared): State {
+  const opened = { ...INITIAL, plan, failure, ticked: tests };
+  return run(opened, "Shared link", tests);
 }
 
 const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
@@ -85,10 +97,9 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
 const [first] = EXAMPLES as [Example];
 export const INITIAL: State = {
   plan: planOf(first, DEFAULT_LOAD, { recovery: 60, availability: 0.999 }),
+  ticked: [first.failure],
   failure: first.failure,
   ran: false,
-  ended: false,
-  known: false,
   dragFrom: null,
   shown: null,
   before: null,
@@ -103,30 +114,46 @@ const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
 function edit(state: State, plan: Plan): State {
   if (same(state.plan, plan)) return { ...state, dragFrom: null };
   // Changed back to what is on screen, there is nothing new to run.
-  const { shown, failure } = state;
-  const ran =
-    shown !== null && shown.failure === failure && same(shown.plan, plan);
-  return { ...state, plan, ran, dragFrom: null };
+  const { shown } = state;
+  const ran = shown !== null && same(shown.plan, plan);
+  const failure = ran ? shown.failure : state.failure;
+  return { ...state, plan, ran, failure, dragFrom: null };
 }
 
-/** Runs the plan and keeps it as an attempt, unless an earlier one is equal. */
-function run(state: State, label: string): State {
+/**
+ * Runs the plan and keeps it as an attempt, unless an earlier one is equal. The
+ * failures in `done` show their results at once.
+ */
+function run(state: State, label: string, done: string[] = []): State {
   const { plan, failure, shown } = state;
   const before = shown && !same(shown.plan, plan) ? shown.plan : state.before;
   const next = {
     ...state,
     ran: true,
-    ended: false,
-    known: false,
     dragFrom: null,
-    shown: { plan, failure, run: (shown?.run ?? 0) + 1 },
+    shown: { plan, failure, run: (shown?.run ?? 0) + 1, replay: 0, done },
     before,
   };
   const equal = state.attempts.find((one) => same(one.plan, plan));
   if (equal) return { ...next, current: equal.id };
   const id = (state.attempts.at(-1)?.id ?? 0) + 1;
-  const attempts = [...state.attempts, { id, label, plan }];
+  const attempts = [...state.attempts, { id, label, plan, tested: done }];
   return { ...next, attempts, current: id };
+}
+
+const IDS = FAILURES.map(({ id }) => id);
+
+/** A run starts with the failure being tuned for, then goes down the list. */
+const firstOf = (failure: string, ticked: string[]): string =>
+  ticked.includes(failure) ? failure : (ticked[0] ?? failure);
+
+/** The next failure that has been ticked but not played. */
+export const nextOf = (ticked: string[], done: string[]): string | undefined =>
+  ticked.find((id) => !done.includes(id));
+
+function play(state: State, failure: string | undefined): State {
+  if (!failure || !state.shown) return state;
+  return { ...state, failure, shown: { ...state.shown, failure } };
 }
 
 export function reduce(state: State, action: Action): State {
@@ -137,7 +164,9 @@ export function reduce(state: State, action: Action): State {
       if (!example) return state;
       const next = planOf(example, plan.load, plan.goal);
       const changed = edit(state, next);
-      return reduce(changed, { do: "pick", failure: example.failure });
+      if (changed.ran) return changed;
+      const { failure } = example;
+      return { ...changed, failure, ticked: [failure] };
     }
     case "today": {
       const both = changeToday(plan.today, plan.proposed, action.part);
@@ -162,27 +191,54 @@ export function reduce(state: State, action: Action): State {
       return edit(state, { ...plan, load: action.load });
     case "goal":
       return edit(state, { ...plan, goal: action.goal });
-    case "pick": {
+    case "tick": {
       const { failure } = action;
-      if (failure === state.failure) return state;
-      // A changed plan has nothing to play yet, so this only picks what is next.
-      if (!state.ran || !state.shown) return { ...state, failure };
-      const shown = { ...state.shown, failure };
-      return { ...state, failure, shown, known: false };
+      const on = !state.ticked.includes(failure);
+      const ticked = IDS.filter((id) =>
+        id === failure ? on : state.ticked.includes(id),
+      );
+      if (state.ran) return { ...state, ticked };
+      return { ...state, ticked, failure: firstOf(state.failure, ticked) };
+    }
+    case "tickAll": {
+      const all = state.ticked.length === IDS.length;
+      return { ...state, ticked: all ? [] : IDS };
+    }
+    case "watch": {
+      const { failure } = action;
+      if (!state.shown?.done.includes(failure)) return state;
+      const replay = state.shown.replay + 1;
+      const shown = { ...state.shown, failure, replay };
+      return state.ran ? { ...state, failure, shown } : { ...state, shown };
     }
     case "run": {
-      if (state.ran) return state;
-      const { shown } = state;
+      const { shown, ticked } = state;
+      if (state.ran && shown) return play(state, nextOf(ticked, shown.done));
+      if (ticked.length === 0) return state;
+      const failure = firstOf(state.failure, ticked);
       const label = shown ? describeChange(shown.plan, plan) : "First run";
-      return { ...run(state, label), panel: "live" };
+      return { ...run({ ...state, failure }, label), panel: "live" };
     }
-    case "end":
-      return state.shown && !state.ended ? { ...state, ended: true } : state;
+    case "end": {
+      const { shown } = state;
+      if (!shown || shown.done.includes(shown.failure)) return state;
+      const done = [...shown.done, shown.failure];
+      const attempts = state.attempts.map((one) =>
+        one.id === state.current && !one.tested.includes(shown.failure)
+          ? { ...one, tested: [...one.tested, shown.failure] }
+          : one,
+      );
+      const next = { ...state, attempts, shown: { ...shown, done } };
+      return state.ran ? play(next, nextOf(state.ticked, done)) : next;
+    }
     case "restore": {
       const attempt = state.attempts.find(({ id }) => id === action.id);
       if (!attempt) return state;
-      const back = run({ ...state, plan: attempt.plan }, attempt.label);
-      return { ...back, ended: true, known: true };
+      const { plan: old, label, tested } = attempt;
+      const failure = tested.includes(state.failure)
+        ? state.failure
+        : (tested[0] ?? state.failure);
+      return run({ ...state, plan: old, failure }, label, tested);
     }
     case "panel":
       return { ...state, panel: action.panel };
