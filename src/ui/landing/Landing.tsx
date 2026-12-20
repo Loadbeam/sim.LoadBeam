@@ -5,6 +5,7 @@ import cockpitDark from "./cockpit-dark.webp";
 import cockpitLight from "./cockpit-light.webp";
 import { HeroFlow } from "./HeroFlow.tsx";
 import { Layers } from "./Layers.tsx";
+import { Roadmap } from "./Roadmap.tsx";
 import { TuneDemo } from "./TuneDemo.tsx";
 
 const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
@@ -31,63 +32,6 @@ const STEPS = [
     "Finish",
     "Download a report with every result, the config changes, and the cost line by line with links to check it at AWS.",
   ],
-] as const;
-
-const ROADMAP = [
-  {
-    title: "AWS, end to end",
-    goal: "Trace one outage from DNS to the database, and name the bottleneck.",
-    releases: [
-      [
-        "v0.1",
-        "Network",
-        "Route 53, Global Accelerator, ALB, NLB, certificates and monthly cost",
-      ],
-      [
-        "v0.2",
-        "Compute",
-        "EC2 and Kubernetes on EKS: scaling, startup time and queues",
-      ],
-      [
-        "v0.3",
-        "Storage",
-        "Databases and caches: connection limits, replicas and failover",
-      ],
-    ],
-  },
-  {
-    title: "The worst days on AWS",
-    goal: "Break the complete stack the way real incidents do.",
-    releases: [
-      [
-        "v0.4",
-        "Attacks and pile-ups",
-        "Attack traffic, AWS WAF, retry storms, security groups and several failures at once",
-      ],
-    ],
-  },
-  {
-    title: "More clouds",
-    goal: "Run the same outage on another provider and compare.",
-    releases: [
-      [
-        "v0.5",
-        "Other cloud providers",
-        "Network, compute and storage on each, then multi-cloud stacks",
-      ],
-    ],
-  },
-  {
-    title: "Edge and appliances",
-    goal: "Add what sits between your users and the cloud.",
-    releases: [
-      [
-        "v0.6",
-        "CDNs, firewalls and appliances",
-        "Stateful inspection, active/passive pairs and hybrid links to your data centre",
-      ],
-    ],
-  },
 ] as const;
 
 const ASKS = [
@@ -124,7 +68,7 @@ export function Landing({ version }: { version: string }) {
             <a href={DOCS}>Docs</a>
             <a href="#collaborate">Collaborate</a>
             <a className="solid" href={SIMULATOR} aria-label="Open simulator">
-              Open <span className="wide">simulator</span>
+              <span className="wide">Open</span> <span>simulator</span>
             </a>
           </nav>
           <button
@@ -146,17 +90,12 @@ export function Landing({ version }: { version: string }) {
               Break it here, <br />
               not in production.
             </h1>
-            <div>
-              <p>
-                Loadbeam is an outage simulator for your whole infrastructure
-                stack. Kill a region, watch the failover, find the bottleneck,
-                and see what the fix costs. The network layer works today.
-                Compute and storage come next.
-              </p>
-              <a className="solid" href={SIMULATOR}>
-                Open the simulator
-              </a>
-            </div>
+            <p>
+              Loadbeam is an outage simulator for your whole infrastructure
+              stack, across the network, compute and storage layers. Kill a
+              region, watch the failover, find the bottleneck, and see what the
+              fix costs.
+            </p>
           </div>
           <HeroFlow />
         </section>
@@ -267,32 +206,7 @@ export function Landing({ version }: { version: string }) {
           </div>
         </section>
 
-        <section className="band" aria-labelledby="road-title">
-          <h2 id="road-title">Our roadmap</h2>
-          <ol className="road">
-            {ROADMAP.map(({ title, goal, releases }, index) => (
-              <li className="milestone" key={title}>
-                <div>
-                  <p className="milestone-number">Milestone {index + 1}</p>
-                  <h3>{title}</h3>
-                  <p>{goal}</p>
-                </div>
-                <ol className="releases">
-                  {releases.map(([version, name, text]) => (
-                    <li key={version}>
-                      <span>
-                        {version}
-                        {version === "v0.1" && ", open to try"}
-                      </span>
-                      <h4>{name}</h4>
-                      <p>{text}</p>
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <Roadmap />
 
         <section
           className="join"

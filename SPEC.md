@@ -455,7 +455,7 @@ Each ends with a local review.
 | Interface | Decided: one-screen cockpit, Today against Proposed |
 | Cost | Decided: in v0.1, from AWS's public price list, with a link to the AWS Pricing Calculator |
 | First vendor | Decided: AWS, with the full stack finished before any other vendor |
-| Roadmap order | Decided: AWS end to end, then its worst days, then other clouds, then appliances (section 11) |
+| Roadmap order | Decided: AWS end to end, then the edge and appliances, then the worst days, then other clouds (section 11) |
 
 ## 11. After v0.1
 
@@ -465,23 +465,24 @@ labelled approximated. Contents may change; the order should not.
 | Milestone | Version | Adds | New to the engine |
 |---|---|---|---|
 | 1. AWS, end to end | v0.1 | Network: Route 53, Global Accelerator, ALB, NLB, certificates | This specification |
-| 1. AWS, end to end | v0.2 | Compute: EC2 and Kubernetes on EKS, with scaling, startup time and queues | Capacity that changes during a run |
-| 1. AWS, end to end | v0.3 | Storage: databases and caches, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
-| 2. The worst days on AWS | v0.4 | Attacks, AWS WAF, retry storms, security groups, several failures at once | A hostile client group, a filtering stage, combined failures |
-| 3. More clouds | v0.5 | Other cloud providers, each end to end, then multi-cloud | Vendor profiles per layer, several clouds in one topology |
-| 4. Edge and appliances | v0.6 | CDNs, firewalls and load balancer appliances, then hybrid | Stateful inspection stages, appliance pairs, links to a data centre |
+| 1. AWS, end to end | v0.2 | Compute: EC2, ECS, EKS, Fargate and Lambda, with scaling, startup time and queues | Capacity that changes during a run |
+| 1. AWS, end to end | v0.3 | Storage: RDS, Aurora, DynamoDB and ElastiCache, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
+| 2. Edge and appliances | v0.4 | CloudFront, AWS WAF, firewalls and load balancer appliances, then hybrid | Filtering and stateful inspection stages, appliance pairs, links to a data centre |
+| 3. The worst days | v0.5 | DDoS and other attacks, retry storms, security groups, several failures at once | A hostile client group, combined failures |
+| 4. Multi-cloud | v0.6 | Other cloud providers, each end to end, then stacks that span two | Vendor profiles per layer, several clouds in one topology |
 
 **Why this order.** One complete stack shows where an outage really ends, which no
-number of load balancers can. The worst days come after it because an attack or a
-retry storm does its damage in the layers behind the load balancer. Other clouds
-come once the layers are proven, so that each adds vendor rules and not new
-machinery. Every version is released on its own.
+number of load balancers can. The edge follows, because it is what an attack meets
+first. The worst days come after both: an attack or a retry storm does its damage
+in the layers behind the load balancer, and the defences must exist to be tested.
+Other clouds come once every layer is proven, so that each adds vendor rules and
+not new machinery. Every version is released on its own.
 
-Vendors for milestones 3 and 4 are chosen when each milestone starts. NGINX,
+Vendors for milestones 2 and 4 are chosen when each milestone starts. NGINX,
 HAProxy and Envoy are not scheduled, and can be added when users ask.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
-do, so more of v0.6 is likely to be approximated.
+do, so more of v0.4 is likely to be approximated.
 
 ## Sources
 
