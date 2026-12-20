@@ -15,6 +15,7 @@ import {
   GLOBAL_ACCELERATOR_DEFAULTS as ACCELERATOR,
   GLOBAL_ACCELERATOR_BEHAVIOUR,
 } from "../../src/vendors/aws-global-accelerator.ts";
+import { INSTANCE_BEHAVIOUR } from "../../src/vendors/aws-instances.ts";
 import { NLB_BEHAVIOUR, NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
 import { BILLING } from "../../src/vendors/aws-pricing.ts";
 import {
@@ -349,6 +350,7 @@ test.each<[string, Stack]>([
 test("every rule has an AWS source and a date", () => {
   const rules = [
     ...BILLING,
+    ...INSTANCE_BEHAVIOUR,
     ...CERTIFICATE_BEHAVIOUR,
     ...ALB_BEHAVIOUR,
     ...NLB_BEHAVIOUR,

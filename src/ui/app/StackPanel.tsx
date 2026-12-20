@@ -150,11 +150,21 @@ export function Control({ id, label, setup, field: one, set }: ControlProps) {
         if (option) set(option.value);
       }}
     >
-      {options.map((option, i) => (
-        <option key={option.label} value={i}>
-          {option.label}
-        </option>
-      ))}
+      {options.map(({ label, group }, i) => {
+        const option = (
+          <option key={label} value={i}>
+            {label}
+          </option>
+        );
+        // The list shows the group, but the closed control has no room for it.
+        return group ? (
+          <optgroup key={label} label={group}>
+            {option}
+          </optgroup>
+        ) : (
+          option
+        );
+      })}
     </select>
   );
 }

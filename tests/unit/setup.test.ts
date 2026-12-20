@@ -19,6 +19,7 @@ import {
   DEFAULT_SETUP,
   type Setup,
 } from "../../src/scenarios/setup.ts";
+import { INSTANCE_SIZES } from "../../src/vendors/aws-instances.ts";
 import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
 
 const two = change(DEFAULT_SETUP, { second: "us-west-2", entry: "failover" });
@@ -54,6 +55,46 @@ test.each([10, 45, 220, 5000])(
     expect(slots / meanSeconds / capacity).toBeCloseTo(1, 3);
   },
 );
+
+test("another instance type scales what a target serves with its vCPUs", () => {
+  const typed = change(DEFAULT_SETUP, { capacity: 300 });
+  const to = (instanceType: string) => change(typed, { instanceType }).capacity;
+  expect(to("m7g.medium")).toBe(150);
+  expect(to("m7g.2xlarge")).toBe(1200);
+  expect(to("m7g.large")).toBe(300);
+  // There and back is where it started, and a number given with it wins.
+  const medium = change(typed, { instanceType: "m7g.medium" });
+  expect(change(medium, { instanceType: "m7g.large" })).toEqual(typed);
+  const both = { instanceType: "m7g.medium", capacity: 80 };
+  expect(change(typed, both).capacity).toBe(80);
+  expect(change(typed, { zones: 3 }).capacity).toBe(300);
+});
+
+test("two large serve what four medium do, but lose more with one", () => {
+  const large = change(DEFAULT_SETUP, { zones: 2, targetsPerZone: 1 });
+  const medium = change(large, {
+    instanceType: "m7g.medium",
+    targetsPerZone: 2,
+  });
+  const customers = [{ location: "us-east", rate: 300 }] as const;
+  const load = { customers, peak: 1, responseKb: 5 };
+  const play = (setup: Setup, id: string) => {
+    const on = buildStack(setup);
+    const preset = FAILURES.find((one) => one.id === id);
+    const failures = preset ? [preset.build(on)] : [];
+    return simulate({ ...buildScenario(load), failures }, on);
+  };
+  const [a, b] = [large, medium].map((one) => play(one, "surge").errorRate);
+  expect(Math.abs((a ?? 0) - (b ?? 1))).toBeLessThan(0.02);
+  expect(play(large, "target").timeToRecovery).toBeNull();
+  expect(play(medium, "target").timeToRecovery).toBeLessThan(60);
+});
+
+test("every instance type with a price has a size", () => {
+  for (const { instances } of Object.values(AWS_PRICES.regions)) {
+    expect(Object.keys(instances)).toEqual(Object.keys(INSTANCE_SIZES));
+  }
+});
 
 test("every region and instance type on offer has a price", () => {
   for (const region of REGION_IDS) {

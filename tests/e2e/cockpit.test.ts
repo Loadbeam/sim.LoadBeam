@@ -613,3 +613,20 @@ test("no result shows for a moment as one failure follows another", async ({
   );
   expect(said.filter((text) => text.includes("loses no requests"))).toEqual([]);
 });
+
+test("a bigger instance type serves more, in that stack only", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Stacks");
+  const type = page.getByLabel("Instance type, Proposed");
+  const serves = (side: string) =>
+    page.getByLabel(`Requests/s per target, ${side}`);
+  await expect(serves("Proposed")).toHaveValue("220");
+  await type.selectOption({ label: "m7g.xlarge" });
+  await expect(serves("Proposed")).toHaveValue("440");
+  await expect(serves("Today")).toHaveValue("220");
+  await expect(
+    type.locator('optgroup[label="4 vCPU, 16 GiB"] option'),
+  ).toHaveText("m7g.xlarge");
+});

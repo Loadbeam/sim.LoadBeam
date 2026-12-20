@@ -1,5 +1,6 @@
 import { REGION_IDS } from "../../scenarios/places.ts";
 import { RANGES, type Setup } from "../../scenarios/setup.ts";
+import { INSTANCE_SIZES } from "../../vendors/aws-instances.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 
 type Value = Setup[keyof Setup];
@@ -15,7 +16,9 @@ export interface Field {
   unit?: string;
   /** Numbers have a range, and everything else a list. */
   range?: { min: number; max: number; step: number };
-  options?: (setup: Setup) => { value: Value; label: string }[];
+  options?: (
+    setup: Setup,
+  ) => { value: Value; label: string; group?: string | undefined }[];
   /** Left out when the setting does nothing for this stack. */
   applies?: (setup: Setup) => boolean;
 }
@@ -29,6 +32,11 @@ const list =
 const percentages = list(["off", "Off"], [25, "25%"], [50, "50%"], [75, "75%"]);
 const usesRoute53 = ({ entry }: Setup) =>
   entry === "failover" || entry === "latency";
+
+const sizeOf = (type: string) => {
+  const size = INSTANCE_SIZES[type];
+  return size && `${size.vcpus} vCPU, ${size.memoryGib} GiB`;
+};
 
 const FIELDS = {
   region: {
@@ -59,16 +67,17 @@ const FIELDS = {
   },
   capacity: {
     label: "Requests/s per target",
-    help: "What one target can serve. Load test yours, because it decides whether the rest can cope when some fail.",
+    help: "What one target can serve. Load test yours, because it decides whether the rest can cope when some fail. Another instance type scales it.",
     range: RANGES.capacity,
   },
   instanceType: {
     label: "Instance type",
-    help: "Only changes the cost. Set the requests it can serve yourself.",
+    help: "Changes the cost, and scales the requests per target with the vCPUs. That holds when the CPU is the limit and the app uses every core. If not, set the requests yourself.",
     options: ({ region }: Setup) =>
       Object.keys(AWS_PRICES.regions[region]?.instances ?? {}).map((type) => ({
         value: type,
         label: type,
+        group: sizeOf(type),
       })),
   },
   certificate: {
@@ -189,8 +198,8 @@ export const SECTIONS: { title: string; keys: (keyof Setup)[] }[] = [
       "entry",
       "balancer",
       "targetsPerZone",
-      "capacity",
       "instanceType",
+      "capacity",
       "certificate",
     ],
   },
@@ -218,7 +227,7 @@ const TUNING: Record<string, (keyof Setup)[]> = {
   most: ["routingPercent", "targetsPerZone", "interval"],
   zone: ["zones", "targetsPerZone", "interval"],
   region: ["second", "entry", "interval", "recordInterval", "ttl"],
-  surge: ["targetsPerZone", "zones"],
+  surge: ["targetsPerZone", "instanceType", "zones"],
   certificate: ["certificate"],
   own: ["zones", "second", "entry", "interval"],
 };
