@@ -24,7 +24,9 @@
 .deeds {
   inset: auto;
   width: 300px;
+  max-height: calc(100dvh - 16px);
   padding: 0;
+  overflow-y: auto;
 }
 
 .deeds p {
@@ -45,4 +47,11 @@
 
 .deeds button > * {
   display: block;
+}
+
+/* What you do about it, rather than what goes wrong. */
+.deeds .more {
+  margin: 0;
+  padding: 10px 14px 6px;
+  border-top: 2px solid var(--ink);
 }

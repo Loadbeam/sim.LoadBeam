@@ -42,6 +42,9 @@ export function notesAt(
         const { machine, drained } = subject.at(time);
         const note = NOTES[machine];
         if (note) return note;
+        if (subject.shifted(time) && sent === 0) {
+          return { text: "Shifted", coming: true };
+        }
         if (drained) return { text: "Drained", coming: true };
         // Load balancer nodes decide alone, so another one may still use it.
         return sent === 0 && out.has(target)

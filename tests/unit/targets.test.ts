@@ -3,14 +3,18 @@ import { simulate } from "../../src/engine/simulate.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import {
   act,
+  FAULTS,
   failuresFor,
+  faultAt,
   MOST_BREAKS,
+  NOTHING,
   OWN,
   type Own,
   ownFrom,
   ownOf,
+  shift,
+  strike,
   targetsOf,
-  toggle,
 } from "../../src/scenarios/own.ts";
 import { decodeLink, encodeLink } from "../../src/scenarios/share.ts";
 import {
@@ -34,7 +38,8 @@ import { region, scenario, stack } from "./fixtures.ts";
 const EAST = "us-east-1";
 const ON = stack({}, { regions: [region(EAST, 4, 4)] });
 const FIRST: Place = { region: EAST, zone: 0, target: 1 };
-const NOTHING: Own = { base: null, breaks: [], hits: [] };
+const toggle = (own: Own, name: string, zone: number | null, time: number) =>
+  strike(own, name, zone, faultAt(own, name, zone, time) ? null : "out", time);
 const hit = (deed: Deed, place = FIRST, side = "today" as const) => ({
   ...place,
   side,
@@ -143,18 +148,25 @@ test("whatever is done to targets and zones, the simulation can run it", () => {
       for (let click = 0; click < 24; click++) {
         time = Math.max(60, Math.min(330, time + roll(40) / 2 - 2));
         const place = { region: EAST, zone: roll(2), target: roll(3) };
-        if (roll(5) === 0) own = toggle(own, EAST, roll(2), time);
-        else {
+        const kind = roll(8);
+        if (kind === 0) own = toggle(own, EAST, null, time);
+        else if (kind === 1) {
+          const zone = [0, 1, null][roll(3)] ?? null;
+          own = shift(own, "today", EAST, zone, time);
+        } else if (kind < 4) {
+          const what = [...FAULTS, null][roll(5)] ?? null;
+          own = strike(own, EAST, roll(2), what, time);
+        } else {
           const able = deedsFor(at(own, time, place));
           const deed = able[roll(Math.max(1, able.length))];
           if (deed) own = act(own, hit(deed, place), time);
         }
       }
-      expect(own.breaks.length + own.hits.length).toBeLessThanOrEqual(
-        MOST_BREAKS,
-      );
+      const { breaks, hits, shifts } = own;
+      const done = breaks.length + hits.length + shifts.length;
+      expect(done).toBeLessThanOrEqual(MOST_BREAKS);
       expect(() => play(own)).not.toThrow();
-      if (own.breaks.length + own.hits.length === 0) continue;
+      if (done === 0) continue;
       const { plan } = INITIAL;
       const shared = { ...plan, own, failure: OWN, tests: [OWN] };
       const link = encodeLink(shared);
@@ -176,7 +188,9 @@ test("draining and a shutdown at one moment both count", () => {
 });
 
 test("a target shut down before its zone returns at the very end stays away", () => {
-  const breaks = [{ region: EAST, zone: 0, at: 100, until: 360 }];
+  const breaks = [
+    { region: EAST, zone: 0, what: "out" as const, at: 100, until: 360 },
+  ];
   const own = { ...act(NOTHING, hit("stop"), 70), breaks };
   expect(() => play(own)).not.toThrow();
 });
@@ -193,7 +207,7 @@ test("what was done reads as one line, and each stack tells its own part", () =>
     { ...hit("stop"), side: "proposed" },
     100,
   );
-  expect(sequence(own)).toBe(
+  expect(sequence(own, { today: ON, proposed: ON })).toBe(
     "+30s Today: target 2 in us-east-1a stops getting new requests, +40s Proposed: target 2 in us-east-1a shuts down",
   );
   const [first] = stories(play(own), ON, ownOf(own, "today"));

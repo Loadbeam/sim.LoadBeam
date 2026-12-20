@@ -108,12 +108,13 @@ test("targets too thin to click leave only their zones", async ({ page }) => {
   if (isPhone(page)) await panel(page, "Live");
   await expect(targets).toHaveCount(0);
   const zone = pane(page, "Today").getByRole("button", {
-    name: "Break us-east-1b in the next run",
+    name: /^Zone us-east-1b\b/,
   });
   const size = await zone.boundingBox();
   expect(size?.width).toBeGreaterThan(100);
   await zone.click();
-  await expect(zone).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Zone outage/ }).click();
+  await expect(zone).toHaveAccessibleName(/down in the next run/);
 });
 
 test("the target menu and its buttons are accessible", async ({ page }) => {

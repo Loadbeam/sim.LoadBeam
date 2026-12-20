@@ -136,4 +136,25 @@ export const ALB_BEHAVIOUR: readonly Behaviour[] = [
     source: HEALTH_CHECKS,
     checkedOn: "2026-12-20",
   },
+  {
+    rule: "During a zonal shift the zone's address leaves DNS. With cross-zone on, its targets also get no new requests. Only one zone at a time, and another zone must have targets.",
+    label: "documented",
+    source:
+      "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.resource-types.app-load-balancers.html",
+    checkedOn: "2026-12-20",
+  },
+  {
+    rule: "With cross-zone off, a shifted zone still serves clients that kept its address. Its targets keep their health checks, so they serve again as soon as the shift ends. If nothing else is healthy, the shift still holds and the region counts as unhealthy. We assume that a shift starts and ends at once, and that zonal shift is enabled, which AWS leaves off by default.",
+    label: "approximated",
+    source:
+      "https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.resource-types.app-load-balancers.html",
+    checkedOn: "2026-12-20",
+  },
+  {
+    rule: "An impaired network loses 15% of requests and health checks to, from or through the zone, and adds 200 ms to the rest. AWS's own test drops 15% of packets, but it does not say how many requests that fails.",
+    label: "approximated",
+    source:
+      "https://docs.aws.amazon.com/fis/latest/userguide/cross-az-traffic-slowdown-scenario.html",
+    checkedOn: "2026-12-20",
+  },
 ];

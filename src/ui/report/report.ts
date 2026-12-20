@@ -314,7 +314,8 @@ export function buildReport(input: ReportInput): string {
           : "";
       return `<div class="${verdict.met ? "" : "bad"}"><span class="who">${NAMES[side]}</span><div class="lane">${plot(result)}${goalLine}</div><div class="big">${headline(result)}</div>${verdict.met ? "Meets the goal" : "Misses the goal"}${lost}</div>`;
     });
-    const how = id === OWN && own ? `<p>${escapeHtml(sequence(own))}.</p>` : "";
+    const how =
+      id === OWN && own ? `<p>${escapeHtml(sequence(own, stacks))}.</p>` : "";
     return `<h3>${labelOf(id)}</h3>${how}${cells}`;
   };
 

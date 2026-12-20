@@ -108,7 +108,15 @@ function validateGlobal({ global, regions }: Stack) {
   }
 }
 
-/** The targets a failure takes down or slows. */
+/** Failures that can happen to a target at the same time as the others. */
+const THINGS: Partial<Record<Failure["kind"], string>> = {
+  slow: "Slow target",
+  drain: "Drained target",
+  impairment: "The network of target",
+  zonalShift: "The shift away from target",
+};
+
+/** The targets a failure is about. */
 function affected(
   failure: Failure,
   targetsOf: readonly (readonly number[][])[],
@@ -119,6 +127,8 @@ function affected(
     case "drain":
       return failure.targets;
     case "regionLoss":
+    case "impairment":
+    case "zonalShift":
     case "zoneLoss": {
       range("Lost region", failure.region, 0, targetsOf.length - 1, "whole");
       const zones = targetsOf[failure.region] ?? [];
@@ -200,9 +210,19 @@ export function validate(scenario: Scenario, stack: Stack): void {
       occupy("The certificate", failure);
     } else if (failure.kind === "slow") {
       range("Slowdown factor", failure.factor, 1, 1000);
+    } else if (failure.kind === "impairment") {
+      range("Share of lost requests", failure.loss, 0, 1);
+      range("Delay in ms", failure.delayMs, 0, 10_000);
+    } else if (failure.kind === "zonalShift") {
+      occupy(`The zonal shift in region ${failure.region}`, failure);
+      const others = (targetsOf[failure.region] ?? []).filter(
+        (targets, zone) => zone !== failure.zone && targets.length > 0,
+      );
+      if (others.length === 0) {
+        throw new InvalidScenario("A zonal shift needs another zone.");
+      }
     }
-    const thing = { slow: "Slow target", drain: "Drained target" };
-    const name = thing[failure.kind as "slow"] ?? "Target";
+    const name = THINGS[failure.kind] ?? "Target";
     for (const index of affected(failure, targetsOf)) {
       range("Failed target", index, 0, targets - 1, "whole");
       occupy(`${name} ${index}`, failure);

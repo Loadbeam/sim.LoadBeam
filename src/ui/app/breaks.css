@@ -8,12 +8,16 @@
 }
 
 .breaks button:hover,
-.breaks button[aria-pressed="true"] {
+.breaks button[aria-expanded="true"],
+.breaks button[aria-pressed="true"],
+.breaks button.wrong,
+.breaks button.shifted {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 
-.breaks button[aria-pressed="true"] {
+.breaks button[aria-pressed="true"],
+.breaks button.wrong {
   outline-color: var(--fail);
 }
 
@@ -22,7 +26,7 @@
   outline: 3px solid var(--ink);
 }
 
-.breaks button:disabled {
+.breaks button[aria-disabled="true"] {
   pointer-events: none;
 }
 
@@ -32,27 +36,46 @@
   width: 52px;
   padding: 10px 0;
   background: var(--ground);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
+  white-space: nowrap;
   opacity: 0;
 }
 
 .breaks .region span {
   width: auto;
+  font-size: 0.8125rem;
   padding: 1px 6px;
 }
 
 .breaks button:hover span,
 .breaks button:focus-visible span,
-.breaks button[aria-pressed="true"] span {
+.breaks button[aria-pressed="true"] span,
+.breaks button.wrong span,
+.breaks button.shifted span {
   opacity: 1;
 }
 
-/* No room beside the name. The outline still shows its state. */
+.breaks i {
+  font-style: normal;
+}
+
+/* No room beside a region's name, and little over a zone's letter. */
 @media (max-width: 600px) {
   .breaks span {
+    width: 44px;
+    padding: 2px 0;
+    font-size: 0.6875rem;
+    line-height: 1.1;
+  }
+
+  .breaks i {
+    display: block;
+  }
+
+  .breaks .region span {
     display: none;
   }
 }

@@ -236,10 +236,9 @@ function TimelinePlot(props: Props) {
       const marks =
         failure === OWN
           ? [
-              ...(own?.breaks ?? []).flatMap(({ at, until }) => [
-                at,
-                until ?? at,
-              ]),
+              ...[...(own?.breaks ?? []), ...(own?.shifts ?? [])].flatMap(
+                ({ at, until }) => [at, until ?? at],
+              ),
               ...(own?.hits ?? []).map(({ at }) => at),
             ].map((at) => at - FAILS_AT)
           : [];

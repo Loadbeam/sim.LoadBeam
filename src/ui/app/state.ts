@@ -8,11 +8,14 @@ import {
 import { FAILS_AT } from "../../scenarios/failures.ts";
 import {
   act,
+  type Fault,
   listed,
+  NOTHING,
   OWN,
   type Own,
   ownFrom,
-  toggle,
+  shift,
+  strike,
 } from "../../scenarios/own.ts";
 import {
   change,
@@ -91,7 +94,22 @@ export type Action =
   | { do: "tickAll" }
   | { do: "watch"; failure: string }
   /** `time` is the moment on screen, or null to have it ready for the next run. */
-  | { do: "break"; region: string; zone: number | null; time: number | null }
+  | {
+      do: "break";
+      region: string;
+      zone: number | null;
+      /** Null makes it right again. */
+      what: Fault | null;
+      time: number | null;
+    }
+  | {
+      do: "shift";
+      side: Hit["side"];
+      region: string;
+      /** Null ends the shift. */
+      zone: number | null;
+      time: number | null;
+    }
   /** The same for one target of one stack. */
   | { do: "act"; hit: Omit<Hit, "at">; time: number | null }
   | { do: "run" }
@@ -183,9 +201,8 @@ function play(state: State, failure: string | undefined): State {
   return { ...state, failure, shown: { ...state.shown, failure, cut: null } };
 }
 
-const NOTHING: Own = { base: null, breaks: [], hits: [] };
-const isEmpty = ({ base, breaks, hits }: Own) =>
-  base === null && breaks.length === 0 && hits.length === 0;
+const isEmpty = ({ base, breaks, hits, shifts }: Own) =>
+  base === null && breaks.length + hits.length + shifts.length === 0;
 
 /** The failure on screen, as something to click on. */
 export const ownOnScreen = (
@@ -250,7 +267,12 @@ function breakNow(state: State, click: Click, time: number): State {
       replay: shown.replay + 1,
       done: done.filter((id) => id !== OWN),
       // What was just clicked shows at once, even a moment after something else.
-      cut: Math.max(time, (own.breaks.at(-1)?.at ?? 0) - FAILS_AT),
+      cut: Math.max(
+        time,
+        ...[own.breaks.at(-1), own.shifts.at(-1)].map(
+          (last) => (last?.at ?? 0) - FAILS_AT,
+        ),
+      ),
     },
   };
 }
@@ -261,7 +283,7 @@ function breakNow(state: State, click: Click, time: number): State {
  */
 function breakNext(state: State, click: Click): State {
   const next = click(state.plan.own ?? NOTHING, FAILS_AT);
-  const own = next.breaks.length + next.hits.length > 0 ? next : null;
+  const own = isEmpty({ ...next, base: null }) ? null : next;
   const ticked = state.ticked.filter((id) => id !== OWN);
   const changed = edit(
     { ...state, ticked: own ? [...ticked, OWN] : ticked },
@@ -336,9 +358,15 @@ export function reduce(state: State, action: Action): State {
       return state.ran ? { ...state, failure, shown } : { ...state, shown };
     }
     case "break": {
-      const { region, zone } = action;
+      const { region, zone, what } = action;
       return clicked(state, action.time, (own, time) =>
-        toggle(own, region, zone, time),
+        strike(own, region, zone, what, time),
+      );
+    }
+    case "shift": {
+      const { side, region, zone } = action;
+      return clicked(state, action.time, (own, time) =>
+        shift(own, side, region, zone, time),
       );
     }
     case "act": {
