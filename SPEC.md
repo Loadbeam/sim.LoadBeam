@@ -302,7 +302,8 @@ skipped, one sentence states the finding from the results, never from fixed text
    simulating, so it always works in the model. If none works, it says so.
 5. Each run is saved as an attempt with its score and monthly cost. Selecting one
    restores it and its result.
-6. Clicking a zone or region in a diagram breaks it on both stacks, and clicking
+6. Clicking a zone or region in a diagram breaks it in every stack that runs
+   there, as a real outage would. A stack in another region is not touched. Clicking
    again brings it back. Partway through a run, the run carries on from that
    moment with the change. Otherwise it waits for Run. What was broken by hand
    joins the list of failures, the attempt, the share link and the report. When

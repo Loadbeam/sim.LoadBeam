@@ -45,11 +45,7 @@ export function work(job: Job): Answer {
     const { stack, scenario, sampleLimit } = job;
     const failures = build(stack);
     const result = simulate({ ...scenario, failures }, stack, sampleLimit);
-    const cannotHappen =
-      failures.length === 0
-        ? "This stack has nothing in the places you broke."
-        : result.cannotHappen;
-    return { kind: "run", result: { ...result, cannotHappen } };
+    return { kind: "run", result };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { kind: "error", message };

@@ -77,7 +77,7 @@ export type Action =
   | { do: "tickAll" }
   | { do: "watch"; failure: string }
   /** `time` is the moment on screen, or null to have it ready for the next run. */
-  | { do: "break"; region: number; zone: number | null; time: number | null }
+  | { do: "break"; region: string; zone: number | null; time: number | null }
   | { do: "run" }
   | { do: "end" }
   | { do: "restore"; id: number }
@@ -170,20 +170,25 @@ function play(state: State, failure: string | undefined): State {
 const NOTHING: Own = { base: null, breaks: [] };
 
 /** The failure on screen, as something to click on. */
-export const ownOnScreen = (failure: string, own: Own | null): Own =>
-  failure === OWN && own ? own : ownFrom(failure);
+export const ownOnScreen = (
+  failure: string,
+  { own, today, proposed }: Plan,
+): Own =>
+  failure === OWN && own
+    ? own
+    : ownFrom(failure, [today.region, proposed.region]);
 
 /** The run on screen carries on from here with something broken or back. */
 function breakNow(
   state: State,
-  region: number,
+  region: string,
   zone: number | null,
   time: number,
 ): State {
   const { shown } = state;
   if (!shown) return state;
   const { failure, done } = shown;
-  const from = ownOnScreen(failure, shown.plan.own);
+  const from = ownOnScreen(failure, shown.plan);
   const own = toggle(from, region, zone, time + FAILS_AT);
   if (own === from || (own.base === null && own.breaks.length === 0)) {
     return state;
@@ -234,7 +239,7 @@ function breakNow(
  * Breaks something, or not, when the next run starts. What a click did later in
  * an earlier run does not happen again.
  */
-function breakNext(state: State, region: number, zone: number | null): State {
+function breakNext(state: State, region: string, zone: number | null): State {
   const next = toggle(state.plan.own ?? NOTHING, region, zone, FAILS_AT);
   const own = next.breaks.length > 0 ? next : null;
   const ticked = state.ticked.filter((id) => id !== OWN);

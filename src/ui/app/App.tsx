@@ -346,7 +346,7 @@ export function App() {
               ran={shown !== null}
               stale={stale}
               peak={peak}
-              now={ran ? ownOnScreen(playing, view.own) : null}
+              now={ran ? ownOnScreen(playing, view) : null}
               next={plan.own}
               onBreak={(region, zone, time) =>
                 dispatch({ do: "break", region, zone, time })
@@ -365,15 +365,7 @@ export function App() {
         </section>
         <FailurePanel
           selected={playing}
-          broken={
-            plan.own
-              ? sequence(
-                  plan.own,
-                  buildStack(plan.proposed),
-                  buildStack(plan.today),
-                )
-              : ""
-          }
+          broken={plan.own ? sequence(plan.own) : ""}
           listed={listed(plan.own)}
           ticked={ticked}
           done={done}

@@ -84,13 +84,13 @@ test("the longest possible link fits", () => {
   expect(REGION_IDS.every((id) => id.length < 16)).toBe(true);
 });
 
-const broken = { region: 0, zone: 1, at: 80.5, until: null };
+const broken = { region: "us-east-1", zone: 1, at: 80.5, until: null };
 const ownLink = (part: object) =>
   linkOf(full({ own: { base: null, breaks: [{ ...broken, ...part }] } }));
 
 test("a link carries what was broken by hand", () => {
   const breaks = Array.from({ length: MOST_BREAKS }, (_, i) => ({
-    region: i % 2,
+    region: i % 2 === 0 ? "ap-southeast-2" : "us-west-2",
     zone: 1,
     at: 60.5 + i * 10,
     until: 65.5 + i * 10,
@@ -136,7 +136,11 @@ test.each<[string, string, string]>([
   ],
   ["a break that ends first", ownLink({ until: 60 }), "fail one after another"],
   ["a break before the run", ownLink({ at: -1 }), "a number from 60 to 330"],
-  ["a break of nowhere", ownLink({ region: 2 }), "must be one of 0, 1"],
+  [
+    "a break of nowhere",
+    ownLink({ region: "nowhere" }),
+    "must be one of us-east-1",
+  ],
   [
     "two breaks at once",
     linkOf(full({ own: { base: null, breaks: [broken, broken] } })),

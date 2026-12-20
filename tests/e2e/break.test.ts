@@ -142,3 +142,28 @@ test("the report says what was broken and what was already failing", async ({
   const report = await readFile(await file.path(), "utf8");
   expect(report).toMatch(/\+0s Most targets fail, \+\d+s us-east-1b goes down/);
 });
+
+test("a zone breaks only in stacks that run in its region", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await panel(page, "Stacks");
+  await page
+    .getByLabel("Main region, Proposed")
+    .selectOption({ label: "ca-central-1" });
+  await panel(page, "Live");
+  const zone = pane(page, "Proposed").getByRole("button", {
+    name: "Break ca-central-1b in the next run",
+  });
+  await zone.click();
+  await expect(zone).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    pane(page, "Today").locator('.breaks [aria-pressed="true"]'),
+  ).toHaveCount(0);
+  await run(page).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  await skip(page).click();
+  await panel(page, "Failures");
+  const row = page.getByRole("button", { name: /^Watch What you broke/ });
+  await expect(row).toContainText(/Today.*No failed requests.*Proposed/);
+});

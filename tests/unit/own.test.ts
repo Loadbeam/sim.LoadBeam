@@ -20,6 +20,7 @@ import { sequence, stories } from "../../src/ui/app/words.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
 import { region, scenario, stack } from "./fixtures.ts";
 
+const MAINS = ["us-east-1", "us-west-2"];
 const NOTHING: Own = { base: null, breaks: [] };
 const TWO = stack(
   {},
@@ -36,50 +37,63 @@ const play = (own: Own, on = TWO) =>
   );
 
 test("a click takes a place down and the next one brings it back", () => {
-  const down = toggle(NOTHING, 0, 1, 80);
-  expect(down.breaks).toEqual([{ region: 0, zone: 1, at: 80, until: null }]);
-  expect(isDown(down, 0, 1, 79)).toBe(false);
-  expect(isDown(down, 0, 1, 80)).toBe(true);
-  expect(isDown(down, 0, 0, 80)).toBe(false);
-  const back = toggle(down, 0, 1, 120);
-  expect(back.breaks).toEqual([{ region: 0, zone: 1, at: 80, until: 120 }]);
-  expect(isDown(back, 0, 1, 120)).toBe(false);
+  const down = toggle(NOTHING, "us-east-1", 1, 80);
+  expect(down.breaks).toEqual([
+    { region: "us-east-1", zone: 1, at: 80, until: null },
+  ]);
+  expect(isDown(down, "us-east-1", 1, 79)).toBe(false);
+  expect(isDown(down, "us-east-1", 1, 80)).toBe(true);
+  expect(isDown(down, "us-east-1", 0, 80)).toBe(false);
+  const back = toggle(down, "us-east-1", 1, 120);
+  expect(back.breaks).toEqual([
+    { region: "us-east-1", zone: 1, at: 80, until: 120 },
+  ]);
+  expect(isDown(back, "us-east-1", 1, 120)).toBe(false);
 });
 
 test("a region takes its zones with it", () => {
-  const zone = toggle(NOTHING, 0, 1, 80);
-  const all = toggle(zone, 0, null, 100);
+  const zone = toggle(NOTHING, "us-east-1", 1, 80);
+  const all = toggle(zone, "us-east-1", null, 100);
   expect(all.breaks[0]?.until).toBe(100);
-  expect(isDown(all, 0, 2, 101)).toBe(true);
-  expect(toggle(all, 0, 2, 110)).toBe(all);
-  expect(isDown(toggle(all, 0, null, 130), 0, 1, 130)).toBe(false);
+  expect(isDown(all, "us-east-1", 2, 101)).toBe(true);
+  expect(toggle(all, "us-east-1", 2, 110)).toBe(all);
+  expect(isDown(toggle(all, "us-east-1", null, 130), "us-east-1", 1, 130)).toBe(
+    false,
+  );
 });
 
 test("going back in time and clicking forgets what came after", () => {
-  const later = toggle(toggle(NOTHING, 0, 0, 80), 1, null, 200);
-  expect(toggle(later, 0, 1, 100).breaks.map(({ at }) => at)).toEqual([
-    80, 100,
-  ]);
+  const later = toggle(
+    toggle(NOTHING, "us-east-1", 0, 80),
+    "us-west-2",
+    null,
+    200,
+  );
+  expect(toggle(later, "us-east-1", 1, 100).breaks.map(({ at }) => at)).toEqual(
+    [80, 100],
+  );
 });
 
 test("clicking twice in one moment changes nothing", () => {
-  const down = toggle(NOTHING, 0, 1, 80);
-  expect(toggle(down, 0, 1, 80.04).breaks).toEqual([]);
-  const back = toggle(down, 0, 1, 100.09);
+  const down = toggle(NOTHING, "us-east-1", 1, 80);
+  expect(toggle(down, "us-east-1", 1, 80.04).breaks).toEqual([]);
+  const back = toggle(down, "us-east-1", 1, 100.09);
   expect(back.breaks[0]?.until).toBe(100);
-  expect(toggle(back, 0, 1, 100.09)).toEqual(down);
-  const region = toggle(down, 0, null, 100);
-  expect(toggle(region, 0, null, 100.1)).toEqual(down);
+  expect(toggle(back, "us-east-1", 1, 100.09)).toEqual(down);
+  const region = toggle(down, "us-east-1", null, 100);
+  expect(toggle(region, "us-east-1", null, 100.1)).toEqual(down);
   // What the screen hands back after subtracting and adding the start again.
   const shown = (region.breaks.at(-1)?.at ?? 0) - 60 + 60;
-  expect(toggle(region, 0, null, shown)).toEqual(down);
+  expect(toggle(region, "us-east-1", null, shown)).toEqual(down);
 });
 
 test("a region or zone failure can be clicked back to life", () => {
-  expect(isDown(ownFrom("region"), 0, 2, 60)).toBe(true);
-  const back = toggle(ownFrom("region"), 0, null, 100);
+  expect(isDown(ownFrom("region", ["us-east-1"]), "us-east-1", 2, 60)).toBe(
+    true,
+  );
+  const back = toggle(ownFrom("region", ["us-east-1"]), "us-east-1", null, 100);
   const ended = play(back);
-  const never = play(ownFrom("region"));
+  const never = play(ownFrom("region", ["us-east-1"]));
   expect(ended.failed).toBeLessThan(never.failed);
 });
 
@@ -93,11 +107,16 @@ test("whatever is clicked, the simulation can run it", () => {
   const small = stack({}, { regions: [region("us-east-1", 2, 2)] });
   for (const id of ["target", "slow", "most", "surge", "certificate", "zone"]) {
     for (let run = 0; run < 3; run++) {
-      let own = ownFrom(id);
+      let own = ownFrom(id, ["us-east-1"]);
       let time = 60;
       for (let click = 0; click < 30; click++) {
         time = Math.max(60, Math.min(359, time + roll(30) / 2 - 2));
-        own = toggle(own, roll(2), [null, 0, 1, 2][roll(4)] ?? null, time);
+        own = toggle(
+          own,
+          MAINS[roll(2)] ?? "",
+          [null, 0, 1, 2][roll(4)] ?? null,
+          time,
+        );
         expect(isPossible(own)).toBe(true);
       }
       expect(own.breaks.length).toBeLessThanOrEqual(MOST_BREAKS);
@@ -114,13 +133,13 @@ const failedBefore = (result: Result, second: number) =>
 test.each(FAILURES.map(({ id }) => id))(
   "breaking something later does not change what %s already did",
   (id) => {
-    const base = ownFrom(id);
+    const base = ownFrom(id, ["us-east-1"]);
     const before = simulate(
       scenario({ duration: 360, failures: failuresFor(id, null, TWO) }),
       TWO,
       60_000,
     );
-    const after = play(toggle(base, 1, 1, 150));
+    const after = play(toggle(base, "us-west-2", 1, 150));
     // A request still open at the break can fail, and counts when it was sent.
     expect(failedBefore(after, 115)).toEqual(failedBefore(before, 115));
     expect(after.events.filter(({ at }) => at < 150)).toEqual(
@@ -129,16 +148,37 @@ test.each(FAILURES.map(({ id }) => id))(
   },
 );
 
-test("a stack without the place is not touched", () => {
-  const own = toggle(NOTHING, 1, null, 60);
-  const one = stack({}, { regions: [region("us-east-1", 3, 3)] });
-  expect(failuresFor(OWN, own, one)).toEqual([]);
-  expect(failuresFor(OWN, own, TWO)).toHaveLength(1);
+test("an outage reaches a place by name, and no stack that runs elsewhere", () => {
+  const own = toggle(NOTHING, "us-west-2", null, 60);
+  const here = stack({}, { regions: [region("us-west-2", 3, 3)] });
+  const elsewhere = stack({}, { regions: [region("us-east-1", 3, 3)] });
+  // It is the second region of one stack and the only region of the other.
+  expect(failuresFor(OWN, own, TWO)).toMatchObject([{ region: 1 }]);
+  expect(failuresFor(OWN, own, here)).toMatchObject([{ region: 0 }]);
+  const result = play(own, elsewhere);
+  expect(result.failed).toBe(0);
+  expect(result.timeToRecovery).toBe(0);
+  expect(stories(result, elsewhere, own)).toEqual([]);
+  // A zone that only a bigger stack has.
+  const third = toggle(NOTHING, "us-east-1", 2, 60);
+  expect(play(third, elsewhere).failed).toBe(0);
+  expect(play(third).failed).toBeGreaterThan(0);
+});
+
+test("stacks in different regions each lose their own main region", () => {
+  const own = ownFrom("region", MAINS);
+  expect(own.breaks.map(({ region: name }) => name)).toEqual(MAINS);
+  expect(isDown(toggle(own, "us-east-1", null, 90), "us-west-2", 0, 90)).toBe(
+    true,
+  );
+  expect(ownFrom("zone", ["us-east-1", "us-east-1"]).breaks).toHaveLength(1);
 });
 
 test("recovery is the longest of several outages", () => {
-  const once = play(toggle(NOTHING, 0, 0, 60)).timeToRecovery;
-  const twice = play(toggle(toggle(NOTHING, 0, 0, 60), 1, 1, 200));
+  const once = play(toggle(NOTHING, "us-east-1", 0, 60)).timeToRecovery;
+  const twice = play(
+    toggle(toggle(NOTHING, "us-east-1", 0, 60), "us-west-2", 1, 200),
+  );
   expect(twice.startsAt).toEqual([60, 200]);
   expect(twice.timeToRecovery).not.toBeNull();
   expect(twice.timeToRecovery).toBeGreaterThanOrEqual(once ?? 0);
@@ -146,7 +186,7 @@ test("recovery is the longest of several outages", () => {
 });
 
 test("the events say what was broken", () => {
-  const own = toggle(toggle(NOTHING, 0, 1, 70), 0, 1, 90);
+  const own = toggle(toggle(NOTHING, "us-east-1", 1, 70), "us-east-1", 1, 90);
   const texts = stories(play(own), TWO, own).map(({ at, text }) => [at, text]);
   expect(texts).toContainEqual([10, "us-east-1b goes down"]);
   expect(texts).toContainEqual([30, "us-east-1b comes back"]);
@@ -156,8 +196,11 @@ const after = (...actions: Parameters<typeof reduce>[1][]): State =>
   actions.reduce(reduce, INITIAL);
 const RUN = { do: "run" } as const;
 const END = { do: "end" } as const;
-const click = (time: number | null, zone: number | null = 0, at = 0) =>
-  ({ do: "break", region: at, zone, time }) as const;
+const click = (
+  time: number | null,
+  zone: number | null = 0,
+  at = "us-east-1",
+) => ({ do: "break", region: at, zone, time }) as const;
 
 test("before a run, a click adds a failure for Run to play first", () => {
   const ready = after(click(null));
@@ -171,7 +214,7 @@ test("before a run, a click adds a failure for Run to play first", () => {
 });
 
 test("during a run, a click carries on the same attempt from there", () => {
-  const state = after(RUN, click(40, 1, 1));
+  const state = after(RUN, click(40, 1, "us-west-2"));
   expect(state.ran).toBe(true);
   expect(state.shown?.cut).toBe(40);
   expect(state.shown?.plan).toBe(state.plan);
@@ -186,11 +229,16 @@ test("during a run, a click carries on the same attempt from there", () => {
 });
 
 test("after a run, a click keeps only what was down from the start", () => {
-  const state = after(RUN, click(40, 1, 1), END, click(null, 0, 1));
+  const state = after(
+    RUN,
+    click(40, 1, "us-west-2"),
+    END,
+    click(null, 0, "us-west-2"),
+  );
   expect(state.ran).toBe(false);
   expect(state.plan.own?.breaks).toEqual([
-    { region: 0, zone: null, at: 60, until: null },
-    { region: 1, zone: 0, at: 60, until: null },
+    { region: "us-east-1", zone: null, at: 60, until: null },
+    { region: "us-west-2", zone: 0, at: 60, until: null },
   ]);
   const second = reduce(reduce(state, RUN), END);
   expect(second.attempts).toHaveLength(2);
@@ -213,7 +261,9 @@ test("an example or an attempt without breaks has none to test", () => {
 test("every zone the form can make can be broken", () => {
   const on = buildStack({ ...DEFAULT_SETUP, zones: 3 });
   for (let zone = 0; zone < 3; zone++) {
-    expect(failuresFor(OWN, toggle(NOTHING, 0, zone, 60), on)).toHaveLength(1);
+    expect(
+      failuresFor(OWN, toggle(NOTHING, "us-east-1", zone, 60), on),
+    ).toHaveLength(1);
   }
 });
 
@@ -253,8 +303,13 @@ const dns = (own: Own) =>
     .map(({ kind, at }) => [kind, Math.floor(at)]);
 
 test("a zone is back in DNS once its region is", () => {
-  const zone = toggle(NOTHING, 0, 0, 60);
-  const all = toggle(toggle(zone, 0, null, 100), 0, null, 160);
+  const zone = toggle(NOTHING, "us-east-1", 0, 60);
+  const all = toggle(
+    toggle(zone, "us-east-1", null, 100),
+    "us-east-1",
+    null,
+    160,
+  );
   // Its targets still have to pass their health checks first.
   expect(dns(all)).toEqual([
     ["recordWithdrawn", 90],
@@ -264,7 +319,7 @@ test("a zone is back in DNS once its region is", () => {
 
 test("a zone that fails twice leaves DNS after the second failure", () => {
   const twice = [60, 80, 85].reduce(
-    (own, time) => toggle(own, 0, 0, time),
+    (own, time) => toggle(own, "us-east-1", 0, time),
     NOTHING,
   );
   expect(dns(twice)).toEqual([["recordWithdrawn", 115]]);
@@ -284,8 +339,8 @@ test("a failure that does no harm has nothing to recover from", () => {
 });
 
 test("what was broken reads as one line, with the failure under it", () => {
-  const own = toggle(ownFrom("most"), 0, 1, 100);
-  expect(sequence(own, TWO)).toBe(
+  const own = toggle(ownFrom("most", ["us-east-1"]), "us-east-1", 1, 100);
+  expect(sequence(own)).toBe(
     "+0s Most targets fail, +40s us-east-1b goes down",
   );
 });

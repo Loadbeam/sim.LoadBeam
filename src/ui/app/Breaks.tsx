@@ -2,12 +2,12 @@ import { type RefObject, useCallback, useSyncExternalStore } from "react";
 import { STAYS_RECOVERED_FOR } from "../../engine/measure.ts";
 import type { Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { isDown, type Own, placeIn } from "../../scenarios/own.ts";
+import { isDown, type Own, placeName } from "../../scenarios/own.ts";
 import { LAST } from "./draw-track.ts";
 import type { Playback } from "./playback.ts";
 
 export type OnBreak = (
-  region: number,
+  region: string,
   zone: number | null,
   time: number | null,
 ) => void;
@@ -24,9 +24,12 @@ interface Props {
   onBreak: OnBreak;
 }
 
-/** A button over each region and zone in the diagram, to take it down. */
+/**
+ * A button over each region and zone in the diagram, to take it down in every
+ * stack that runs there.
+ */
 export function Breaks({ list, stack, now, next, playback, onBreak }: Props) {
-  const places = stack.regions.flatMap(({ zones }, region) => [
+  const places = stack.regions.flatMap(({ name: region, zones }) => [
     { region, zone: null },
     ...zones.map((_, zone) => ({ region, zone })),
   ]);
@@ -61,7 +64,7 @@ export function Breaks({ list, stack, now, next, playback, onBreak }: Props) {
   return (
     <div ref={list} className="breaks">
       {places.map(({ region, zone }, i) => {
-        const name = placeIn(stack, region, zone);
+        const name = placeName(region, zone);
         const isOff = down[i] === "1";
         const under = zone !== null && down[i - zone - 1] === "1";
         return (
