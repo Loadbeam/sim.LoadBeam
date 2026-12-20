@@ -219,19 +219,19 @@ const CUSTOM = { do: "tick", failure: OWN } as const;
 /** Custom alone, with the example's failure unticked. */
 const ALONE = [{ do: "tick", failure: "region" }, CUSTOM] as const;
 
-test("only Custom can be clicked, and it plays first", () => {
+test("only Custom can be clicked, and it plays alone", () => {
   expect(after(click(null))).toEqual(INITIAL);
   const ready = after(CUSTOM, click(null));
   expect(ready.ran).toBe(false);
-  expect(ready.ticked).toEqual(["region", OWN]);
+  expect(ready.ticked).toEqual([OWN]);
   expect(reduce(ready, RUN).shown?.failure).toBe(OWN);
   const undone = reduce(ready, click(null, 0, "us-east-1", null));
   expect(undone.plan).toEqual(INITIAL.plan);
   // Custom stays ticked, with nothing broken yet.
-  expect(undone.ticked).toEqual(["region", OWN]);
-  // While a listed failure plays, clicks change nothing.
-  const playing = after(CUSTOM, RUN);
-  expect(playing.shown?.failure).toBe("region");
+  expect(undone.ticked).toEqual([OWN]);
+  // While a built-in simulation plays, clicks change nothing.
+  const playing = after(RUN);
+  expect(playing.shown?.failure).toBe("target");
   expect(reduce(playing, click(40, 1))).toBe(playing);
 });
 test("during a run, a click carries on the same attempt from there", () => {
@@ -289,11 +289,12 @@ test("every zone the form can make can be broken", () => {
 
 test("loading the example on screen again drops what was broken", () => {
   const [example] = EXAMPLES;
-  const state = after(RUN, END, click(null), {
+  const state = after(CUSTOM, click(null), RUN, END, {
     do: "example",
     id: example?.id ?? "",
   });
-  expect(state.ran).toBe(true);
+  expect(state.plan.own).toBeNull();
+  // The example teaches one simulation, so that one is ticked.
   expect(state.ticked).toEqual(["region"]);
 });
 
@@ -314,10 +315,9 @@ test("reset keeps only the stacks", () => {
   expect(fresh).toEqual({
     ...INITIAL,
     plan: { ...busy.plan, own: null },
-    ticked: [],
   });
   expect(fresh.plan.proposed.targetsPerZone).toBe(7);
-  // Then anything can be ticked and run, Custom too.
+  // Every built-in simulation is ticked again, and Custom can be instead.
   expect(reduce(reduce(fresh, CUSTOM), RUN).shown?.failure).toBe(OWN);
 });
 

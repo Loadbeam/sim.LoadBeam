@@ -134,10 +134,12 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
 });
 
 const [first] = EXAMPLES as [Example];
+/** Every built-in simulation, which is what a fresh page tests. */
+const BUILT_IN = listed().filter((id) => id !== OWN);
 export const INITIAL: State = {
   plan: planOf(first, DEFAULT_LOAD, { recovery: 60, availability: 0.999 }),
-  ticked: [first.failure],
-  failure: first.failure,
+  ticked: BUILT_IN,
+  failure: BUILT_IN[0] as string,
   ran: false,
   dragFrom: null,
   shown: null,
@@ -344,18 +346,23 @@ export function reduce(state: State, action: Action): State {
     case "tick": {
       const { failure } = action;
       const on = !state.ticked.includes(failure);
+      // Custom runs alone: ticking it unticks the rest, and the other way round.
+      const alone = (id: string) => (failure === OWN) !== (id === OWN);
       const ticked = listed(plan.own).filter((id) =>
-        id === failure ? on : state.ticked.includes(id),
+        id === failure
+          ? on
+          : on && alone(id)
+            ? false
+            : state.ticked.includes(id),
       );
       if (state.ran) return { ...state, ticked };
       return { ...state, ticked, failure: firstOf(state.failure, ticked) };
     }
     case "tickAll": {
-      const all = listed(plan.own);
-      return {
-        ...state,
-        ticked: state.ticked.length === all.length ? [] : all,
-      };
+      const all = state.ticked.length === BUILT_IN.length;
+      const ticked = all ? [] : BUILT_IN;
+      if (state.ran) return { ...state, ticked };
+      return { ...state, ticked, failure: firstOf(state.failure, ticked) };
     }
     case "watch": {
       const { failure } = action;
@@ -416,7 +423,6 @@ export function reduce(state: State, action: Action): State {
       return {
         ...INITIAL,
         plan: { ...plan, own: null },
-        ticked: [],
         panel: state.panel,
       };
     case "panel":

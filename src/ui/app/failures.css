@@ -51,6 +51,11 @@
   cursor: pointer;
 }
 
+/* Not part of the run while Custom runs alone. Still a choice to switch back. */
+.tick.idle {
+  color: var(--quiet);
+}
+
 .tick.all {
   margin-top: 4px;
 }

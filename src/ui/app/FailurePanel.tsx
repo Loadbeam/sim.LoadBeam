@@ -38,6 +38,8 @@ interface Props {
 export function FailurePanel(props: Props) {
   const { selected, ticked, done, ran, stale, results, verdicts } = props;
   const { listed, playback, dispatch } = props;
+  const builtIn = listed.filter((id) => id !== OWN);
+  const alone = ticked.includes(OWN);
   const inRun = listed.filter((id) => ticked.includes(id) || done.includes(id));
   const now = useRef<HTMLLIElement>(null);
   // As one failure follows another, the list keeps up.
@@ -57,15 +59,15 @@ export function FailurePanel(props: Props) {
       <p className="quiet">
         {stale
           ? "From the last run. Press Run to test the new settings."
-          : "Tick what to test. They run one after another. To break things yourself, tick Custom and click a target, zone or region in the diagram."}
+          : "Tick what to test. They run one after another. To break things yourself, tick Custom, which runs alone, and click a target, zone or region in the diagram."}
       </p>
       <label className="tick all">
         <input
           type="checkbox"
-          checked={ticked.length === listed.length}
+          checked={builtIn.every((id) => ticked.includes(id))}
           onChange={() => dispatch({ do: "tickAll" })}
         />
-        Test all {listed.length}
+        Test all {builtIn.length}
       </label>
       <ul>
         {listed.map((id) => {
@@ -84,7 +86,7 @@ export function FailurePanel(props: Props) {
               }
             >
               <div className="row">
-                <label className="tick">
+                <label className={alone && id !== OWN ? "tick idle" : "tick"}>
                   <input
                     type="checkbox"
                     checked={ticked.includes(id)}

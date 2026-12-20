@@ -166,7 +166,7 @@ test("the diagram changes nothing until Custom is ticked", async ({ page }) => {
   await expect(zone).toHaveAttribute("aria-disabled", "false");
 });
 
-test("reset clears the run, the ticks and what broke, but not the stacks", async ({
+test("reset clears the run and what broke, and ticks every built-in again", async ({
   page,
 }) => {
   await page.goto("/app/");
@@ -183,7 +183,7 @@ test("reset clears the run, the ticks and what broke, but not the stacks", async
   await expect(run(page)).toBeVisible();
   await expect(page.locator(".attempts li")).toHaveCount(0);
   await panel(page, "Simulations");
-  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(page.getByLabel("Test all 7")).toBeChecked();
   await panel(page, "Stacks");
   await expect(count).toHaveValue("7");
   await panel(page, "Live");

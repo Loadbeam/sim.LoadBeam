@@ -297,7 +297,8 @@ one. One button says Run, or Pause while playing, and Run carries on after a pau
 if nothing changed. The timeline fills in as the clock moves. When it ends, or is
 skipped, one sentence states the finding from the results, never from fixed text.
 Reset clears everything except the stacks, the customers and the goal: the run,
-the attempts, what is ticked and what was broken in Custom.
+the attempts and what was broken in Custom. What is ticked goes back to every
+built-in simulation.
 
 **Tune.**
 
@@ -313,7 +314,9 @@ the attempts, what is ticked and what was broken in Custom.
 5. Each run is saved as an attempt with its score and monthly cost. Selecting one
    restores it and its result.
 6. The last simulation in the list, Custom, is the one that clicks in a diagram
-   change. With it unticked, or while another simulation plays, the diagram says to
+   change. It runs alone: ticking it unticks the others, and ticking another unticks
+   it. "Test all" ticks every other simulation, as a fresh page and Reset do. With
+   it unticked, or while another simulation plays, the diagram says to
    tick Custom and changes nothing. Ticked, with nothing broken, it is normal traffic.
    Clicking a region in a diagram takes it down, and clicking again brings it back.
    Clicking a zone opens a menu beside it: zone outage, partial outage, network
