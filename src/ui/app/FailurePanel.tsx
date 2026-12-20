@@ -57,7 +57,7 @@ export function FailurePanel(props: Props) {
       <p className="quiet">
         {stale
           ? "From the last run. Press Run to test the new settings."
-          : "Tick what to test, or click a target, zone or region in the diagram. They run one after another."}
+          : "Tick what to test. They run one after another. To break things yourself, tick Custom and click a target, zone or region in the diagram."}
       </p>
       <label className="tick all">
         <input
@@ -77,7 +77,11 @@ export function FailurePanel(props: Props) {
             <li
               key={id}
               ref={id === selected ? now : undefined}
-              className={id === selected ? "now" : undefined}
+              className={
+                id === selected && (ticked.includes(id) || tested)
+                  ? "now"
+                  : undefined
+              }
             >
               <div className="row">
                 <label className="tick">
@@ -88,7 +92,12 @@ export function FailurePanel(props: Props) {
                   />
                   {label}
                 </label>
-                {id === OWN && <p className="state quiet">{props.broken}</p>}
+                {id === OWN && (
+                  <p className="state quiet">
+                    {props.broken ||
+                      "Nothing broken yet. Tick it, then click the diagram, before or during a run."}
+                  </p>
+                )}
                 {waiting && (
                   <p className="state quiet">
                     {id === selected ? (

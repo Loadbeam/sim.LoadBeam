@@ -416,8 +416,9 @@ test("nothing shows a result until the run has played to its end", async ({
   await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
 
   // A change leaves the last run where it stopped, and says that is what it is.
-  await page.getByRole("button", { name: "Back to the start" }).click();
+  await time.press("Home");
   for (let i = 0; i < 2; i++) await time.press("PageUp");
+  for (let i = 0; i < 4; i++) await time.press("ArrowRight");
   await expect(time).toHaveAttribute("aria-valuetext", "+50s");
   const seen = await status.innerText();
   const score = await page.locator(".score").last().textContent();
@@ -540,11 +541,12 @@ test("with reduced motion every ticked failure shows its result at once", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/app/");
   await show(page, "Simulations");
-  await page.getByLabel("Test all 7").check();
+  await page.getByLabel("Test all 8").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await show(page, "Simulations");
-  await expect(page.locator(".score")).toHaveCount(14, { timeout: 20_000 });
-  await expect(page.locator(".attempts")).toContainText("2 of 7");
+  await expect(page.locator(".score")).toHaveCount(16, { timeout: 20_000 });
+  // Custom with nothing broken meets the goal too.
+  await expect(page.locator(".attempts")).toContainText("3 of 8");
 });
 
 test("a lone result plays again when it is chosen", async ({ page }) => {
@@ -564,7 +566,7 @@ test("dragging to the end finishes one failure, not all of them", async ({
 }) => {
   await page.goto("/app/");
   await show(page, "Simulations");
-  await page.getByLabel("Test all 7").check();
+  await page.getByLabel("Test all 8").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await show(page, "Simulations");
   // Every answer is in by now, so the next failure could start at once.
@@ -583,7 +585,7 @@ test("dragging to the end finishes one failure, not all of them", async ({
   }
   await page.mouse.up();
   await expect(page.locator(".score")).toHaveCount(2);
-  await expect(page.locator(".finding")).toContainText("2 of 7");
+  await expect(page.locator(".finding")).toContainText("2 of 8");
 });
 
 test("no result shows for a moment as one failure follows another", async ({

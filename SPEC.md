@@ -296,6 +296,8 @@ stays on screen where it stopped, marked as the last run, until Run starts a new
 one. One button says Run, or Pause while playing, and Run carries on after a pause
 if nothing changed. The timeline fills in as the clock moves. When it ends, or is
 skipped, one sentence states the finding from the results, never from fixed text.
+Reset clears everything except the stacks, the customers and the goal: the run,
+the attempts, what is ticked and what was broken in Custom.
 
 **Tune.**
 
@@ -310,7 +312,10 @@ skipped, one sentence states the finding from the results, never from fixed text
    simulating, so it always works in the model. If none works, it says so.
 5. Each run is saved as an attempt with its score and monthly cost. Selecting one
    restores it and its result.
-6. Clicking a region in a diagram takes it down, and clicking again brings it back.
+6. The last simulation in the list, Custom, is the one that clicks in a diagram
+   change. With it unticked, or while another simulation plays, the diagram says to
+   tick Custom and changes nothing. Ticked, with nothing broken, it is normal traffic.
+   Clicking a region in a diagram takes it down, and clicking again brings it back.
    Clicking a zone opens a menu beside it: zone outage, partial outage, network
    impairment, no capacity, and back to normal. One of them holds at a time. They
    reach every stack that runs there, as a real outage would. A stack in another

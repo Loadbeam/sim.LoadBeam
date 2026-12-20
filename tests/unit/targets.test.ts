@@ -217,19 +217,22 @@ test("what was done reads as one line, and each stack tells its own part", () =>
 const after = (...actions: Parameters<typeof reduce>[1][]): State =>
   actions.reduce(reduce, INITIAL);
 const RUN = { do: "run" } as const;
+const CUSTOM = { do: "tick", failure: OWN } as const;
+const ALONE = [{ do: "tick", failure: "region" }, CUSTOM] as const;
 const click = (deed: Deed, time: number | null) =>
   ({ do: "act", hit: hit(deed), time }) as const;
 
 test("before a run, an action waits for Run, and leaving it alone undoes it", () => {
-  const ready = after(click("stop", null));
+  const ready = after(CUSTOM, click("stop", null));
   expect(ready.ran).toBe(false);
   expect(ready.ticked).toContain(OWN);
   expect(reduce(ready, RUN).shown?.failure).toBe(OWN);
   expect(reduce(ready, click("ok", null)).plan).toEqual(INITIAL.plan);
+  expect(after(click("stop", null))).toEqual(INITIAL);
 });
 
 test("during a run, an action carries on from that moment", () => {
-  const state = after(RUN, click("restart", 40));
+  const state = after(...ALONE, RUN, click("restart", 40));
   expect(state.ran).toBe(true);
   expect(state.shown?.cut).toBe(40);
   expect(state.plan.own?.hits).toEqual([{ ...hit("restart"), at: 100 }]);
@@ -237,7 +240,7 @@ test("during a run, an action carries on from that moment", () => {
 });
 
 test("the last 30 s and the lead-in are closed", () => {
-  const ran = after(RUN);
+  const ran = after(...ALONE, RUN);
   expect(reduce(ran, click("stop", 271))).toBe(ran);
   expect(reduce(ran, click("stop", -5))).toBe(ran);
   expect(reduce(ran, click("stop", 270))).not.toBe(ran);

@@ -186,7 +186,7 @@ test("ticked failures play in turn, and each one ends on its own", () => {
 
 test("the tick boxes choose what runs", () => {
   const everything = after({ do: "tickAll" });
-  expect(everything.ticked).toEqual(FAILURES.map(({ id }) => id));
+  expect(everything.ticked).toEqual([...FAILURES.map(({ id }) => id), "own"]);
   expect(everything.failure).toBe("region");
   expect(reduce(everything, { do: "tickAll" }).ticked).toEqual([]);
   const none = after(tick("region"));

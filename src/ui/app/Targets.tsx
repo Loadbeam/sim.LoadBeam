@@ -31,6 +31,8 @@ interface Props {
   /** What will be done as the next run starts. */
   planned: Own | null;
   playback: Playback;
+  /** Whether a click can change the run on screen, or the next one. */
+  can: { now: boolean; next: boolean };
   onAct: (place: Place, deed: Deed, time: number | null) => void;
 }
 
@@ -73,7 +75,7 @@ const LEAVE = { name: "Leave it running", does: "Nothing happens to it" };
 
 /** A button over each target in the diagram, which opens what can be done. */
 export function Targets(props: Props) {
-  const { list, stackName, now, next, planned, playback, onAct } = props;
+  const { list, stackName, now, next, planned, playback, onAct, can } = props;
   const [open, setOpen] = useState<Opened | null>(null);
   const read = (subjects: readonly Subject[], time: number) =>
     subjects.map(({ at, lost, startable }) => {
@@ -97,6 +99,7 @@ export function Targets(props: Props) {
   });
   const [when, ...all] = state.split(" ");
   const live = when !== "next";
+  const locked = !(live ? can.now : can.next);
   const conditions = all.map((text) => {
     const [machine, ...more] = text.split("+");
     return {
@@ -132,7 +135,10 @@ export function Targets(props: Props) {
           const plan = live || normal ? "" : " in the next run";
           const name = targetName(place);
           const isOff =
-            when === "shut" || lost || (live && machine === "terminated");
+            when === "shut" ||
+            locked ||
+            lost ||
+            (live && machine === "terminated");
           return (
             <button
               key={name}
@@ -144,7 +150,7 @@ export function Targets(props: Props) {
               aria-disabled={isOff}
               aria-haspopup="true"
               aria-expanded={i === open?.button}
-              aria-label={`${capital(name)}, ${how}${plan}. Actions`}
+              aria-label={`${capital(name)}, ${how}${plan}${locked ? ". Tick Custom to change it" : ". Actions"}`}
               onClick={() => !isOff && setOpen({ button: i })}
             />
           );

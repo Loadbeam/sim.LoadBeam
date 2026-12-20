@@ -7,7 +7,6 @@ import {
   type Break,
   FAULTS,
   isPossible,
-  listed,
   MOST_BREAKS,
   OWN,
   type Own,
@@ -336,9 +335,6 @@ export function decodeLink(hash: string): Opened | null {
     throw new BadLink(
       "This link is not valid: the failure on screen was not tested.",
     );
-  }
-  if (!read.tests.every((id) => listed(read.own).includes(id))) {
-    throw new BadLink("This link is not valid: it does not say what broke.");
   }
   return read;
 }

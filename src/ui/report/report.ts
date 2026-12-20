@@ -240,7 +240,10 @@ export function buildReport(input: ReportInput): string {
   const { load, goal, failure, own } = shared;
   const under = playsAs(failure, own);
   const tested = listed(own).filter((id) => shared.tests.includes(id));
-  const untested = listed(own).filter((id) => !tested.includes(id));
+  // Custom with nothing broken was never something to test.
+  const untested = listed(own).filter(
+    (id) => !tested.includes(id) && (id !== OWN || own !== null),
+  );
   const of = (side: Side, id: string) => {
     const result = results[side][id];
     const verdict = verdicts[side][id];

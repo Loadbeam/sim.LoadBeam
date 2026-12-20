@@ -22,6 +22,17 @@ const choose = (page: Page, name: string) =>
     .locator(".deeds:popover-open")
     .getByRole("button", { name: new RegExp(`^${name}`) })
     .click();
+/** Ticks Custom, the one simulation that clicks change. */
+const custom = async (page: Page, alone = true) => {
+  await panel(page, "Simulations");
+  await page.getByRole("checkbox", { name: "Custom", exact: true }).check();
+  if (alone) {
+    await page
+      .getByRole("checkbox", { name: "Lose the main region" })
+      .uncheck();
+  }
+  await panel(page, "Live");
+};
 const run = (page: Page) =>
   page.getByRole("button", { name: "Run", exact: true });
 const skip = (page: Page) =>
@@ -31,21 +42,20 @@ test("a zone clicked before a run breaks on both stacks when it runs", async ({
   page,
 }) => {
   await page.goto("/app/");
+  await custom(page, false);
   await zoneOf(page, "Today", "us-east-1b").click();
   await choose(page, "Zone outage");
   for (const side of ["Today", "Proposed"] as const) {
     const zone = zoneOf(page, side, "us-east-1b");
     await expect(zone).toHaveAccessibleName(/down in the next run/);
   }
-  await expect(page.locator(".finding")).toContainText(
-    "What you broke is up first",
-  );
+  await expect(page.locator(".finding")).toContainText("Custom is up first");
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await skip(page).click();
   await panel(page, "Simulations");
   await expect(
-    page.getByRole("button", { name: /^Watch What you broke/ }),
+    page.getByRole("button", { name: /^Watch Custom/ }),
   ).toContainText(/Recovers|Under 1%|Did not/);
 });
 
@@ -53,27 +63,25 @@ test("clicking during a run carries on from there, and again brings it back", as
   page,
 }) => {
   await page.goto("/app/");
+  await custom(page);
   await run(page).click();
   const region = pane(page, "Proposed").getByRole("button", {
     name: "Break us-east-1",
     exact: true,
   });
-  // The example loses this region, so a click brings it back.
-  await expect(region).toHaveAttribute("aria-pressed", "true");
+  await expect(region).toHaveAttribute("aria-pressed", "false");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   const now = async () => Number(await time.getAttribute("aria-valuenow"));
   await expect.poll(now).toBeGreaterThan(20);
   const before = await now();
   await region.click();
-  await expect(region).toHaveAttribute("aria-pressed", "false");
+  await expect(region).toHaveAttribute("aria-pressed", "true");
   expect(await now()).toBeGreaterThanOrEqual(before);
-  await expect(page.locator(".finding")).toContainText(
-    "What you broke is running",
-  );
+  await expect(page.locator(".finding")).toContainText("Custom is running");
   await expect.poll(now).toBeGreaterThan(before + 20);
   await region.focus();
   await page.keyboard.press("Enter");
-  await expect(region).toHaveAttribute("aria-pressed", "true");
+  await expect(region).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".attempts li")).toHaveCount(1);
   await expect.poll(now).toBeGreaterThan(before + 40);
   await skip(page).click();
@@ -95,6 +103,7 @@ test("clicking during a run carries on from there, and again brings it back", as
 
 test("a paused run stays paused where something broke", async ({ page }) => {
   await page.goto("/app/");
+  await custom(page);
   await run(page).click();
   const time = page.getByRole("slider", { name: "Time since the failure" });
   const now = async () => Number(await time.getAttribute("aria-valuenow"));
@@ -116,21 +125,17 @@ test("with reduced motion a break during a run shows its result at once", async 
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/app/");
+  await custom(page);
   await run(page).click();
   await expect(page.locator(".finding")).toContainText(/Proposed .*\./);
   await zoneOf(page, "Proposed", "us-west-2a").click();
   await choose(page, "Zone outage");
-  await expect(page.getByText("What you broke").first()).toBeAttached();
   await expect(page.locator(".finding strong")).toBeVisible();
 });
 
-test("the report says what was broken and what was already failing", async ({
-  page,
-}) => {
+test("the report says what was broken, and when", async ({ page }) => {
   await page.goto("/app/");
-  await panel(page, "Simulations");
-  await page.getByRole("checkbox", { name: "Lose the main region" }).uncheck();
-  await page.getByRole("checkbox", { name: "Most targets fail" }).check();
+  await custom(page);
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   const time = page.getByRole("slider", { name: "Time since the failure" });
@@ -147,7 +152,44 @@ test("the report says what was broken and what was already failing", async ({
     page.getByRole("button", { name: "Download report" }).click(),
   ]);
   const report = await readFile(await file.path(), "utf8");
-  expect(report).toMatch(/\+0s Most targets fail, \+\d+s us-east-1b goes down/);
+  expect(report).toMatch(/<h3>Custom<\/h3><p>\+\d+s us-east-1b goes down/);
+});
+
+test("the diagram changes nothing until Custom is ticked", async ({ page }) => {
+  await page.goto("/app/");
+  const zone = zoneOf(page, "Today", "us-east-1b");
+  await expect(zone).toHaveAccessibleName(/Tick Custom to change it/);
+  await expect(zone).toHaveAttribute("aria-disabled", "true");
+  await zone.click({ force: true });
+  await expect(page.locator(".deeds:popover-open")).toHaveCount(0);
+  await custom(page, false);
+  await expect(zone).toHaveAttribute("aria-disabled", "false");
+});
+
+test("reset clears the run, the ticks and what broke, but not the stacks", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await panel(page, "Stacks");
+  const count = page.getByLabel("Targets per zone, Proposed");
+  await count.fill("7");
+  await count.press("Enter");
+  await custom(page, false);
+  await zoneOf(page, "Today", "us-east-1b").click();
+  await choose(page, "Zone outage");
+  await run(page).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  await page.getByRole("button", { name: /^Reset/ }).click();
+  await expect(run(page)).toBeVisible();
+  await expect(page.locator(".attempts li")).toHaveCount(0);
+  await panel(page, "Simulations");
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await panel(page, "Stacks");
+  await expect(count).toHaveValue("7");
+  await panel(page, "Live");
+  await expect(zoneOf(page, "Today", "us-east-1b")).toHaveAccessibleName(
+    /running\. Tick Custom/,
+  );
 });
 
 test("a zone breaks only in stacks that run in its region", async ({
@@ -158,7 +200,7 @@ test("a zone breaks only in stacks that run in its region", async ({
   await page
     .getByLabel("Main region, Proposed")
     .selectOption({ label: "ca-central-1" });
-  await panel(page, "Live");
+  await custom(page);
   const zone = zoneOf(page, "Proposed", "ca-central-1b");
   await zone.click();
   await choose(page, "Zone outage");
@@ -168,7 +210,7 @@ test("a zone breaks only in stacks that run in its region", async ({
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await skip(page).click();
   await panel(page, "Simulations");
-  const row = page.getByRole("button", { name: /^Watch What you broke/ });
+  const row = page.getByRole("button", { name: /^Watch Custom/ });
   await expect(row).toContainText(/Today.*No failed requests.*Proposed/);
 });
 
@@ -185,8 +227,7 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   await count.fill("8");
   await count.press("Enter");
   await panel(page, "Simulations");
-  await page.getByRole("checkbox", { name: "Lose the main region" }).uncheck();
-  await panel(page, "Live");
+  await custom(page);
   const today = zoneOf(page, "Today", "us-east-1a");
   const proposed = zoneOf(page, "Proposed", "us-east-1a");
   await today.focus();
@@ -224,6 +265,6 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   await skip(page).click();
   await panel(page, "Simulations");
   await expect(
-    page.getByRole("button", { name: /^Watch What you broke/ }),
+    page.getByRole("button", { name: /^Watch Custom/ }),
   ).toContainText(/Today.*Did not recover.*Proposed.*Recovers/);
 });

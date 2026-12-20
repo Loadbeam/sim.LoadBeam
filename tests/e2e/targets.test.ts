@@ -6,11 +6,24 @@ const pane = (page: Page, name: "Today" | "Proposed") =>
     has: page.getByRole("heading", { name, exact: true }),
   });
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 1120;
-const panel = (page: Page, name: string) =>
-  page
+const panel = async (page: Page, name: string) => {
+  if (!isPhone(page)) return;
+  await page
     .getByRole("navigation", { name: "Panels" })
     .getByRole("button", { name })
     .click();
+};
+/** Ticks Custom, the one simulation that clicks change. */
+const custom = async (page: Page, alone = true) => {
+  await panel(page, "Simulations");
+  await page.getByRole("checkbox", { name: "Custom", exact: true }).check();
+  if (alone) {
+    await page
+      .getByRole("checkbox", { name: "Lose the main region" })
+      .uncheck();
+  }
+  await panel(page, "Live");
+};
 const run = (page: Page) =>
   page.getByRole("button", { name: "Run", exact: true });
 const expand = (page: Page, name: "Today" | "Proposed") =>
@@ -25,6 +38,7 @@ test("a target planned from the keyboard is shut down in one stack only", async 
   page,
 }) => {
   await page.goto("/app/");
+  await custom(page, false);
   await expand(page, "Today");
   const one = target(page, "Today", "Target 2 in us-east-1a");
   await one.focus();
@@ -46,8 +60,8 @@ test("a target planned from the keyboard is shut down in one stack only", async 
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await page.getByRole("button", { name: "Skip to the result" }).click();
-  if (isPhone(page)) await panel(page, "Simulations");
-  await page.getByRole("button", { name: /^Watch What you broke/ }).click();
+  await panel(page, "Simulations");
+  await page.getByRole("button", { name: /^Watch Custom/ }).click();
   await page.getByRole("tab", { name: "Events" }).click();
   await expect(page.getByRole("tabpanel")).toContainText(
     "Target 2 in us-east-1a shuts down",
@@ -56,6 +70,7 @@ test("a target planned from the keyboard is shut down in one stack only", async 
 
 test("during a run a target is drained and put back", async ({ page }) => {
   await page.goto("/app/");
+  await custom(page);
   await expand(page, "Proposed");
   await run(page).click();
   const one = target(page, "Proposed", "Target 1 in us-west-2b");
@@ -67,9 +82,7 @@ test("during a run a target is drained and put back", async ({ page }) => {
   await one.click();
   await deed("Drain").click();
   await expect(one).toHaveAccessibleName(/running, drained/);
-  await expect(page.locator(".finding")).toContainText(
-    "What you broke is running",
-  );
+  await expect(page.locator(".finding")).toContainText("Custom is running");
   await one.click();
   await deed("Put back").click();
   await expect(one).toHaveAccessibleName(/running\./);
@@ -98,14 +111,15 @@ test("an expanded stack leaves the other one's state in view", async ({
 
 test("targets too thin to click leave only their zones", async ({ page }) => {
   await page.goto("/app/");
+  await custom(page, false);
   await expand(page, "Today");
   const targets = pane(page, "Today").locator(".targets button");
   await expect(targets).toHaveCount(8);
-  if (isPhone(page)) await panel(page, "Stacks");
+  await panel(page, "Stacks");
   const count = page.getByLabel("Targets per zone, Today");
   await count.fill("30");
   await count.press("Enter");
-  if (isPhone(page)) await panel(page, "Live");
+  await panel(page, "Live");
   await expect(targets).toHaveCount(0);
   const zone = pane(page, "Today").getByRole("button", {
     name: /^Zone us-east-1b\b/,
@@ -119,6 +133,7 @@ test("targets too thin to click leave only their zones", async ({ page }) => {
 
 test("the target menu and its buttons are accessible", async ({ page }) => {
   await page.goto("/app/");
+  await custom(page, false);
   await expand(page, "Proposed");
   await target(page, "Proposed", "Target 1 in us-east-1a").click();
   await expect(page.locator(".deeds:popover-open")).toBeVisible();

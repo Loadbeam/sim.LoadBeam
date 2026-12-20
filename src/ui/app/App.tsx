@@ -32,6 +32,7 @@ import { Playback } from "./playback.ts";
 import { STACK_NAMES, StackPanel } from "./StackPanel.tsx";
 import {
   type Attempt,
+  canClick,
   INITIAL,
   nextOf,
   openedState,
@@ -255,6 +256,7 @@ export function App() {
     today: buildStack(plan.today),
     proposed: buildStack(plan.proposed),
   };
+  const can = { now: canClick(state, true), next: canClick(state, false) };
   const perDot = dotFor(peak);
   const onStage = useMemo(
     () =>
@@ -381,6 +383,7 @@ export function App() {
                 dispatch({ do: "act", hit: { ...place, side, deed }, time })
               }
               side={side}
+              can={can}
               perDot={perDot}
               size={
                 large === null ? "half" : large === side ? "large" : "strip"

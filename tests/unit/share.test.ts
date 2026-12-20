@@ -130,6 +130,11 @@ const hitsLink = (...hits: unknown[]) =>
 const odd = (i: number, part: string | number) =>
   hitsLink(ACTION.with(i, part));
 
+test("a link can test Custom with nothing broken", () => {
+  const link = linkOf(full({ tests: ["region", "own"] }));
+  expect(decodeLink(link)?.tests).toEqual(["region", "own"]);
+});
+
 test("a link has room for the most that can be done", () => {
   const hits = Array.from({ length: MOST_BREAKS }, (_, i) => ({
     side: "proposed" as const,
@@ -236,11 +241,6 @@ test.each<[string, string, string]>([
     "too many actions",
     hitsLink(...Array(MOST_BREAKS + 1).fill(ACTION)),
     `a list of up to ${MOST_BREAKS}`,
-  ],
-  [
-    "a test of breaks that are missing",
-    linkOf(full({ tests: ["region", "own"] })),
-    "does not say what broke",
   ],
   ["no failures", linkOf(full({ tests: [] })), "must be a list of failures"],
   [

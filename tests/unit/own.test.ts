@@ -215,34 +215,42 @@ const click = (
   what: Fault | null = "out",
 ) => ({ do: "break", region: at, zone, what, time }) as const;
 
-test("before a run, a click adds a failure for Run to play first", () => {
-  const ready = after(click(null));
+const CUSTOM = { do: "tick", failure: OWN } as const;
+/** Custom alone, with the example's failure unticked. */
+const ALONE = [{ do: "tick", failure: "region" }, CUSTOM] as const;
+
+test("only Custom can be clicked, and it plays first", () => {
+  expect(after(click(null))).toEqual(INITIAL);
+  const ready = after(CUSTOM, click(null));
   expect(ready.ran).toBe(false);
   expect(ready.ticked).toEqual(["region", OWN]);
   expect(reduce(ready, RUN).shown?.failure).toBe(OWN);
   const undone = reduce(ready, click(null, 0, "us-east-1", null));
   expect(undone.plan).toEqual(INITIAL.plan);
-  expect(undone.ticked).toEqual(["region"]);
-  expect(undone.failure).toBe("region");
+  // Custom stays ticked, with nothing broken yet.
+  expect(undone.ticked).toEqual(["region", OWN]);
+  // While a listed failure plays, clicks change nothing.
+  const playing = after(CUSTOM, RUN);
+  expect(playing.shown?.failure).toBe("region");
+  expect(reduce(playing, click(40, 1))).toBe(playing);
 });
-
 test("during a run, a click carries on the same attempt from there", () => {
-  const state = after(RUN, click(40, 1, "us-west-2"));
+  const state = after(...ALONE, RUN, click(40, 1, "us-west-2"));
   expect(state.ran).toBe(true);
   expect(state.shown?.cut).toBe(40);
   expect(state.shown?.plan).toBe(state.plan);
   expect(state.attempts).toHaveLength(1);
   expect(state.attempts[0]?.plan).toBe(state.plan);
   expect(state.ticked).toEqual([OWN]);
-  // The region was down already, so it is the first of the two breaks.
-  expect(state.plan.own?.breaks.map(({ at }) => at)).toEqual([60, 100]);
+  expect(state.plan.own?.breaks.map(({ at }) => at)).toEqual([100]);
   const done = reduce(state, END);
   expect(done.shown?.done).toEqual([OWN]);
   expect(done.attempts[0]?.tested).toEqual([OWN]);
 });
-
 test("after a run, a click keeps only what was down from the start", () => {
   const state = after(
+    ...ALONE,
+    click(null, null),
     RUN,
     click(40, 1, "us-west-2"),
     END,
@@ -259,7 +267,6 @@ test("after a run, a click keeps only what was down from the start", () => {
   expect(back.plan.own?.breaks).toHaveLength(2);
   expect(back.shown?.failure).toBe(OWN);
 });
-
 test("an example or an attempt without breaks has none to test", () => {
   const broken = after(RUN, END, click(null), RUN, END);
   const back = reduce(broken, { do: "restore", id: 1 });
@@ -291,22 +298,33 @@ test("loading the example on screen again drops what was broken", () => {
 });
 
 test("a break with a result is kept when something else breaks", () => {
-  const first = after(
-    { do: "tick", failure: "surge" },
-    RUN,
-    // The region was down, and this brings it back.
-    click(40, null, "us-east-1", null),
-    END,
-  );
-  expect(first.shown?.failure).toBe("surge");
-  const second = reduce(first, click(50, 1));
+  const first = after(...ALONE, RUN, click(40, null), END);
+  expect(first.shown?.failure).toBe(OWN);
+  const second = reduce(first, click(50, 1, "us-west-2"));
   expect(second.attempts).toHaveLength(2);
   expect(second.attempts[0]).toEqual(first.attempts[0]);
   expect(second.current).toBe(second.attempts[1]?.id);
   expect(second.attempts[1]?.tested).toEqual([]);
-  expect(second.plan.own?.base).toBe("surge");
 });
 
+test("reset keeps only the stacks", () => {
+  const stacks = { do: "proposed", part: { targetsPerZone: 7 } } as const;
+  const busy = after(stacks, ...ALONE, RUN, click(40, 1), END);
+  const fresh = reduce(busy, { do: "reset" });
+  expect(fresh).toEqual({
+    ...INITIAL,
+    plan: { ...busy.plan, own: null },
+    ticked: [],
+  });
+  expect(fresh.plan.proposed.targetsPerZone).toBe(7);
+  // Then anything can be ticked and run, Custom too.
+  expect(reduce(reduce(fresh, CUSTOM), RUN).shown?.failure).toBe(OWN);
+});
+
+test("Custom with nothing broken runs as normal traffic", () => {
+  const result = play(NOTHING);
+  expect(result.failed).toBe(0);
+});
 const NLB = stack(
   { type: "NLB", algorithm: "flow_hash", crossZone: false },
   { regions: [region("us-east-1", 3, 3)] },
