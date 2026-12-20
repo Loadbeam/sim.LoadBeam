@@ -410,9 +410,11 @@ tests/          acceptance tests, numbered as in section 6
 scripts, styles, images and worker allowed, and `connect-src 'none'`. No inline
 scripts. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI.
 
-**Budgets, enforced in CI:** under 150 KB of gzipped JavaScript, Lighthouse
-performance 95+, the speeds in section 4.3, and no main-thread task over
-50 ms while simulating.
+**Budgets, enforced in CI:** under 150 KB of gzipped JavaScript to open any page,
+Lighthouse performance 95+, the speeds in section 4.3, and no main-thread task
+over 50 ms while simulating. Parts that not everyone needs, such as the report,
+Terraform import, another vendor or another layer, load when first used, and each
+stays under 50 KB.
 
 ## 8. Release and deployment
 
