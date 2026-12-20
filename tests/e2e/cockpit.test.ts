@@ -490,19 +490,17 @@ test("ticked failures run one after another and fill in as they end", async ({
   const skip = page.getByRole("button", { name: "Skip to the result" });
   const scores = page.locator(".score");
   await show(page, "Simulations");
-  await expect(finding).toContainText(
-    "Lose the main region, 1 of 3, is running",
-  );
+  await expect(finding).toContainText("One target crashes, 1 of 3, is running");
   await expect(page.getByText("Waiting", { exact: true })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
-  await expect(finding).toContainText("One target crashes, 2 of 3");
+  await expect(finding).toContainText("Lose the main region, 2 of 3");
   await expect(scores).toHaveCount(2);
 
   // Looking back at the first one waits at its end. Run carries on with the rest.
   const time = page.getByRole("slider", { name: "Time since the failure" });
   const now = async () => Number(await time.getAttribute("aria-valuenow"));
-  await page.getByRole("button", { name: /^Watch Lose the main/ }).click();
+  await page.getByRole("button", { name: /^Watch One target crashes/ }).click();
   await expect(finding).toContainText("Proposed recovers in");
   await expect.poll(now).toBeGreaterThan(20);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -512,7 +510,7 @@ test("ticked failures run one after another and fill in as they end", async ({
   expect(await now()).toBeGreaterThanOrEqual(paused);
   await skip.click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(finding).toContainText("One target crashes, 2 of 3");
+  await expect(finding).toContainText("Lose the main region, 2 of 3");
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
   await expect(finding).toContainText("Traffic doubles, 3 of 3");

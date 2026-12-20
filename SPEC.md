@@ -287,7 +287,8 @@ only what they would change, and differences are highlighted. A stack can also c
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 
-**Run.** The ticked failures play one after another, the one being tuned for first,
+**Run.** The ticked failures play one after another from the top of the list, except
+that what was just broken by hand plays first,
 each on both stacks on one clock. One is ticked at first, and one box ticks them all. Each result shows as its
 failure ends, and selecting it plays that failure again. No result shows
 before Run. After a change to a stack, the customers or the goal, the last run
