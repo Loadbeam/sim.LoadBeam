@@ -149,12 +149,12 @@ test("a change keeps the last run on screen until the next run", () => {
 test("ticked failures play in turn, and each one ends on its own", () => {
   const two = after(tick("zone"), tick("target"));
   expect(two.ticked).toEqual(["target", "zone", "region"]);
-  // The one being tuned for goes first, then the rest down the list.
+  // From the top of the list down.
   const start = reduce(two, RUN);
-  expect(start.shown).toMatchObject({ failure: "region", done: [] });
+  expect(start.shown).toMatchObject({ failure: "target", done: [] });
   expect([END, END].reduce(reduce, start).shown).toMatchObject({
-    failure: "zone",
-    done: ["region", "target"],
+    failure: "region",
+    done: ["target", "zone"],
   });
 
   const other = [tick("region"), tick("region"), RUN].reduce(reduce, two);

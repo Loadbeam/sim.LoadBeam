@@ -14,6 +14,23 @@
   padding-inline: 16px;
 }
 
+.failures h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.failures small {
+  color: var(--quiet);
+  font:
+    400 0.8125rem Barlow,
+    sans-serif;
+}
+
+.failures .row {
+  position: relative;
+}
+
 .failures ul {
   margin: 6px 0 auto;
   padding: 0;
@@ -61,6 +78,11 @@
 
 .failures li.now {
   background: var(--hit);
+}
+
+/* Keeps the words clear of the mark. */
+.failures .row > :not(svg) {
+  padding-right: 58px;
 }
 
 .failures .scores[aria-pressed="false"]:hover {

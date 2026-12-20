@@ -189,8 +189,12 @@ function run(state: State, label: string, done: string[] = []): State {
 }
 
 /** A run starts with the failure being tuned for, then goes down the list. */
+/**
+ * Simulations run from the top of the list. What was just broken by hand runs
+ * first, because that is what the click was for.
+ */
 const firstOf = (failure: string, ticked: string[]): string =>
-  ticked.includes(failure) ? failure : (ticked[0] ?? failure);
+  failure === OWN && ticked.includes(OWN) ? OWN : (ticked[0] ?? failure);
 
 /** The next failure that has been ticked but not played. */
 export const nextOf = (ticked: string[], done: string[]): string | undefined =>

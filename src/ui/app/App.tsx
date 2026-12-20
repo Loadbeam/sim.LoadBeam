@@ -49,7 +49,7 @@ import { dollars, sequence } from "./words.ts";
 const PANELS: { id: Panel; label: string }[] = [
   { id: "stacks", label: "Stacks" },
   { id: "live", label: "Live" },
-  { id: "failures", label: "Failures" },
+  { id: "failures", label: "Simulations" },
 ];
 const AVAILABILITY = [0.99, 0.999, 0.9995, 0.9999];
 
@@ -412,6 +412,7 @@ export function App() {
           proposed={plan.proposed}
           bills={bills}
           pricesFrom={AWS_PRICES.checkedOn}
+          playback={playback}
           dispatch={dispatch}
         />
       </main>
