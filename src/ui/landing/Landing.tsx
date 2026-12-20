@@ -9,6 +9,7 @@ import { TuneDemo } from "./TuneDemo.tsx";
 
 const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
 const DOCS = "/docs/";
+const SIMULATOR = "/app/";
 const ISSUES = `${REPOSITORY}/issues/new`;
 const CERTIFICATE_SOURCE =
   "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
@@ -16,15 +17,15 @@ const CERTIFICATE_SOURCE =
 const STEPS = [
   [
     "Describe",
-    "Define the stack you run today and the one you propose. Paste Terraform to skip the typing.",
+    "Define the stack you run today and the one you propose, or start from an example. Terraform import is coming.",
   ],
   [
     "Run",
-    "Inject the same failure into both at peak load. Compare error rates and time to recover.",
+    "Tick the failures to test. Each one hits both stacks at peak load, one after another.",
   ],
   [
     "Tune",
-    "Drag an interval, a threshold or a TTL. The plot, the other failures and the monthly cost all update as you go.",
+    "Change an interval, a threshold or a TTL and run again. The last outage stays as an outline, so you see what it bought.",
   ],
   [
     "Finish",
@@ -122,6 +123,9 @@ export function Landing({ version }: { version: string }) {
           <nav aria-label="Main">
             <a href={DOCS}>Docs</a>
             <a href="#collaborate">Collaborate</a>
+            <a className="solid" href={SIMULATOR} aria-label="Open simulator">
+              Open <span className="wide">simulator</span>
+            </a>
           </nav>
           <button
             type="button"
@@ -142,11 +146,17 @@ export function Landing({ version }: { version: string }) {
               Break it here, <br />
               not in production.
             </h1>
-            <p>
-              Loadbeam is an outage simulator for your whole infrastructure
-              stack. Kill a region, watch the failover, find the bottleneck, and
-              see what the fix costs. Network first, then compute and storage.
-            </p>
+            <div>
+              <p>
+                Loadbeam is an outage simulator for your whole infrastructure
+                stack. Kill a region, watch the failover, find the bottleneck,
+                and see what the fix costs. The network layer works today.
+                Compute and storage come next.
+              </p>
+              <a className="solid" href={SIMULATOR}>
+                Open the simulator
+              </a>
+            </div>
           </div>
           <HeroFlow />
         </section>
@@ -214,12 +224,11 @@ export function Landing({ version }: { version: string }) {
               height={1125}
               loading="lazy"
               decoding="async"
-              alt="The cockpit. Two stacks are compared on the left, live traffic for both runs through the middle, six failures are scored on the right, and both monthly AWS bills sit below them, and a timeline shows the proposed stack recovering in 27 seconds against a goal of 60."
+              alt="The cockpit. Two stacks are compared on the left. Live traffic for both runs through the middle, failing in red. Seven failures are scored on the right, above both monthly AWS bills. A timeline along the bottom shows the proposed stack recovering while today's stays down."
             />
             <figcaption>
-              Working design prototype of the first layer, the network. Its
-              numbers come from a simplified model. The real engine is being
-              built now.
+              Two AWS stacks through the same outage, with every failure scored
+              and both bills. <a href={SIMULATOR}>Run this one yourself</a>.
             </figcaption>
           </figure>
           <ol className="steps">
@@ -273,7 +282,7 @@ export function Landing({ version }: { version: string }) {
                     <li key={version}>
                       <span>
                         {version}
-                        {version === "v0.1" && ", building now"}
+                        {version === "v0.1" && ", open to try"}
                       </span>
                       <h4>{name}</h4>
                       <p>{text}</p>
@@ -293,8 +302,8 @@ export function Landing({ version }: { version: string }) {
           <div className="band">
             <h2 id="collaborate-title">Help us get the numbers right</h2>
             <p className="lead">
-              The design is settled and the engine is next. This is the best
-              moment to shape it.
+              The network layer runs on real AWS defaults and prices. Break it
+              with your own stack and tell us where it is wrong.
             </p>
             <ul>
               {ASKS.map(([title, text]) => (

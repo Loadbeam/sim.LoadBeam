@@ -1,9 +1,10 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+import { landingResultsPlugin } from "./scripts/landing-results.ts";
 import { specPage } from "./scripts/spec-page.mjs";
 
 export default defineConfig({
-  plugins: [react(), specPage()],
+  plugins: [react(), specPage(), landingResultsPlugin()],
   build: {
     target: "es2023",
     // Our content security policy allows neither data: URLs nor fetch, so

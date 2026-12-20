@@ -94,7 +94,7 @@ test("follows the system theme until the visitor chooses", async ({ page }) => {
 
   await toggle.click();
   await expect(body).toHaveCSS("background-color", dark);
-  await page.getByRole("link", { name: "Docs", exact: true }).click();
+  await page.getByRole("link", { name: "Read the docs" }).click();
   await expect(page).toHaveURL(/docs/);
   await expect(toggle).toBeChecked();
   await page.reload();
@@ -152,7 +152,7 @@ test("the outage shrinks from the keyboard", async ({ page }) => {
   const slider = page.getByRole("slider");
   await slider.focus();
   for (let step = 0; step < 4; step += 1) await slider.press("ArrowLeft");
-  await expect(page.getByText("25 s", { exact: true })).toBeVisible();
+  await expect(page.locator(".tune-result strong")).toHaveText("25 s");
   await expect(page.getByText("40 s less")).toBeVisible();
 });
 
@@ -254,8 +254,7 @@ test("the page compares recovery with cost", async ({ page }) => {
   await page.goto("/");
   const rows = page.locator(".options tbody tr");
   await expect(rows).toHaveCount(4);
-  await expect(rows.first()).toContainText("Never recovers");
-  await expect(rows.last()).toContainText("$2,650");
+  await expect(rows.first()).toContainText("Does not recover");
 });
 
 test("the controls sit at the bottom of any window", async ({ page }) => {
@@ -297,5 +296,42 @@ for (const path of ["/", "/docs/"]) {
     await up.click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(up).not.toBeInViewport();
+  });
+}
+
+test("the landing page leads to the simulator, and shows its numbers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const price = (row: number) =>
+    page.locator(".options tbody tr").nth(row).locator(".price").innerText();
+  const [one, , accelerated] = await Promise.all([0, 1, 2].map(price));
+  const outage = page.locator(".options tbody tr").nth(2).locator("td").first();
+  const recovery = (await outage.innerText()).trim();
+
+  await page
+    .locator(".hero-copy")
+    .getByRole("link", { name: "Open the simulator" })
+    .click();
+  await expect(page).toHaveURL(/\/app\/$/);
+  const total = page.locator(".costs tfoot");
+  await expect(total).toContainText(one ?? "");
+  await expect(total).toContainText(accelerated ?? "");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  await expect(page.locator(".finding")).toContainText(
+    `Proposed recovers in ${recovery}`,
+  );
+  // People can find it now, so search engines may too.
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+});
+
+for (const path of ["/", "/docs/"]) {
+  test(`${path} has the way in at the top`, async ({ page }) => {
+    await page.goto(path);
+    const link = page.locator(".top").getByRole("link", { name: /simulator$/ });
+    await expect(link).toBeInViewport();
+    await expect(link).toHaveAttribute("href", "/app/");
   });
 }

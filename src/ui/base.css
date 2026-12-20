@@ -147,6 +147,12 @@ a:hover {
   font-weight: 600;
 }
 
+.top nav .solid {
+  gap: 0.28em;
+  min-height: 38px;
+  align-self: center;
+}
+
 .top-end {
   display: flex;
   align-items: center;
@@ -237,13 +243,14 @@ a:hover {
   stroke-width: 3;
 }
 
-/* Phones keep the docs link. The page itself leads to the other one. */
+/* Phones keep the way in. The page itself leads to the other links. */
 @media (max-width: 600px) {
   .top strong {
     font-size: 1.5rem;
   }
 
-  .top nav a:last-child {
+  .top nav a:not(.solid),
+  .top nav .wide {
     display: none;
   }
 }
