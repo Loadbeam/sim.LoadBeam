@@ -5,11 +5,13 @@ import { AWS_PRICES } from "../vendors/aws-prices.ts";
 import { FAILS_AT, FAILURES } from "./failures.ts";
 import {
   type Break,
+  FAULTS,
   isPossible,
   listed,
   MOST_BREAKS,
   OWN,
   type Own,
+  type Shift,
 } from "./own.ts";
 import { LOCATION_IDS, type LocationId, REGION_IDS } from "./places.ts";
 import { change, DURATION, type Load, RANGES, type Setup } from "./setup.ts";
@@ -61,7 +63,17 @@ export function encodeLink(shared: Shared): string {
     engine: ENGINE_VERSION,
     ...shared,
     own: shared.own
-      ? { ...shared.own, hits: shared.own.hits.map(packed) }
+      ? {
+          ...shared.own,
+          hits: shared.own.hits.map(packed),
+          shifts: shared.own.shifts.map(({ side, region, zone, at, until }) => [
+            side,
+            region,
+            zone,
+            at,
+            until,
+          ]),
+        }
       : undefined,
   });
   const base64 = btoa(text);
@@ -179,11 +191,16 @@ const IDS = FAILURES.map(({ id }) => id);
 const moment = number(FAILS_AT, DURATION, false);
 /** After this a run is over before it can show a recovery. */
 const latest = DURATION - STAYS_RECOVERED_FOR;
+/** One that follows another at that very moment starts just after it. */
+const start = number(FAILS_AT, latest + 0.1, false);
 const broken = object<Break>({
   region: one(...REGION_IDS),
   zone: (value, name) =>
     value === null ? null : number(0, RANGES.zones.max - 1)(value, name),
-  at: number(FAILS_AT, latest, false),
+  // Links made before there was a choice do not have it.
+  what: (value, name) =>
+    value === undefined ? "out" : one(...FAULTS)(value, name),
+  at: start,
   until: (value, name) => (value === null ? null : moment(value, name)),
 });
 const hitFields = object<Hit>({
@@ -200,6 +217,20 @@ const hit: Reader<Hit> = (value, name) => {
   }
   const [side, region, zone, target, deed, at] = value;
   return hitFields({ side, region, zone, target, deed, at }, name);
+};
+const shiftFields = object<Shift>({
+  side: one("today", "proposed"),
+  region: one(...REGION_IDS),
+  zone: number(0, RANGES.zones.max - 1),
+  at: start,
+  until: (value, name) => (value === null ? null : moment(value, name)),
+});
+const shifted: Reader<Shift> = (value, name) => {
+  if (!Array.isArray(value) || value.length !== 5) {
+    return fail(name, "a list of zonal shifts");
+  }
+  const [side, region, zone, at, until] = value;
+  return shiftFields({ side, region, zone, at, until }, name);
 };
 const upTo =
   <T>(most: number, each: Reader<T>): Reader<T[]> =>
@@ -223,8 +254,10 @@ const own: Reader<Own | null> = (value, name) => {
     // Links made before single targets could be clicked do not have it.
     hits: (list, label) =>
       list === undefined ? [] : upTo(MOST_BREAKS, hit)(list, label),
+    shifts: (list, label) =>
+      list === undefined ? [] : upTo(MOST_BREAKS, shifted)(list, label),
   })(value, name);
-  const clicks = read.breaks.length + read.hits.length;
+  const clicks = read.breaks.length + read.hits.length + read.shifts.length;
   const inOrder = read.hits.every(
     (one, i) =>
       one.at >= (read.hits[i - 1]?.at ?? 0) &&

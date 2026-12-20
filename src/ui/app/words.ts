@@ -8,7 +8,9 @@ import {
 } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
 import {
+  type Fault,
   hasTarget,
+  hasZones,
   labelOf,
   type Own,
   placeName,
@@ -168,15 +170,46 @@ const DONE: Record<Deed, string> = {
   ok: "is back to normal",
 };
 
+/** How each fault begins and ends, after the name of the place. */
+const FAULT: Record<Fault, [string, string]> = {
+  out: ["goes down", "comes back"],
+  partial: ["has a partial outage", "has all its targets back"],
+  network: ["starts losing requests", "has a good network again"],
+  capacity: ["has no room for new targets", "has room for new targets again"],
+};
+
+type Done = Story & { side?: Hit["side"] };
+
+/** One thing done by hand, or two if it was also ended. */
+function span(
+  { at, until, ...rest }: Omit<Done, "text"> & { until: number | null },
+  starts: string,
+  ends: string,
+): Done[] {
+  const first = { ...rest, at: at - FAILS_AT, text: starts };
+  if (until === null) return [first];
+  return [first, { ...rest, at: until - FAILS_AT, text: ends }];
+}
+
 /** What was done to a stack by hand, and the failure it was added to. */
-function handmade(own: Own): (Story & { side?: Hit["side"] })[] {
+function handmade(own: Own): Done[] {
   const because = "by hand";
-  const breaks = own.breaks.flatMap(({ region, zone, at, until }) => {
+  const breaks = own.breaks.flatMap(({ region, zone, what, at, until }) => {
+    const [starts, ends] = FAULT[what];
     const place = placeName(region, zone);
-    const down = { at: at - FAILS_AT, text: `${place} goes down`, because };
-    if (until === null) return [down];
-    const back = `${place} comes back`;
-    return [down, { at: until - FAILS_AT, text: back, because }];
+    return span(
+      { at, until, because },
+      `${place} ${starts}`,
+      `${place} ${ends}`,
+    );
+  });
+  const shifts = own.shifts.flatMap(({ side, region, zone, at, until }) => {
+    const place = placeName(region, zone);
+    return span(
+      { at, until, because, side },
+      `traffic shifts away from ${place}`,
+      `the shift away from ${place} ends`,
+    );
   });
   const hits = own.hits.map((hit) => ({
     at: hit.at - FAILS_AT,
@@ -188,15 +221,23 @@ function handmade(own: Own): (Story & { side?: Hit["side"] })[] {
     own.base === null
       ? []
       : [{ at: 0, text: labelOf(own.base), because: "from the list" }];
-  return [...base, ...breaks, ...hits].sort((a, b) => a.at - b.at);
+  return [...base, ...breaks, ...hits, ...shifts].sort((a, b) => a.at - b.at);
 }
 
 const NAMES = { today: "Today", proposed: "Proposed" };
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The same in one line. A target belongs to one stack, so that is named. */
-export const sequence = (own: Own): string =>
-  handmade(own)
+export const sequence = (
+  own: Own,
+  stacks: Record<Hit["side"], Stack>,
+): string =>
+  handmade({
+    ...own,
+    // A stack may have become too small for what was planned.
+    hits: own.hits.filter((hit) => hasTarget(stacks[hit.side], hit)),
+    shifts: own.shifts.filter((one) => hasZones(stacks[one.side])(one)),
+  })
     .map(({ at, text, side }) => {
       const where = side ? `${NAMES[side]}: ` : "";
       return `${clock(at)} ${where}${text}`;
@@ -241,7 +282,8 @@ export function stories(
   // What happened first, then how the stack reacted to it.
   const breaks = own?.breaks.filter((one) => runsIn(stack, one)) ?? [];
   const hits = own?.hits.filter((hit) => hasTarget(stack, hit)) ?? [];
-  const done = (own ? handmade({ ...own, breaks, hits }) : []).map(
+  const shifts = own?.shifts.filter(hasZones(stack)) ?? [];
+  const done = (own ? handmade({ ...own, breaks, hits, shifts }) : []).map(
     ({ at, text, because, side }) => ({
       at,
       text: side ? capital(text) : text,

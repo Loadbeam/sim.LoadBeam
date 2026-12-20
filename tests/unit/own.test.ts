@@ -5,23 +5,34 @@ import type { Result } from "../../src/engine/types.ts";
 import { EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import {
+  type Fault,
   failuresFor,
-  isDown,
+  faultAt,
   isPossible,
   MOST_BREAKS,
+  NOTHING,
   OWN,
   type Own,
   ownFrom,
-  toggle,
+  ownOf,
+  shift,
+  shiftAt,
+  strike,
+  targetsOf,
 } from "../../src/scenarios/own.ts";
 import { buildStack, DEFAULT_SETUP } from "../../src/scenarios/setup.ts";
+import { decodeLink, encodeLink } from "../../src/scenarios/share.ts";
 import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
 import { sequence, stories } from "../../src/ui/app/words.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
 import { region, scenario, stack } from "./fixtures.ts";
 
 const MAINS = ["us-east-1", "us-west-2"];
-const NOTHING: Own = { base: null, breaks: [], hits: [] };
+const isDown = (own: Own, name: string, zone: number | null, time: number) =>
+  faultAt(own, name, zone, time) === "out";
+/** What a click on a region does, and it works for a zone too. */
+const toggle = (own: Own, name: string, zone: number | null, time: number) =>
+  strike(own, name, zone, isDown(own, name, zone, time) ? null : "out", time);
 const TWO = stack(
   {},
   {
@@ -29,6 +40,7 @@ const TWO = stack(
     global: GLOBAL_ACCELERATOR_DEFAULTS,
   },
 );
+const BOTH = { today: TWO, proposed: TWO };
 const play = (own: Own, on = TWO) =>
   simulate(
     scenario({ duration: 360, failures: failuresFor(OWN, own, on) }),
@@ -39,14 +51,14 @@ const play = (own: Own, on = TWO) =>
 test("a click takes a place down and the next one brings it back", () => {
   const down = toggle(NOTHING, "us-east-1", 1, 80);
   expect(down.breaks).toEqual([
-    { region: "us-east-1", zone: 1, at: 80, until: null },
+    { region: "us-east-1", zone: 1, what: "out", at: 80, until: null },
   ]);
   expect(isDown(down, "us-east-1", 1, 79)).toBe(false);
   expect(isDown(down, "us-east-1", 1, 80)).toBe(true);
   expect(isDown(down, "us-east-1", 0, 80)).toBe(false);
   const back = toggle(down, "us-east-1", 1, 120);
   expect(back.breaks).toEqual([
-    { region: "us-east-1", zone: 1, at: 80, until: 120 },
+    { region: "us-east-1", zone: 1, what: "out", at: 80, until: 120 },
   ]);
   expect(isDown(back, "us-east-1", 1, 120)).toBe(false);
 });
@@ -200,14 +212,15 @@ const click = (
   time: number | null,
   zone: number | null = 0,
   at = "us-east-1",
-) => ({ do: "break", region: at, zone, time }) as const;
+  what: Fault | null = "out",
+) => ({ do: "break", region: at, zone, what, time }) as const;
 
 test("before a run, a click adds a failure for Run to play first", () => {
   const ready = after(click(null));
   expect(ready.ran).toBe(false);
   expect(ready.ticked).toEqual(["region", OWN]);
   expect(reduce(ready, RUN).shown?.failure).toBe(OWN);
-  const undone = reduce(ready, click(null));
+  const undone = reduce(ready, click(null, 0, "us-east-1", null));
   expect(undone.plan).toEqual(INITIAL.plan);
   expect(undone.ticked).toEqual(["region"]);
   expect(undone.failure).toBe("region");
@@ -237,8 +250,8 @@ test("after a run, a click keeps only what was down from the start", () => {
   );
   expect(state.ran).toBe(false);
   expect(state.plan.own?.breaks).toEqual([
-    { region: "us-east-1", zone: null, at: 60, until: null },
-    { region: "us-west-2", zone: 0, at: 60, until: null },
+    { region: "us-east-1", zone: null, what: "out", at: 60, until: null },
+    { region: "us-west-2", zone: 0, what: "out", at: 60, until: null },
   ]);
   const second = reduce(reduce(state, RUN), END);
   expect(second.attempts).toHaveLength(2);
@@ -281,7 +294,8 @@ test("a break with a result is kept when something else breaks", () => {
   const first = after(
     { do: "tick", failure: "surge" },
     RUN,
-    click(40, null),
+    // The region was down, and this brings it back.
+    click(40, null, "us-east-1", null),
     END,
   );
   expect(first.shown?.failure).toBe("surge");
@@ -340,7 +354,107 @@ test("a failure that does no harm has nothing to recover from", () => {
 
 test("what was broken reads as one line, with the failure under it", () => {
   const own = toggle(ownFrom("most", ["us-east-1"]), "us-east-1", 1, 100);
-  expect(sequence(own)).toBe(
+  expect(sequence(own, BOTH)).toBe(
     "+0s Most targets fail, +40s us-east-1b goes down",
   );
+});
+
+const faults = (own: Own, time: number) =>
+  ["us-east-1", "us-west-2"].map((name) => faultAt(own, name, 0, time));
+
+test("a zone has one fault at a time, and another one replaces it", () => {
+  const lossy = strike(NOTHING, "us-east-1", 0, "network", 80);
+  const out = strike(lossy, "us-east-1", 0, "out", 120);
+  expect(faults(out, 100)).toEqual(["network", null]);
+  expect(faults(out, 130)).toEqual(["out", null]);
+  expect(isPossible(out)).toBe(true);
+  expect(() => play(out)).not.toThrow();
+  // The same again changes nothing, and at the same moment the last one counts.
+  expect(strike(lossy, "us-east-1", 0, "network", 90)).toBe(lossy);
+  const twice = strike(lossy, "us-east-1", 0, "partial", 80);
+  expect(twice.breaks.map(({ what }) => what)).toEqual(["partial"]);
+  const fine = strike(out, "us-east-1", 0, null, 150);
+  expect(faults(fine, 150)).toEqual([null, null]);
+});
+
+test("a partial outage takes every other target, and the others serve", () => {
+  const own = strike(NOTHING, "us-east-1", 0, "partial", 80);
+  const subjects = targetsOf(own, TWO, "today");
+  expect(subjects.slice(0, 4).map(({ lost }) => lost(90))).toEqual([
+    true,
+    false,
+    true,
+    false,
+  ]);
+  expect(failuresFor(OWN, own, TWO)).toEqual([
+    { kind: "crash", targets: [0, 2], mode: "hang", at: 80 },
+  ]);
+  expect(play(own).timeToRecovery).not.toBeNull();
+});
+
+test("health checks mostly miss a bad network, and a zonal shift ends it", () => {
+  const lossy = strike(NOTHING, "us-east-1", 0, "network", 80);
+  expect(play(lossy).timeToRecovery).toBeNull();
+  const shifted = shift(lossy, "today", "us-east-1", 0, 110);
+  expect(play(shifted).timeToRecovery).toBeLessThan(100);
+  // It is one load balancer's response, so the other stack keeps failing.
+  expect(play(ownOf(shifted, "today")).failed).toBeLessThan(
+    play(ownOf(shifted, "proposed")).failed,
+  );
+});
+
+test("a stack shifts away from one zone at a time", () => {
+  const one = shift(NOTHING, "today", "us-east-1", 0, 80);
+  expect(shift(one, "today", "us-east-1", 1, 90)).toBe(one);
+  expect(shiftAt(one, "today", "us-east-1", 90)).toBe(0);
+  expect(shiftAt(one, "proposed", "us-east-1", 90)).toBeNull();
+  const ended = shift(one, "today", "us-east-1", null, 120);
+  expect(shiftAt(ended, "today", "us-east-1", 120)).toBeNull();
+  const again = shift(ended, "today", "us-east-1", 1, 120);
+  expect(shiftAt(again, "today", "us-east-1", 121)).toBe(1);
+  expect(() => play(again)).not.toThrow();
+  // With a single zone there is nowhere to go, so nothing happens.
+  const single = stack({}, { regions: [region("us-east-1", 4)] });
+  expect(play(one, single).failed).toBe(0);
+  expect(stories(play(one, single), single, one)).toEqual([]);
+});
+
+test("no capacity fails nothing by itself, but keeps targets from starting", () => {
+  const own = strike(NOTHING, "us-east-1", 0, "capacity", 80);
+  expect(play(own).failed).toBe(0);
+  const [inZone] = targetsOf(own, TWO, "today");
+  const elsewhere = targetsOf(own, TWO, "today")[3];
+  expect(inZone?.startable(70)).toBe(true);
+  expect(inZone?.startable(90)).toBe(false);
+  expect(elsewhere?.startable(90)).toBe(true);
+});
+
+test("faults and shifts read as what happened", () => {
+  const lossy = strike(NOTHING, "us-east-1", 0, "network", 80);
+  const shifted = shift(lossy, "proposed", "us-east-1", 0, 110);
+  expect(sequence(strike(shifted, "us-east-1", 0, null, 200), BOTH)).toBe(
+    "+20s us-east-1a starts losing requests, +50s Proposed: traffic shifts away from us-east-1a, +140s us-east-1a has a good network again",
+  );
+});
+
+test("a fault changed at the last moment still makes a link that opens", () => {
+  const lossy = strike(NOTHING, "us-east-1", 0, "network", 100);
+  const out = strike(lossy, "us-east-1", 0, "out", 330);
+  const one = shift(NOTHING, "today", "us-west-2", 0, 100);
+  const ended = shift(one, "today", "us-west-2", null, 330);
+  const moved = shift(ended, "today", "us-west-2", 1, 330);
+  expect(out.breaks.at(-1)?.at).toBe(330.1);
+  expect(moved.shifts.at(-1)?.at).toBe(330.1);
+  for (const own of [out, moved]) {
+    const shared = { ...INITIAL.plan, own, failure: OWN, tests: [OWN] };
+    expect(decodeLink(encodeLink(shared))?.own).toEqual(own);
+  }
+});
+
+test("a planned shift is dropped from a stack that has one zone", () => {
+  const own = shift(NOTHING, "today", "us-east-1", 0, 60);
+  const single = stack({}, { regions: [region("us-east-1", 4)] });
+  expect(sequence(own, { ...BOTH, today: single })).toBe("");
+  const [first] = targetsOf(own, single, "today");
+  expect(first?.shifted(70)).toBe(false);
 });

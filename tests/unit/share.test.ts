@@ -93,14 +93,35 @@ test("a link carries what was broken by hand", () => {
   const breaks = Array.from({ length: MOST_BREAKS }, (_, i) => ({
     region: i % 2 === 0 ? "ap-southeast-2" : "us-west-2",
     zone: 1,
+    what: "network" as const,
     at: 60.5 + i * 10,
     until: 65.5 + i * 10,
   }));
-  const own = { base: "surge", breaks, hits: [] };
+  const own = { base: "surge", breaks, hits: [], shifts: [] };
   const link = encodeLink(shared({ own, tests: ["region", OWN] }));
   expect(link.length).toBeLessThan(4096);
   expect(decodeLink(link)).toMatchObject({ own, tests: ["region", OWN] });
 });
+
+test("a link carries zonal shifts, and a break without a kind is an outage", () => {
+  const shifts = Array.from({ length: MOST_BREAKS }, (_, i) => ({
+    side: "proposed" as const,
+    region: "ap-southeast-2" as const,
+    zone: 1,
+    at: 60.5 + i * 10,
+    until: 65.5 + i * 10,
+  }));
+  const own = { base: "surge", breaks: [], hits: [], shifts };
+  const link = encodeLink(shared({ own, tests: [OWN], failure: OWN }));
+  expect(link.length).toBeLessThan(4096);
+  expect(decodeLink(link)?.own).toEqual(own);
+  const old = ownLink({});
+  expect(decodeLink(old)?.own?.breaks[0]?.what).toBe("out");
+});
+
+const SHIFT = ["today", "us-east-1", 0, 80, null];
+const shiftsLink = (...shifts: unknown[]) =>
+  linkOf(full({ own: { base: null, breaks: [], shifts } }));
 
 const ACTION = ["today", "us-east-1", 0, 1, "stop", 80];
 const hitsLink = (...hits: unknown[]) =>
@@ -118,7 +139,7 @@ test("a link has room for the most that can be done", () => {
     deed: "terminate" as const,
     at: 100.1 + i,
   }));
-  const own = { base: "surge", breaks: [], hits };
+  const own = { base: "surge", breaks: [], hits, shifts: [] };
   const busy = change(today, {
     region: "ap-southeast-2",
     second: "ap-northeast-1",
@@ -183,6 +204,18 @@ test.each<[string, string, string]>([
   [
     "two breaks at once",
     linkOf(full({ own: { base: null, breaks: [broken, broken] } })),
+    "happen one after another",
+  ],
+  ["an unknown fault", ownLink({ what: "<script>" }), "must be one of out"],
+  [
+    "a region with the fault of a zone",
+    ownLink({ zone: null, what: "network" }),
+    "happen one after another",
+  ],
+  ["a shift with more to it", shiftsLink([...SHIFT, 1]), "a list of zonal"],
+  [
+    "two shifts at once",
+    shiftsLink(SHIFT, SHIFT.with(2, 1)),
     "happen one after another",
   ],
   ["an unknown action", odd(4, "<script>"), "must be one of restart"],

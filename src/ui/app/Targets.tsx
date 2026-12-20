@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type RefObject, useState } from "react";
 import { FAILS_AT, SLOWDOWN } from "../../scenarios/failures.ts";
 import {
   isFull,
@@ -14,6 +14,7 @@ import {
   deedsFor,
   type Place,
 } from "../../scenarios/targets.ts";
+import { fullNote, Menu, type Opened } from "./Menu.tsx";
 import type { Playback } from "./playback.ts";
 import { moment, useFrame } from "./use-frame.ts";
 
@@ -73,13 +74,16 @@ const LEAVE = { name: "Leave it running", does: "Nothing happens to it" };
 /** A button over each target in the diagram, which opens what can be done. */
 export function Targets(props: Props) {
   const { list, stackName, now, next, planned, playback, onAct } = props;
-  /** An object, so that choosing the same one again opens the menu again. */
-  const [open, setOpen] = useState<{ target: number } | null>(null);
-  const menu = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<Opened | null>(null);
   const read = (subjects: readonly Subject[], time: number) =>
-    subjects.map(({ at, lost }) => {
+    subjects.map(({ at, lost, startable }) => {
       const { machine, drained } = at(time);
-      return [machine, drained && "drained", lost(time) && "lost"]
+      return [
+        machine,
+        drained && "drained",
+        lost(time) && "lost",
+        !startable(time) && "stuck",
+      ]
         .filter(Boolean)
         .join("+");
     });
@@ -99,36 +103,21 @@ export function Targets(props: Props) {
       machine: machine as Condition["machine"],
       drained: more.includes("drained"),
       lost: more.includes("lost"),
+      stuck: more.includes("stuck"),
     };
   });
 
-  useEffect(() => {
-    const box = menu.current;
-    const button = list.current?.children[open?.target ?? -1];
-    if (!box || !button) return;
-    box.showPopover();
-    const { left, top, height } = button.getBoundingClientRect();
-    const beside = left - box.offsetWidth - 8;
-    const middle = top + height / 2 - box.offsetHeight / 2;
-    const most = window.innerHeight - box.offsetHeight - 8;
-    box.style.left = `${Math.max(8, beside)}px`;
-    box.style.top = `${Math.max(8, Math.min(most, middle))}px`;
-    (box.querySelector("button") ?? box).focus();
-  }, [open, list]);
-
-  // Too late to do anything, or the next failure is about to start.
-  useEffect(() => {
-    if (when === "shut") menu.current?.hidePopover();
-  }, [when]);
-
-  const subject = open ? next[open.target] : undefined;
-  const condition = open ? conditions[open.target] : undefined;
+  const subject = open ? next[open.button] : undefined;
+  const condition = open ? conditions[open.button] : undefined;
   const own = live ? props.shown : planned;
   const full = own !== null && isFull(own);
+  // A restart keeps its machine, but what was shut down needs a new one.
+  const stuck = live && condition?.stuck && condition.machine === "stopped";
   const offered = condition
     ? choices(condition, live, planned !== null).filter(
-        // Leaving a target alone takes something off the list.
-        (deed) => !full || (deed === "ok" && !live),
+        (deed) =>
+          // Leaving a target alone takes something off the list.
+          (!full || (deed === "ok" && !live)) && !(deed === "restart" && stuck),
       )
     : [];
   return (
@@ -154,53 +143,40 @@ export function Targets(props: Props) {
               // Not `disabled`, which would lose the focus when it changes.
               aria-disabled={isOff}
               aria-haspopup="true"
-              aria-expanded={i === open?.target}
+              aria-expanded={i === open?.button}
               aria-label={`${capital(name)}, ${how}${plan}. Actions`}
-              onClick={() => !isOff && setOpen({ target: i })}
+              onClick={() => !isOff && setOpen({ button: i })}
             />
           );
         })}
       </div>
-      <div
-        ref={menu}
-        popover="auto"
-        tabIndex={-1}
-        className="help deeds"
-        onToggle={({ currentTarget }) => {
-          // This comes late, when the menu can already be open again.
-          if (!currentTarget.matches(":popover-open")) setOpen(null);
-        }}
-      >
-        {subject && condition && (
-          <>
-            <p className="quiet">
-              {capital(targetName(subject.place))}, {stackName} only
-            </p>
-            {full && (
-              <p>
-                One run can have {MOST_BREAKS} things broken by hand, and this
-                one does.
-              </p>
-            )}
-            {offered.map((deed) => {
-              const { name, does } = wording(deed, condition, live);
-              return (
-                <button
-                  key={deed}
-                  type="button"
-                  onClick={() => {
-                    menu.current?.hidePopover();
-                    onAct(subject.place, deed, live ? playback.time : null);
-                  }}
-                >
-                  <b>{name}</b>
-                  <span className="quiet">{does}</span>
-                </button>
-              );
-            })}
-          </>
+      <Menu
+        list={list}
+        open={open}
+        onClose={() => setOpen(null)}
+        shut={when === "shut"}
+        title={
+          subject
+            ? `${capital(targetName(subject.place))}, ${stackName} only`
+            : ""
+        }
+        note={
+          full
+            ? fullNote(MOST_BREAKS)
+            : stuck
+              ? "AWS has no capacity in this zone, so it cannot start."
+              : null
+        }
+        items={offered.flatMap((deed) =>
+          subject && condition
+            ? {
+                ...wording(deed, condition, live),
+                act: () =>
+                  onAct(subject.place, deed, live ? playback.time : null),
+              }
+            : [],
         )}
-      </div>
+      />
     </>
   );
 }

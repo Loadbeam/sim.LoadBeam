@@ -10,6 +10,8 @@ import {
   type Node,
   pickTarget,
   type RegionState,
+  SHIFTED,
+  shift,
   updateDns,
 } from "./load-balancer.ts";
 import { Latencies, longestRecovery } from "./measure.ts";
@@ -45,10 +47,13 @@ const SERVICE = 2;
 const ROUTING = 3;
 const NETWORK = 4;
 const CACHES = 5;
+const LOSSES = 6;
 // Checks get a stream per region, so adding a region or changing the global
 // layer does not move the checks in the others.
 const TARGET_CHECKS = 100;
 const RECORD_CHECKS = 200;
+const TARGET_CHECK_LOSSES = 300;
+const RECORD_CHECK_LOSSES = 400;
 
 type Action = (now: number) => void;
 
@@ -82,6 +87,7 @@ export function simulate(
   const arrivals = stream(scenario.seed, ARRIVALS);
   const routing = stream(scenario.seed, ROUTING);
   const network = stream(scenario.seed, NETWORK);
+  const losses = stream(scenario.seed, LOSSES);
   const serviceMs = logNormal(stream(scenario.seed, SERVICE), medianMs, p99Ms);
 
   const agenda = new Agenda<Action>();
@@ -101,7 +107,9 @@ export function simulate(
       case "drain":
         return failure.targets.includes(target);
       case "zoneLoss":
-        return lostNodes(failure).some((node) => node.own.includes(target));
+      case "impairment":
+      case "zonalShift":
+        return nodeIn(failure).own.includes(target);
       case "regionLoss":
         return (regions[failure.region] as RegionState).targets.includes(
           target,
@@ -112,6 +120,19 @@ export function simulate(
         return false;
     }
   };
+  const nodeIn = ({ region, zone }: { region: number; zone: number }) =>
+    (regions[region] as RegionState).nodes[zone] as Node;
+  /** The load balancer node in each target's zone, by target number. */
+  const home = nodes.flatMap((node) => node.own.map(() => node));
+  const canLose = failures.some(({ kind }) => kind === "impairment");
+  /**
+   * Decides how unlucky the next request is. It is drawn for each one, whatever
+   * its path, so that the same request has the same luck in both stacks.
+   */
+  const luck = (random: Stream) => (canLose ? random() : 1);
+  /** Whether the network loses a request between a node and a target. */
+  const isLost = (node: Node, index: number, drawn: number): boolean =>
+    drawn < ((node.impaired ?? (home[index] as Node).impaired)?.loss ?? 0);
   const lostNodes = (failure: RegionLoss | ZoneLoss): Node[] => {
     const own = (regions[failure.region] as RegionState).nodes;
     return failure.kind === "zoneLoss"
@@ -153,17 +174,36 @@ export function simulate(
           (targets[index] as Target).pace = active ? failure.factor : 1;
         }
       });
+    } else if (failure.kind === "impairment") {
+      const node = nodeIn(failure);
+      during(failure, (active) => {
+        node.impaired = active ? failure : null;
+      });
+    } else if (failure.kind === "zonalShift") {
+      const region = regions[failure.region] as RegionState;
+      const move = (zone: Node | null) => (now: number) => {
+        const before = region.healthy;
+        shift(region, zone, loadBalancer, now, events);
+        if (region.healthy !== before) updateAccelerator(now, region);
+      };
+      agenda.add(failure.at, move(nodeIn(failure)));
+      if (failure.until !== undefined) agenda.add(failure.until, move(null));
     } else if (failure.kind === "certificateExpiry") {
       during(failure, (active) => {
         certificateValid = !active || stack.certificate === "acm";
       });
     } else if (failure.kind === "regionLoss" || failure.kind === "zoneLoss") {
+      const region = regions[failure.region] as RegionState;
       during(failure, (active) => {
         for (const node of lostNodes(failure)) {
           node.down = active;
           turned.set(node, active ? failure.at : (failure.until ?? 0));
           if (active) node.deaths.shift();
         }
+        const { late } = region;
+        if (active || !late) return;
+        region.late = null;
+        updateDns(region, late, failure.until ?? 0, events);
       });
       for (const node of lostNodes(failure)) node.deaths.push(failure.at);
     }
@@ -264,6 +304,7 @@ export function simulate(
     checker: Checker,
     index: number,
     serviceTime: number,
+    drawn: number,
   ): void {
     // It is not in the target group, so nothing checks it.
     if (checker.region.drained.has(index)) return;
@@ -272,10 +313,13 @@ export function simulate(
     const hold = serviceTime * probeHold;
     // A dead node reaches nothing, so to it every target looks dead.
     const dead = checker.nodes.every((node) => node.down);
-    const end = dead
+    // NLB nodes check together, so only the target's own zone counts then.
+    const [from] = checker.nodes.length === 1 ? checker.nodes : [];
+    const gone = dead || isLost(from ?? (home[index] as Node), index, drawn);
+    const end = gone
       ? limit
       : target.attempt(now, serviceTime, hold, limit, limit);
-    const passed = !dead && target.reason === null;
+    const passed = !gone && target.reason === null;
     agenda.add(end, (at) => {
       const before = checker.region.healthy;
       judge(checker, index, passed, loadBalancer, at, events);
@@ -288,10 +332,11 @@ export function simulate(
   for (const region of regions) {
     const checks = stream(scenario.seed, TARGET_CHECKS + region.id);
     const checkMs = logNormal(checks, medianMs, p99Ms);
+    const checkLosses = stream(scenario.seed, TARGET_CHECK_LOSSES + region.id);
     for (const checker of region.checkers) {
       for (const index of region.targets) {
         repeat(healthCheck.HealthCheckIntervalSeconds, checks, (now) =>
-          checkTarget(now, checker, index, checkMs() / 1000),
+          checkTarget(now, checker, index, checkMs() / 1000, luck(checkLosses)),
         );
       }
     }
@@ -300,11 +345,13 @@ export function simulate(
     const { responseTimeout } = global;
     const probes = stream(scenario.seed, RECORD_CHECKS + region.id);
     const probeMs = logNormal(probes, medianMs, p99Ms);
+    const probeLosses = stream(scenario.seed, RECORD_CHECK_LOSSES + region.id);
     for (let checker = 0; checker < global.checkers; checker++) {
       repeat(global.RequestInterval, probes, (now) => {
         const { answer } = region;
         const node = answer[Math.floor(probes() * answer.length)] as Node;
         const time = probeMs() / 1000;
+        const drawn = luck(probeLosses);
         let end = now + global.connectTimeout;
         let passed = false;
         if (node.routable.length === 0) {
@@ -315,14 +362,11 @@ export function simulate(
           const answerBy = now + responseTimeout;
           // An ALB accepts the connection itself. An NLB passes it through.
           const connectBy = loadBalancer.type === "ALB" ? answerBy : end;
-          end = target.attempt(
-            now,
-            time,
-            time * probeHold,
-            connectBy,
-            answerBy,
-          );
-          passed = target.reason === null;
+          const lost = isLost(node, index, drawn);
+          end = lost
+            ? connectBy
+            : target.attempt(now, time, time * probeHold, connectBy, answerBy);
+          passed = !lost && target.reason === null;
         }
         agenda.add(end, (at) =>
           record.judge(checker, passed, at, globalRouting, events),
@@ -360,6 +404,7 @@ export function simulate(
     serviceTime: number,
   ): void {
     const jitter = 1 + network() * JITTER;
+    const drawn = luck(losses);
     // An accelerator has fixed addresses, so nothing about it is cached.
     const reachable =
       global?.type === "GlobalAccelerator"
@@ -391,23 +436,28 @@ export function simulate(
     toTargets.sent[second] = (toTargets.sent[second] as number) + 1;
 
     const target = targets[index] as Target;
-    const end = target.attempt(
-      now,
-      serviceTime,
-      serviceTime * requestHold,
-      now + connectTimeout,
-      now + idleTimeout,
-    );
+    const lost = isLost(node, index, drawn);
+    const end = lost
+      ? now + connectTimeout
+      : target.attempt(
+          now,
+          serviceTime,
+          serviceTime * requestHold,
+          now + connectTimeout,
+          now + idleTimeout,
+        );
     if (algorithm === "least_outstanding_requests") {
       push(node.open[index] as number[], end);
     }
     // Answers come back through the node, so they are lost when it dies.
     const cutOff = (node.deaths[0] ?? Number.POSITIVE_INFINITY) < end;
-    const reason = cutOff ? "timedOut" : target.reason;
+    const reason = cutOff || lost ? "timedOut" : target.reason;
     if (reason === null) {
       const region = regionOfNode[node.id] as number;
       const roundTrip = (roundTrips[group] as number[])[region] as number;
-      latencies.add((end - now) * 1000 + roundTrip * jitter);
+      const bad = node.impaired ?? (home[index] as Node).impaired;
+      const delay = bad?.delayMs ?? 0;
+      latencies.add((end - now) * 1000 + roundTrip * jitter + delay);
     } else {
       toNodes.failed[first] = (toNodes.failed[first] as number) + 1;
       toTargets.failed[second] = (toTargets.failed[second] as number) + 1;
@@ -477,14 +527,17 @@ export function simulate(
   const failed = total(errorsPerStep);
 
   const startsAt = [...new Set(failures.map(({ at }) => at))];
-  const [failedAt] = startsAt;
+  // Moving away by hand is a response, so it neither fails nor detects anything.
+  const trouble = failures.filter(({ kind }) => kind !== "zonalShift");
+  const failedAt = trouble[0]?.at;
   // Overload can change routing at the same time, so look only for changes
   // about what failed.
   const change = events.find(
     (event) =>
       event.kind !== "probeFailed" &&
       event.kind !== "capacityExceeded" &&
-      failures.some(
+      event.setting !== SHIFTED.setting &&
+      trouble.some(
         (failure) =>
           event.at >= failure.at &&
           (event.target !== null
