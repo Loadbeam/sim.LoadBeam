@@ -21,7 +21,8 @@ function make(id: string, link?: string) {
   const example = EXAMPLES.find((one) => one.id === id);
   if (!example) throw new Error("missing example");
   const { today, proposed, failure } = example;
-  const shared = { today, proposed, failure, goal, load: DEFAULT_LOAD };
+  const tests = FAILURES.map(({ id }) => id);
+  const shared = { today, proposed, failure, tests, goal, load: DEFAULT_LOAD };
   const side = (setup: Setup) => {
     const on = buildStack(setup);
     const runs = FAILURES.map((preset) => {
@@ -111,4 +112,18 @@ test("the changes read as a diff, and equal stacks say so", () => {
   const { shared } = input;
   const same = { ...input, shared: { ...shared, proposed: shared.today } };
   expect(buildReport(same)).toContain("Nothing. Both stacks are the same.");
+});
+
+test("the report covers only what was tested, and says what was not", () => {
+  const { input, page } = make("first");
+  expect(page).toContain("Every failure, both stacks");
+  expect(page).not.toContain("Not tested");
+  const some = { ...input.shared, tests: ["zone", "region"] };
+  const part = buildReport({ ...input, shared: some });
+  expect(part).toContain("Failures tested, both stacks");
+  expect(part).toContain("simulated through 2 failures");
+  expect(part).toContain("Not tested: One target crashes, One target slows");
+  expect(part.match(/class="big"/g)).toHaveLength(2 + 2 * 2 + 3);
+  // Certificates were not tested, so the key leaves that reason out.
+  expect(part).not.toContain("</svg>certificate rejected</span>");
 });

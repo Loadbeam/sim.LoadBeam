@@ -64,6 +64,8 @@ const set = (interval: number) =>
 const drag = (interval: number) =>
   ({ do: "drag", part: { interval } }) as const;
 const RUN = { do: "run" } as const;
+const END = { do: "end" } as const;
+const tick = (failure: string) => ({ do: "tick", failure }) as const;
 
 test("only a run adds an attempt, named after what changed", () => {
   expect(after(set(20)).attempts).toEqual([]);
@@ -90,8 +92,9 @@ test("only a run adds an attempt, named after what changed", () => {
 });
 
 test("a change keeps the last run on screen until the next run", () => {
-  const ended = after(RUN, { do: "end" });
-  expect(ended).toMatchObject({ ran: true, ended: true, current: 1 });
+  const ended = after(RUN, END);
+  expect(ended).toMatchObject({ ran: true, current: 1 });
+  expect(ended.shown?.done).toEqual(["region"]);
   const { load, goal } = INITIAL.plan;
   const changes: Parameters<typeof reduce>[1][] = [
     set(10),
@@ -104,27 +107,79 @@ test("a change keeps the last run on screen until the next run", () => {
   ];
   for (const action of changes) {
     const state = reduce(ended, action);
-    expect(state).toMatchObject({ ran: false, ended: true, current: 1 });
+    expect(state).toMatchObject({ ran: false, current: 1 });
     expect(state.shown).toEqual(ended.shown);
     // Another failure is only what to run next.
-    const picked = reduce(state, { do: "pick", failure: "zone" });
-    expect(picked.shown).toEqual(ended.shown);
-    const next = reduce(picked, RUN);
-    expect(next).toMatchObject({ ran: true, ended: false });
+    const only = [...state.ticked, "zone"].map(tick).reduce(reduce, state);
+    expect(only.shown).toEqual(ended.shown);
+    const next = reduce(only, RUN);
+    expect(next.ran).toBe(true);
     expect(next.shown).toEqual({
       plan: state.plan,
       failure: "zone",
       run: 2,
+      replay: 0,
+      done: [],
     });
   }
   expect([set(10), set(30)].reduce(reduce, ended)).toEqual(ended);
   // The same value again is not a change, and neither is another failure.
   expect(reduce(ended, set(30)).ran).toBe(true);
-  expect(reduce(ended, { do: "pick", failure: "zone" })).toMatchObject({
+  expect(reduce(ended, tick("zone"))).toMatchObject({
     ran: true,
-    ended: true,
-    known: false,
-    shown: { failure: "zone", run: 1 },
+    shown: ended.shown,
+  });
+});
+
+test("ticked failures play in turn, and each one ends on its own", () => {
+  const two = after(tick("zone"), tick("target"));
+  expect(two.ticked).toEqual(["target", "zone", "region"]);
+  // The one being tuned for goes first, then the rest down the list.
+  const start = reduce(two, RUN);
+  expect(start.shown).toMatchObject({ failure: "region", done: [] });
+  expect([END, END].reduce(reduce, start).shown).toMatchObject({
+    failure: "zone",
+    done: ["region", "target"],
+  });
+
+  const other = [tick("region"), tick("region"), RUN].reduce(reduce, two);
+  const second = reduce(other, END);
+  expect(second.shown).toMatchObject({ failure: "zone", done: ["target"] });
+  expect(second.attempts[0]?.tested).toEqual(["target"]);
+
+  // Looking back at a finished one waits there, until Run carries on.
+  const back = reduce(second, { do: "watch", failure: "target" });
+  expect(back.shown?.failure).toBe("target");
+  expect(reduce(back, END)).toBe(back);
+  // Choosing it again plays it again.
+  const again = reduce(back, { do: "watch", failure: "target" });
+  expect(again.shown?.replay).toBe(2);
+  expect(reduce(back, RUN).shown?.failure).toBe("zone");
+  // One without a result cannot be looked at.
+  expect(reduce(second, { do: "watch", failure: "region" })).toBe(second);
+
+  const all = [END, END].reduce(reduce, second);
+  expect(all.shown?.done).toEqual(["target", "zone", "region"]);
+  expect(all.attempts).toHaveLength(1);
+  expect(reduce(all, RUN)).toBe(all);
+  // Ticking one more adds it to the same attempt.
+  const more = [tick("surge"), RUN, END].reduce(reduce, all);
+  expect(more.attempts).toHaveLength(1);
+  expect(more.attempts[0]?.tested).toHaveLength(4);
+  expect(more.shown?.run).toBe(1);
+});
+
+test("the tick boxes choose what runs", () => {
+  const everything = after({ do: "tickAll" });
+  expect(everything.ticked).toEqual(FAILURES.map(({ id }) => id));
+  expect(everything.failure).toBe("region");
+  expect(reduce(everything, { do: "tickAll" }).ticked).toEqual([]);
+  const none = after(tick("region"));
+  expect(none.ticked).toEqual([]);
+  expect(reduce(none, RUN)).toBe(none);
+  expect(after(tick("region"), tick("slow"))).toMatchObject({
+    ticked: ["slow"],
+    failure: "slow",
   });
 });
 
@@ -147,10 +202,11 @@ test("the outline shows the run before this one", () => {
 });
 
 test("going back to an attempt shows all of it, without a copy", () => {
-  const run = after(RUN, set(10), RUN);
+  const run = after(RUN, END, set(10), RUN);
   const back = reduce(run, { do: "restore", id: 1 });
   expect(back.plan).toEqual(INITIAL.plan);
-  expect(back).toMatchObject({ current: 1, ended: true, known: true });
+  expect(back).toMatchObject({ current: 1, ran: true });
+  expect(back.shown?.done).toEqual(["region"]);
   const again = [set(10), RUN].reduce(reduce, back);
   expect(again.attempts).toHaveLength(2);
   expect(again.current).toBe(2);

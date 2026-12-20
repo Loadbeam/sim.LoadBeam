@@ -46,7 +46,9 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
 
   const link = linkTo(shared);
   const changes = differences(shared);
-  const missed = FAILURES.filter(({ id }) => !verdicts.proposed[id]?.met);
+  const tested = FAILURES.filter(({ id }) => shared.tests.includes(id));
+  const missed = tested.filter(({ id }) => !verdicts.proposed[id]?.met);
+  const untested = FAILURES.filter((one) => !tested.includes(one));
   const more = Math.round(bills.proposed.total - bills.today.total);
 
   return (
@@ -58,9 +60,9 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
     >
       <h2 id="finish-title">Finish this run</h2>
       <p>
-        Proposed meets the goal in {FAILURES.length - missed.length} of{" "}
-        {FAILURES.length} failures. It costs {dollars(bills.proposed.total)} a
-        month
+        Proposed meets the goal in {tested.length - missed.length} of{" "}
+        {tested.length} {tested.length === 1 ? "failure" : "failures"} tested.
+        It costs {dollars(bills.proposed.total)} a month
         {more === 0
           ? ", the same as Today."
           : `, ${dollars(Math.abs(more))} ${more > 0 ? "more" : "less"} than Today at ${dollars(bills.today.total)}.`}
@@ -94,6 +96,12 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
           ? "Nothing."
           : `${missed.map(({ label }) => label).join(", ")}.`}
       </p>
+      {untested.length > 0 && (
+        <>
+          <h3>Not tested</h3>
+          <p>{untested.map(({ label }) => label).join(", ")}.</p>
+        </>
+      )}
       <label className="share">
         Link to this run
         <input

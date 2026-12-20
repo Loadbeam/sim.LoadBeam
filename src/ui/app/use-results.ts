@@ -57,6 +57,8 @@ export function useResults(
   /** The plan on screen, which may be an earlier one. */
   view: Plan,
   failure: string,
+  /** The failures whose results are needed. */
+  wanted: readonly string[],
   dragging: boolean,
   wantsFix: (result: Result) => boolean,
 ): Simulation {
@@ -141,10 +143,7 @@ export function useResults(
       return;
     }
     pool.submit("drag", []);
-    const order = [
-      failure,
-      ...FAILURES.map(({ id }) => id).filter((id) => id !== failure),
-    ];
+    const order = [failure, ...wanted.filter((id) => id !== failure)];
     pool.submit(
       "runs",
       order.flatMap((id) =>
@@ -160,7 +159,7 @@ export function useResults(
         }),
       ),
     );
-  }, [pool, planKey, failure, dragging]);
+  }, [pool, planKey, failure, wanted.join(), dragging]);
 
   const selected = remembered.current.get(keys.proposed[failure] ?? "");
   const fixKey = fixKeyFor(keys.proposed[failure] ?? "", plan);

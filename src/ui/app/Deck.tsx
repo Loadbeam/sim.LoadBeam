@@ -35,14 +35,16 @@ export interface Score {
 interface Props {
   /** Whether the plan, as it is now, has been run. */
   ran: boolean;
-  /** Whether that run has ended once. */
-  ended: boolean;
   /** Whether the selected failure has played to its end. */
   finished: boolean;
   /** Whether the settings have changed since the run on screen. */
   stale: boolean;
   failure: string;
   label: string;
+  /** Which of several failures this is, such as ", 2 of 4,". */
+  progress: string;
+  /** Whether no failure is ticked, so that Run has nothing to do. */
+  nothing: boolean;
   load: Load;
   goal: number;
   stacks: Record<Side, Stack>;
@@ -182,12 +184,15 @@ function Clock({ playback }: { playback: Playback }) {
 }
 
 function Finding(props: Props) {
-  const { ran, finished, stale, results, verdicts, goal, label } = props;
+  const { ran, finished, stale, results, verdicts, goal } = props;
+  const label = `${props.label}${props.progress}`;
   const { playing, running } = props.playback;
+  if (props.nothing) return "Tick at least one failure, then press Run.";
   if (stale) {
     return "This is still the last run. Press Run to see what your changes do.";
   }
-  if (!ran) return `${label} is up first. Change anything, then press Run.`;
+  if (!ran)
+    return `${props.label} is up first. Change anything, then press Run.`;
   const result = results.proposed;
   const verdict = verdicts.proposed;
   if (!result || !verdict) return "Running…";
@@ -242,6 +247,9 @@ function TimelinePlot(props: Props) {
     };
   }, [playback]);
 
+  // Reaching the end starts the next failure. Whatever is still held down then
+  // belongs to the old one.
+  const held = useRef("");
   const seek = (clientX: number) => {
     const box = canvas.current?.getBoundingClientRect();
     if (box) playback.seek(timeAt(clientX - box.left, box.width));
@@ -267,16 +275,20 @@ function TimelinePlot(props: Props) {
       aria-valuenow={FIRST}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
+        held.current = props.failure;
         playback.pause();
         seek(event.clientX);
       }}
       onPointerMove={(event) => {
-        if (event.buttons > 0) seek(event.clientX);
+        if (event.buttons > 0 && held.current === props.failure)
+          seek(event.clientX);
       }}
       onKeyDown={(event) => {
         const move = moves[event.key];
         if (move === undefined) return;
         event.preventDefault();
+        if (!event.repeat) held.current = props.failure;
+        else if (held.current !== props.failure) return;
         playback.pause();
         playback.seek(playback.time + move);
       }}
@@ -285,12 +297,11 @@ function TimelinePlot(props: Props) {
 }
 
 function Attempts(props: Props) {
-  const { attempts, current, ended, scoreOf, costOf, dispatch } = props;
+  const { attempts, current, scoreOf, costOf, dispatch } = props;
   return (
     <ul className="attempts">
       {attempts.toReversed().map((attempt) => {
-        const hidden = attempt.id === current && !ended;
-        const score = hidden ? null : scoreOf(attempt);
+        const score = scoreOf(attempt);
         return (
           <li key={attempt.id}>
             <button

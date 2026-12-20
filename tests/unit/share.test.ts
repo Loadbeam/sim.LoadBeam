@@ -16,7 +16,16 @@ const shared = (change: Partial<Shared> = {}): Shared => {
   if (!example) throw new Error("missing example");
   const { today, proposed, failure } = example;
   const goal = { recovery: 60, availability: 0.999 };
-  return { today, proposed, failure, goal, load: DEFAULT_LOAD, ...change };
+  const tests = [failure];
+  return {
+    today,
+    proposed,
+    failure,
+    tests,
+    goal,
+    load: DEFAULT_LOAD,
+    ...change,
+  };
 };
 const { today } = shared();
 const linkOf = (value: unknown) =>
@@ -29,7 +38,7 @@ const full = (change: object = {}) => ({
 
 test("a link gives back exactly what went in", () => {
   for (const { today, proposed, failure } of EXAMPLES) {
-    const given = shared({ today, proposed, failure });
+    const given = shared({ today, proposed, failure, tests: [failure] });
     expect(decodeLink(encodeLink(given))).toEqual({
       ...given,
       engine: ENGINE_VERSION,
@@ -49,6 +58,12 @@ test("a setup reached through any suggested fix can be shared", () => {
       expect(opened?.proposed).toEqual(proposed);
     }
   }
+});
+
+test("a link from before failures could be chosen had tested them all", () => {
+  const { tests, ...old } = full();
+  expect(tests).toEqual(["region"]);
+  expect(decodeLink(linkOf(old))?.tests).toHaveLength(7);
 });
 
 test("the longest possible link fits", () => {
@@ -98,6 +113,22 @@ test.each<[string, string, string]>([
     "a number as text",
     linkOf(full({ today: { ...today, zones: "2" } })),
     "the link.today.zones must be a number",
+  ],
+  ["no failures", linkOf(full({ tests: [] })), "must be a list of failures"],
+  [
+    "an unknown failure",
+    linkOf(full({ tests: ["region", "<b>"] })),
+    "the link.tests must be a list of failures",
+  ],
+  [
+    "a failure twice",
+    linkOf(full({ tests: ["region", "region"] })),
+    "must be a list of failures",
+  ],
+  [
+    "a failure on screen that was not tested",
+    linkOf(full({ tests: ["zone"] })),
+    "was not tested",
   ],
   [
     "an unknown region",

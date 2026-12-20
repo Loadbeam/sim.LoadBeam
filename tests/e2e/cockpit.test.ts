@@ -43,7 +43,9 @@ test("a first run explains itself, without errors or requests", async ({
     /Proposed recovers in 6\d s, \d s over the goal/,
   );
   await show(page, "Failures");
-  const failure = page.getByRole("button", { name: /^Lose the main region/ });
+  const failure = page.getByRole("button", {
+    name: /^Watch Lose the main region/,
+  });
   await expect(failure).toContainText("Did not recover");
   await expect(failure).toContainText("Goal missed.");
   expect(problems).toEqual([]);
@@ -83,7 +85,7 @@ test("tuning updates the result and keeps one attempt", async ({ page }) => {
   ).toHaveAttribute("aria-current", "true");
   // Four key presses are one change, not four attempts.
   await expect(page.locator(".attempts li")).toHaveCount(2);
-  await expect(page.locator(".attempts")).toContainText("of 7");
+  await expect(page.locator(".attempts")).toContainText("of 1");
   await page.getByRole("button", { name: /^First run/ }).click();
   await expect(slider).toHaveAttribute("aria-valuetext", "30 s");
   await expect(page.getByRole("status")).toContainText("over the goal");
@@ -406,7 +408,7 @@ test("nothing shows a result until the run has played to its end", async ({
   await expect(page.locator(".score")).toHaveCount(0);
   await page.getByRole("button", { name: "Skip to the result" }).click();
   await expect(finding).toContainText("Proposed recovers");
-  await expect(page.locator(".score")).toHaveCount(14);
+  await expect(page.locator(".score")).toHaveCount(2);
   await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
 
   // A change leaves the last run where it stopped, and says that is what it is.
@@ -466,4 +468,144 @@ test("Run carries on after a pause, and starts over after a change", async ({
   await button.click();
   await expect(button).toHaveText("Pause");
   expect(await now()).toBeLessThan(stopped);
+});
+
+test("ticked failures run one after another and fill in as they end", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Failures");
+  const main = page.getByLabel("Lose the main region", { exact: true });
+  await main.uncheck();
+  await expect(page.locator(".finding")).toContainText("Tick at least one");
+  await main.check();
+  await page.getByLabel("One target crashes").check();
+  await page.getByLabel("Traffic doubles").check();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const finding = page.locator(".finding");
+  const skip = page.getByRole("button", { name: "Skip to the result" });
+  const scores = page.locator(".score");
+  await show(page, "Failures");
+  await expect(finding).toContainText(
+    "Lose the main region, 1 of 3, is playing",
+  );
+  await expect(page.getByText("Waiting", { exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await skip.click();
+  await expect(finding).toContainText("One target crashes, 2 of 3");
+  await expect(scores).toHaveCount(2);
+
+  // Looking back at the first one waits at its end. Run carries on with the rest.
+  const time = page.getByRole("slider", { name: "Time since the failure" });
+  const now = async () => Number(await time.getAttribute("aria-valuenow"));
+  await page.getByRole("button", { name: /^Watch Lose the main/ }).click();
+  await expect(finding).toContainText("Proposed recovers in");
+  await expect.poll(now).toBeGreaterThan(20);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const paused = await now();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(finding).toContainText("Proposed recovers in");
+  expect(await now()).toBeGreaterThanOrEqual(paused);
+  await skip.click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(finding).toContainText("One target crashes, 2 of 3");
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await skip.click();
+  await expect(finding).toContainText("Traffic doubles, 3 of 3");
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await skip.click();
+  await expect(finding).toContainText("Proposed loses no requests");
+  await expect(scores).toHaveCount(6);
+  if (!isPhone(page)) {
+    const row = await page.locator(".failures .now").boundingBox();
+    const costs = await page.locator(".costs").boundingBox();
+    expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThan(costs?.y ?? 0);
+  }
+  await expect(page.locator(".attempts li")).toHaveCount(1);
+  await expect(page.locator(".attempts")).toContainText("2 of 3");
+
+  await page.getByRole("button", { name: "Finish" }).click();
+  const dialog = page.getByRole("dialog", { name: "Finish this run" });
+  await expect(dialog).toContainText("in 2 of 3 failures tested");
+  await expect(dialog).toContainText(
+    "One target slows down, Most targets fail",
+  );
+});
+
+test("with reduced motion every ticked failure shows its result at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/");
+  await show(page, "Failures");
+  await page.getByLabel("Test all 7").check();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await show(page, "Failures");
+  await expect(page.locator(".score")).toHaveCount(14, { timeout: 20_000 });
+  await expect(page.locator(".attempts")).toContainText("2 of 7");
+});
+
+test("a lone result plays again when it is chosen", async ({ page }) => {
+  await run(page);
+  await show(page, "Failures");
+  const time = page.getByRole("slider", { name: "Time since the failure" });
+  await expect(time).toHaveAttribute("aria-valuetext", "+300s");
+  await page.getByRole("button", { name: /^Watch Lose the main/ }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect
+    .poll(async () => Number(await time.getAttribute("aria-valuenow")))
+    .toBeLessThan(100);
+});
+
+test("dragging to the end finishes one failure, not all of them", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Failures");
+  await page.getByLabel("Test all 7").check();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await show(page, "Failures");
+  // Every answer is in by now, so the next failure could start at once.
+  await page.waitForTimeout(4000);
+  const box = await page
+    .getByRole("slider", { name: "Time since the failure" })
+    .boundingBox();
+  if (!box) throw new Error("no timeline");
+  const y = box.y + 20;
+  const right = box.x + box.width;
+  await page.mouse.move(right - 60, y);
+  await page.mouse.down();
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.move(right - (i % 2), y + i);
+    await page.waitForTimeout(60);
+  }
+  await page.mouse.up();
+  await expect(page.locator(".score")).toHaveCount(2);
+  await expect(page.locator(".finding")).toContainText("2 of 7");
+});
+
+test("no result shows for a moment as one failure follows another", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Failures");
+  await page.getByLabel("Traffic doubles").check();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.locator(".finding")).toContainText("1 of 2");
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const line = document.querySelector(".finding");
+    const said: string[] = [];
+    Object.assign(window, { said });
+    new MutationObserver(() => said.push(line?.textContent ?? "")).observe(
+      line as Node,
+      { childList: true, characterData: true, subtree: true },
+    );
+  });
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  await expect(page.locator(".finding")).toContainText("2 of 2, is playing");
+  const said = await page.evaluate(
+    () => (window as unknown as { said: string[] }).said,
+  );
+  expect(said.filter((text) => text.includes("loses no requests"))).toEqual([]);
 });

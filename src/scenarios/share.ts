@@ -12,6 +12,8 @@ export interface Shared {
   load: Load;
   goal: Goal;
   failure: string;
+  /** The failures that were tested. */
+  tests: string[];
 }
 
 export interface Opened extends Shared {
@@ -144,6 +146,19 @@ const customers: Reader<Load["customers"]> = (value, name) => {
   return read;
 };
 
+const IDS = FAILURES.map(({ id }) => id);
+
+const tests: Reader<string[]> = (value, name) => {
+  // Links made before failures could be chosen had tested them all.
+  if (value === undefined) return IDS;
+  const listed = Array.isArray(value) ? value : [];
+  const read = IDS.filter((id) => listed.includes(id));
+  // Every one known, none twice, and in the order they play.
+  return read.length > 0 && JSON.stringify(read) === JSON.stringify(value)
+    ? read
+    : fail(name, "a list of failures");
+};
+
 const opened = object<Opened>({
   engine: number(1, 1_000_000),
   today: setup,
@@ -157,7 +172,8 @@ const opened = object<Opened>({
     recovery: number(1, 270),
     availability: one(0.99, 0.999, 0.9995, 0.9999),
   }),
-  failure: one(...FAILURES.map(({ id }) => id)),
+  failure: one(...IDS),
+  tests,
 });
 
 /**
@@ -183,5 +199,11 @@ export function decodeLink(hash: string): Opened | null {
   } catch {
     throw new BadLink("This link is damaged. Part of it may be missing.");
   }
-  return opened(value, "the link");
+  const read = opened(value, "the link");
+  if (!read.tests.includes(read.failure)) {
+    throw new BadLink(
+      "This link is not valid: the failure on screen was not tested.",
+    );
+  }
+  return read;
 }

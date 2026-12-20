@@ -3,6 +3,8 @@
   flex-direction: column;
   padding: 10px 0 0;
   overflow-y: auto;
+  /* The costs cover the bottom of the list. */
+  scroll-padding-bottom: 270px;
   border-left: 1px solid var(--line);
 }
 
@@ -22,23 +24,47 @@
   border-top: 1px solid var(--line);
 }
 
-.failures li > button:not(.fix) {
+.tick {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tick.all {
+  margin-top: 4px;
+}
+
+.tick input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.state {
+  margin: 0;
+  padding: 0 16px 6px 42px;
+  font-size: 0.8125rem;
+}
+
+.failures .scores {
   display: block;
   width: 100%;
-  padding: 6px 16px;
+  padding: 0 16px 6px 42px;
   text-align: left;
 }
 
-.failures li:has([aria-pressed="true"]) {
+.failures li.now {
   background: var(--hit);
 }
 
-.failures li > button[aria-pressed="false"]:hover {
+.failures .scores[aria-pressed="false"]:hover {
   background: var(--empty);
-}
-
-.failures strong {
-  font-weight: 600;
 }
 
 .score {
@@ -52,7 +78,7 @@
   color: var(--quiet);
 }
 
-.failures [aria-pressed="true"] .score > span:first-child {
+.failures .now :is(.score > span:first-child, .quiet) {
   color: inherit;
 }
 
@@ -63,7 +89,7 @@
 
 .cockpit .fix {
   margin: 0;
-  padding: 0 16px 8px;
+  padding: 0 16px 8px 42px;
   font-size: 0.8125rem;
   font-weight: 600;
 }

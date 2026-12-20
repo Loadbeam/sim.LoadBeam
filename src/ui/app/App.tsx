@@ -22,6 +22,7 @@ import { BadLink, decodeLink } from "../../scenarios/share.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import { currentTheme, setTheme, type Theme } from "../theme.ts";
 import { Deck } from "./Deck.tsx";
+import { LAST } from "./draw-track.ts";
 import { FailurePanel } from "./FailurePanel.tsx";
 import { Finish } from "./Finish.tsx";
 import { LivePane } from "./LivePane.tsx";
@@ -31,6 +32,7 @@ import { STACK_NAMES, StackPanel } from "./StackPanel.tsx";
 import {
   type Attempt,
   INITIAL,
+  nextOf,
   openedState,
   type Panel,
   type Plan,
@@ -80,12 +82,15 @@ export function App() {
   const [notice, setNotice] = useState(arrival.notice);
   const [finishing, setFinishing] = useState(false);
   const [playback] = useState(() => new Playback());
-  const { plan, failure, ran, ended, known, dragFrom } = state;
+  const { plan, failure, ticked, ran, dragFrom } = state;
   const { attempts, current, panel, shown } = state;
   // A run stays on screen while the settings change, until the next one.
   const view = shown?.plan ?? plan;
   const playing = shown?.failure ?? failure;
   const stale = shown !== null && !ran;
+  const done = shown?.done ?? [];
+  const known = done.includes(playing);
+  const next = nextOf(ticked, done);
   const dragging = dragFrom !== null;
   const { goal } = plan;
   const { load } = view;
@@ -95,6 +100,15 @@ export function App() {
     plan,
     view,
     failure,
+    // Earlier results of the same attempt count towards its score.
+    [
+      ...new Set([
+        ...ticked,
+        ...(ran
+          ? (attempts.find(({ id }) => id === current)?.tested ?? [])
+          : []),
+      ]),
+    ],
     dragging,
     (result) => ran && !assessed(result).met,
   );
@@ -126,33 +140,46 @@ export function App() {
     playback.watch,
     () => playback.finished,
   );
+  // The clock stands at the old end until the next failure resets it.
+  const over = finished && known;
   // Scores stay known after their results have been forgotten.
   const scores = useRef(new Map<string, { met: number; of: number }>());
   const scoreOf = (attempt: Attempt) => {
-    const key = JSON.stringify(attempt.plan);
+    const { plan: tried, tested } = attempt;
+    if (tested.length === 0) return null;
+    const key = JSON.stringify([tried, tested]);
     const known = scores.current.get(key);
     if (known) return known;
-    const keys = Object.values(keysFor(attempt.plan, "proposed"));
+    const all = keysFor(tried, "proposed");
+    const keys = tested.map((id) => all[id] ?? "");
     const found = keys.flatMap((one) => remembered.get(one) ?? []);
     if (found.length < keys.length) return null;
-    const met = found.filter(
-      (result) => judge(result, attempt.plan).met,
-    ).length;
+    const met = found.filter((result) => judge(result, tried).met).length;
     const score = { met, of: keys.length };
     scores.current.set(key, score);
     return score;
   };
-  const ghost = state.before
-    ? (remembered.get(keysFor(state.before, "proposed")[playing] ?? "") ?? null)
-    : null;
+  // Kept now, because the results it comes from are forgotten in time.
+  const onScreen = attempts.find(({ id }) => id === current);
+  if (onScreen) scoreOf(onScreen);
+  const before = JSON.stringify(state.before);
+  const played = attempts
+    .find((one) => JSON.stringify(one.plan) === before)
+    ?.tested.includes(playing);
+  const ghost =
+    state.before && played
+      ? (remembered.get(keysFor(state.before, "proposed")[playing] ?? "") ??
+        null)
+      : null;
 
   const onRun = () => {
+    if (playback.running && playback.playing) playback.pause();
     // A plan that cannot run says why, and waits for a change.
-    if (error !== null) return;
-    if (!ran) dispatch({ do: "run" });
+    else if (error !== null) return;
+    else if (!ran) dispatch({ do: "run" });
     else if (!playback.running) return;
-    // It carries on where it was paused, or starts over from the end.
-    else if (playback.playing) playback.pause();
+    // It carries on where it was paused, then with what has not been tested.
+    else if (playback.time >= LAST && next) dispatch({ do: "run" });
     else playback.play();
   };
 
@@ -173,31 +200,39 @@ export function App() {
     const moving = playback.playing || playback.running;
     playback.reset();
     if (moving && !prefersStill()) playback.play();
-  }, [playback, shown?.run, playing]);
+  }, [playback, shown?.run, shown?.replay, playing]);
   const ready =
-    ran && SIDES.every((side) => results[side][playing] !== undefined);
+    (ran || known) &&
+    SIDES.every((side) => results[side][playing] !== undefined);
   useEffect(() => {
     if (!ready || playback.running) return;
     playback.begin(known || prefersStill());
     if (!prefersStill()) return;
     playback.pause();
     playback.seek(goal.recovery);
-  }, [playback, ready, shown?.run, playing]);
+  }, [playback, ready, shown?.run, shown?.replay, playing]);
   // A change stops the run where it is.
   useEffect(() => {
     if (stale) playback.pause();
   }, [playback, stale]);
+  // Asks the clock itself, because the effects above may have just reset it.
   useEffect(() => {
-    if (finished) dispatch({ do: "end" });
-  }, [finished]);
+    if (playback.finished) dispatch({ do: "end" });
+  }, [playback, finished, shown?.run, shown?.replay, playing]);
 
   const complete =
     !dragging &&
     error === null &&
     SIDES.every((side) =>
-      Object.values(keysFor(plan, side)).every((key) => remembered.has(key)),
+      done.every((id) => remembered.has(keysFor(plan, side)[id] ?? "")),
     );
-  const label = FAILURES.find(({ id }) => id === playing)?.label ?? "";
+  const named = shown ? playing : ticked.length > 0 ? failure : null;
+  const label = FAILURES.find(({ id }) => id === named)?.label ?? "";
+  const ahead = ticked.filter((id) => !done.includes(id)).length;
+  const progress =
+    ticked.length > 1 && !known
+      ? `, ${ticked.length - ahead + 1} of ${ticked.length},`
+      : "";
   const peak = normalRate(load) * load.peak * (playing === "surge" ? SURGE : 1);
 
   return (
@@ -248,8 +283,11 @@ export function App() {
           <button
             type="button"
             className="link"
-            disabled={!ran || !ended || !complete}
-            onClick={() => setFinishing(true)}
+            disabled={!ran || done.length === 0 || !complete}
+            onClick={() => {
+              if (playback.running) playback.pause();
+              setFinishing(true);
+            }}
           >
             Finish
           </button>
@@ -309,8 +347,10 @@ export function App() {
           ))}
         </section>
         <FailurePanel
-          selected={failure}
-          ran={ended}
+          selected={playing}
+          ticked={ticked}
+          done={done}
+          ran={ran}
           stale={stale}
           results={results}
           verdicts={verdicts}
@@ -323,11 +363,12 @@ export function App() {
       </main>
       <Deck
         ran={ran}
-        ended={ended}
-        finished={finished}
+        finished={over}
         stale={stale}
         failure={playing}
         label={label}
+        progress={progress}
+        nothing={!ran && ticked.length === 0}
         load={load}
         goal={view.goal.recovery}
         stacks={stacks}
@@ -345,7 +386,11 @@ export function App() {
       />
       {finishing && (
         <Finish
-          shared={{ ...plan, failure }}
+          shared={{
+            ...plan,
+            failure: known ? playing : (done.at(-1) ?? failure),
+            tests: FAILURES.flatMap(({ id }) => (done.includes(id) ? id : [])),
+          }}
           results={results}
           verdicts={verdicts}
           bills={bills}
