@@ -29,9 +29,12 @@
 
 html {
   scroll-behavior: smooth;
+  /* Links into the page stop below the header, which stays in view. */
+  scroll-padding-top: 4rem;
 }
 
 body {
+  position: relative;
   margin: 0;
   background: var(--ground);
   color: var(--ink);
@@ -101,8 +104,11 @@ a:hover {
 }
 
 .top {
-  position: absolute;
+  position: fixed;
+  z-index: 2;
   inset: 0 0 auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--ground);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -186,6 +192,49 @@ a:hover {
 .switch[aria-checked="true"] i::after {
   background: var(--blue);
   transform: translateX(22px);
+}
+
+/* The button waits below the first screen, then stays in the corner. */
+.up-rail {
+  position: absolute;
+  z-index: 1;
+  top: 130vh;
+  right: 14px;
+  bottom: 14px;
+  pointer-events: none;
+}
+
+.up {
+  position: sticky;
+  top: calc(100svh - 58px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--ground);
+  background: var(--ink);
+  color: var(--ground);
+  pointer-events: auto;
+}
+
+.up:hover {
+  background: var(--fail);
+  color: #ffffff;
+}
+
+.up span {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.up svg {
+  width: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
 }
 
 /* Phones keep the docs link. The page itself leads to the other one. */

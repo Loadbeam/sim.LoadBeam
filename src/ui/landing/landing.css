@@ -565,6 +565,13 @@ footer.band {
   font-size: 1rem;
 }
 
+/* Room for the button that leads back up. */
+@media (max-width: 1200px) {
+  footer.band {
+    padding-bottom: 5rem;
+  }
+}
+
 @media (max-width: 1180px) {
   .hero-copy {
     grid-template-columns: minmax(0, 1fr);

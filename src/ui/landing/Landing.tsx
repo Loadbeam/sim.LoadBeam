@@ -325,6 +325,14 @@ export function Landing({ version }: { version: string }) {
           any vendor it simulates.
         </p>
       </footer>
+      <nav className="up-rail" aria-label="Back to the top">
+        <a className="up" href="#top">
+          <span>Back to the top</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 18V3M3 10l7-7 7 7" />
+          </svg>
+        </a>
+      </nav>
     </>
   );
 }

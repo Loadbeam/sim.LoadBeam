@@ -273,3 +273,29 @@ test("the controls sit at the bottom of any window", async ({ page }) => {
     expect(Math.abs(bottom - height), `${width}x${height}`).toBeLessThan(2);
   }
 });
+
+for (const path of ["/", "/docs/"]) {
+  test(`${path} keeps the header in view and leads back up`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const header = page.locator(".top");
+    const up = page.getByRole("link", { name: "Back to the top" });
+    await expect(up).not.toBeInViewport();
+    for (const share of [0.5, 1]) {
+      await page.evaluate(
+        (y) =>
+          window.scrollTo({
+            top: document.body.scrollHeight * y,
+            behavior: "instant",
+          }),
+        share,
+      );
+      expect((await header.boundingBox())?.y).toBe(0);
+      await expect(up).toBeInViewport({ ratio: 1 });
+    }
+    await up.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(up).not.toBeInViewport();
+  });
+}
