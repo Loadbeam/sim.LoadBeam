@@ -53,7 +53,8 @@ export function describeChange(before: Plan, after: Plan): string {
       equal(one.today, after.today) && equal(one.proposed, after.proposed),
   );
   const { recovery, availability } = after.goal;
-  const places = (after.own?.breaks ?? []).map(({ region, zone }) =>
+  const { breaks = [], shifts = [] } = after.own ?? {};
+  const places = [...breaks, ...shifts].map(({ region, zone }) =>
     placeName(region, zone),
   );
   const targets = (after.own?.hits ?? []).map(targetName);

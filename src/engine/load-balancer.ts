@@ -1,6 +1,7 @@
 import { dropUpTo } from "./heap.ts";
 import type { Stream } from "./random.ts";
 import type {
+  Impairment,
   LoadBalancer,
   MinimumHealthy,
   Region,
@@ -35,6 +36,8 @@ export interface Cause {
   value: number;
 }
 
+export const SHIFTED: Cause = { setting: "Zonal shift", value: 1 };
+
 /** The load balancer's presence in one zone. */
 export interface Node {
   id: number;
@@ -47,6 +50,8 @@ export interface Node {
   state: "normal" | "routingFailover" | "failOpen";
   inDns: boolean;
   down: boolean;
+  /** What is wrong with the network of its zone. */
+  impaired: Impairment | null;
   /** Dead for long enough that DNS no longer gives out its address. */
   lost: boolean;
   /** Whether the timeline last said that DNS gives out this address. */
@@ -73,6 +78,10 @@ export interface RegionState {
   because: Cause;
   /** Targets that left the target group. */
   drained: Set<number>;
+  /** The zone that traffic was shifted away from. */
+  shifted: Node | null;
+  /** A change of that which no dead node could pass on to DNS. */
+  late: Cause | null;
 }
 
 export function createRegions(
@@ -97,6 +106,7 @@ export function createRegions(
         state: "normal",
         inDns: true,
         down: false,
+        impaired: null,
         lost: false,
         listed: true,
         absence: { setting: "", value: 0 },
@@ -114,6 +124,8 @@ export function createRegions(
       healthy: true,
       because: { setting: INITIAL_CHECK, value: 1 },
       drained: new Set(),
+      shifted: null,
+      late: null,
     };
     const groups =
       loadBalancer.type === "ALB" ? nodes.map((n) => [n]) : [nodes];
@@ -204,7 +216,9 @@ export function updateDns(
   // In a lost region every address is dead, so which ones DNS gives out does
   // not matter.
   if (region.nodes.every((node) => node.down)) return;
-  const present = region.nodes.filter((node) => node.inDns && !node.lost);
+  const present = region.nodes.filter(
+    (node) => node.inDns && !node.lost && node !== region.shifted,
+  );
   if (present.length === 0) {
     // With every zone out of DNS, AWS sends traffic to all of them.
     region.answer = region.nodes;
@@ -221,7 +235,11 @@ export function updateDns(
       region: region.id,
       node: node.id,
       target: null,
-      ...(listed ? restoredBy : node.absence),
+      ...(listed
+        ? restoredBy
+        : node === region.shifted
+          ? SHIFTED
+          : node.absence),
     });
   }
 }
@@ -283,8 +301,12 @@ function reroute(
   report: Report,
 ): void {
   const { region, healthy } = checker;
+  // Across zones, a shift also keeps every node away from the zone's targets.
+  const avoided = loadBalancer.crossZone ? region.shifted?.own : undefined;
+  const isMember = (index: number) =>
+    !region.drained.has(index) && !avoided?.includes(index);
   for (const node of checker.nodes) {
-    const members = node.scope.filter((index) => !region.drained.has(index));
+    const members = node.scope.filter(isMember);
     const up = members.filter((index) => healthy[index]);
     const total = members.length;
     const about = { target: null, node: node.id };
@@ -315,7 +337,7 @@ function reroute(
   }
   const before = region.healthy;
   region.healthy = region.checkers.some((one) =>
-    one.targets.some((i) => one.healthy[i] && !region.drained.has(i)),
+    one.targets.some((i) => one.healthy[i] && isMember(i)),
   );
   if (region.healthy !== before) region.because = cause;
 }
@@ -342,6 +364,26 @@ export function drain(
     checker.healthy[target] = false;
     checker.streak[target] = 0;
     if (!active) checker.fresh.add(target);
+    reroute(checker, loadBalancer, cause, (event) => {
+      const node = checker.node;
+      events.push({ at: now, region: region.id, node, ...event });
+    });
+  }
+  updateDns(region, cause, now, events);
+}
+
+/** Moves traffic away from a zone, or ends that. */
+export function shift(
+  region: RegionState,
+  zone: Node | null,
+  loadBalancer: LoadBalancer,
+  now: number,
+  events: TimelineEvent[],
+): void {
+  region.shifted = zone;
+  const cause = zone ? SHIFTED : { ...SHIFTED, value: 0 };
+  region.late = region.nodes.every((node) => node.down) ? cause : null;
+  for (const checker of region.checkers) {
     reroute(checker, loadBalancer, cause, (event) => {
       const node = checker.node;
       events.push({ at: now, region: region.id, node, ...event });

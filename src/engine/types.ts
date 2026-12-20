@@ -23,6 +23,8 @@ export type Failure =
   | SlowTargets
   | Drain
   | ZoneLoss
+  | Impairment
+  | ZonalShift
   | RegionLoss
   | Surge
   | CertificateExpiry;
@@ -61,6 +63,29 @@ export interface ZoneLoss extends Outage {
   kind: "zoneLoss";
   region: number;
   /** Counted within the region. */
+  zone: number;
+}
+
+/**
+ * The zone's network loses some requests and delays the rest, while everything
+ * in it stays up. Health checks cross the same network, so they mostly pass.
+ */
+export interface Impairment extends Outage {
+  kind: "impairment";
+  region: number;
+  zone: number;
+  /** The share of requests that get no answer. */
+  loss: number;
+  delayMs: number;
+}
+
+/**
+ * A response rather than a failure. The load balancer moves away from a zone,
+ * whatever its health checks say.
+ */
+export interface ZonalShift extends Outage {
+  kind: "zonalShift";
+  region: number;
   zone: number;
 }
 

@@ -16,7 +16,11 @@ export const OWN = "own";
 /** Clicks, more than anyone makes in one run and few enough for a link. */
 export const MOST_BREAKS = 20;
 
-/** Something taken down, in seconds from the start of the run. */
+/** What can be wrong with a zone. A region can only be out. */
+export const FAULTS = ["out", "partial", "network", "capacity"] as const;
+export type Fault = (typeof FAULTS)[number];
+
+/** Something wrong with a place, in seconds from the start of the run. */
 export interface Break {
   /**
    * By name, because an outage is in a real place. It reaches every stack that
@@ -25,8 +29,18 @@ export interface Break {
   region: string;
   /** Counted within the region. Null takes the whole region down. */
   zone: number | null;
+  what: Fault;
   at: number;
-  /** When it came back, or null if it stays down. */
+  /** When it was over, or null if it never is. */
+  until: number | null;
+}
+
+/** A zonal shift, in seconds. It is done to the load balancer of one stack. */
+export interface Shift {
+  side: Hit["side"];
+  region: string;
+  zone: number;
+  at: number;
   until: number | null;
 }
 
@@ -37,7 +51,15 @@ export interface Own {
   breaks: Break[];
   /** What was done to single targets, in order. */
   hits: Hit[];
+  shifts: Shift[];
 }
+
+export const NOTHING: Own = { base: null, breaks: [], hits: [], shifts: [] };
+
+/** The packet loss in AWS's own test of a zone with a bad network. */
+const LOSS = 0.15;
+/** Our assumption. */
+const DELAY_MS = 200;
 
 const round = (time: number) => Math.round(time * 10) / 10;
 
@@ -47,52 +69,77 @@ const round = (time: number) => Math.round(time * 10) / 10;
  */
 export function ownFrom(failure: string, mains: readonly string[]): Own {
   if (failure !== "region" && failure !== "zone") {
-    return { base: failure, breaks: [], hits: [] };
+    return { ...NOTHING, base: failure };
   }
   const zone = failure === "zone" ? 0 : null;
   const breaks = [...new Set(mains)].map((region) => ({
     region,
     zone,
+    what: "out" as const,
     at: FAILS_AT,
     until: null,
   }));
-  return { base: null, breaks, hits: [] };
+  return { ...NOTHING, breaks };
 }
 
-/** Whether a click has taken this place down, by itself or with its region. */
-export function isDown(
+const during = (
+  { at, until }: { at: number; until: number | null },
+  time: number,
+): boolean => at <= time && (until === null || until > time);
+
+/** What is wrong with a place, by itself or with its region. */
+export function faultAt(
   own: Own,
   region: string,
   zone: number | null,
   time: number,
-): boolean {
-  return own.breaks.some(
+): Fault | null {
+  const found = own.breaks.find(
     (one) =>
       one.region === region &&
       (one.zone === null || one.zone === zone) &&
-      one.at <= time &&
-      (one.until === null || one.until > time),
+      during(one, time),
   );
+  return found?.what ?? null;
 }
+
+/** The zone that a stack's traffic was shifted away from. */
+export const shiftAt = (
+  { shifts }: Own,
+  side: Hit["side"],
+  region: string,
+  time: number,
+): number | null =>
+  shifts.find(
+    (one) => one.side === side && one.region === region && during(one, time),
+  )?.zone ?? null;
+
+/** Every other target, so that a zone with a single one loses it. */
+const inPartial = (target: number) => target % 2 === 0;
 
 /** Never later than the moment on screen, so that a click shows at once. */
 const moment = (time: number) =>
   round(Math.max(FAILS_AT, Math.floor(time * 10 + 1e-6) / 10));
 
 /** What had been done by a moment. The rest has not happened yet. */
-const rewind = (own: Own, now: number): Own => ({
-  ...own,
-  breaks: own.breaks
-    .filter(({ at }) => at <= now)
-    .map((one) =>
-      one.until !== null && one.until > now ? { ...one, until: null } : one,
-    ),
-  hits: own.hits.filter(({ at }) => at <= now),
-});
+function rewind(own: Own, now: number): Own {
+  const until = <T extends { at: number; until: number | null }>(all: T[]) =>
+    all
+      .filter(({ at }) => at <= now)
+      .map((one) =>
+        one.until !== null && one.until > now ? { ...one, until: null } : one,
+      );
+  return {
+    ...own,
+    breaks: until(own.breaks),
+    shifts: until(own.shifts),
+    hits: own.hits.filter(({ at }) => at <= now),
+  };
+}
 
-/** Whether nothing more can be broken by hand in this run. */
-export const isFull = ({ breaks, hits }: Own) =>
-  breaks.length + hits.length >= MOST_BREAKS;
+/** Whether nothing more can be done by hand in this run. */
+export const isFull = ({ breaks, hits, shifts }: Own) =>
+  breaks.length + hits.length + shifts.length >= MOST_BREAKS;
 
 /** Does something to one target of one stack. */
 export function act(own: Own, hit: Omit<Hit, "at">, time: number): Own {
@@ -119,6 +166,7 @@ export function act(own: Own, hit: Omit<Hit, "at">, time: number): Own {
 export const ownOf = (own: Own, side: Hit["side"]): Own => ({
   ...own,
   hits: own.hits.filter((hit) => hit.side === side),
+  shifts: own.shifts.filter((one) => one.side === side),
 });
 
 /** A target, and what it does at each moment of a run. */
@@ -127,6 +175,10 @@ export interface Subject {
   at: (time: number) => Condition;
   /** Whether its zone or region is down, which takes it along. */
   lost: (time: number) => boolean;
+  /** Whether traffic was shifted away from its zone. */
+  shifted: (time: number) => boolean;
+  /** Whether AWS has room in its zone to start it again. */
+  startable: (time: number) => boolean;
 }
 
 /** Every target of a stack, in the order the engine numbers them. */
@@ -136,6 +188,7 @@ export function targetsOf(
   side: Hit["side"],
 ): Subject[] {
   let index = 0;
+  const shifts = own.shifts.filter(hasZones(stack));
   return stack.regions.flatMap(({ name: region, zones }) =>
     zones.flatMap(({ targets }, zone) =>
       Array.from({ length: targets }, (_, target) => {
@@ -147,7 +200,15 @@ export function targetsOf(
         return {
           place,
           at: (time) => conditionAt(first, hits, time),
-          lost: (time) => isDown(own, region, zone, time),
+          lost: (time) => {
+            const fault = faultAt(own, region, zone, time);
+            return (
+              fault === "out" || (fault === "partial" && inPartial(target))
+            );
+          },
+          shifted: (time) =>
+            shiftAt({ ...own, shifts }, side, region, time) === zone,
+          startable: (time) => faultAt(own, region, zone, time) !== "capacity",
         };
       }),
     ),
@@ -169,78 +230,117 @@ function build(id: string, stack: Stack): Failure {
 }
 
 /**
- * Takes a place down at a moment, or brings it back if it is down. What happened
- * after that moment has not happened yet, so it is forgotten.
+ * Makes something wrong with a place at a moment, or makes it right with null.
+ * What happened after that moment has not happened yet, so it is forgotten.
  */
-export function toggle(
+export function strike(
   own: Own,
   region: string,
   zone: number | null,
+  what: Fault | null,
   time: number,
 ): Own {
   const now = moment(time);
-  // A zone cannot come back while its region is down.
-  if (zone !== null && isDown(own, region, null, now)) return own;
-  const { hits, breaks: past } = rewind(own, now);
-  own = { ...own, hits };
-  // Clicked twice in the same moment, it never came back.
+  // Nothing more can go wrong with a zone while its region is down.
+  if (zone !== null && faultAt(own, region, null, now)) return own;
+  const before = rewind(own, now);
+  const past = before.breaks;
+  const isHere = (one: Break) => one.region === region && one.zone === zone;
+  const open = past.find((one) => isHere(one) && one.until === null);
+  if ((open?.what ?? null) === what) return own;
+  // Clicked twice in the same moment, it was never over.
   const undone = past.find(
-    (one) => one.region === region && one.zone === zone && one.until === now,
+    (one) => isHere(one) && one.until === now && one.what === what,
   );
-  if (undone) {
+  if (undone && !open) {
     const breaks = past.map((one) =>
       one === undone ? { ...one, until: null } : one,
     );
-    return { ...own, breaks };
+    return { ...before, breaks };
   }
-  const exact = past.find(
-    (one) => one.region === region && one.zone === zone && one.until === null,
-  );
+  // Taken down and back in one moment, a region leaves its zones as they were.
+  if (zone === null && open?.at === now) {
+    const breaks = past.flatMap((one) => {
+      if (one === open) return [];
+      const took =
+        one.region === region && one.until !== null && now - one.until < 0.15;
+      return [took ? { ...one, until: null } : one];
+    });
+    return { ...before, breaks };
+  }
   // A region takes its zones with it, so it also takes over their breaks.
   const ends = (one: Break) =>
     one.until === null &&
     one.region === region &&
     (one.zone === zone || zone === null);
-  // Taken down and back in one moment, a region leaves its zones as they were.
-  if (zone === null && exact?.at === now) {
-    const breaks = past.flatMap((one) => {
-      if (one === exact) return [];
-      const took =
-        one.region === region && one.until !== null && now - one.until < 0.15;
-      return [took ? { ...one, until: null } : one];
-    });
-    return { ...own, breaks };
-  }
   const breaks = past
     .map((one) => (ends(one) ? { ...one, until: now } : one))
-    // Down and back in the same moment is nothing at all.
+    // Over in the moment it began is nothing at all.
     .filter(({ at, until }) => until === null || until > at);
-  if (exact) return { ...own, breaks };
-  if (isFull({ ...own, breaks })) return own;
+  if (what === null) return { ...before, breaks };
+  if (isFull({ ...before, breaks })) return own;
   // Nothing can fail again at the very moment it comes back.
   const free = Math.max(now, ...breaks.map(({ until }) => (until ?? 0) + 0.1));
   return {
-    ...own,
-    breaks: [...breaks, { region, zone, at: round(free), until: null }],
+    ...before,
+    breaks: [...breaks, { region, zone, what, at: round(free), until: null }],
+  };
+}
+
+/** Moves the traffic of one stack away from a zone, or ends that with null. */
+export function shift(
+  own: Own,
+  side: Hit["side"],
+  region: string,
+  zone: number | null,
+  time: number,
+): Own {
+  const now = moment(time);
+  const before = rewind(own, now);
+  const isHere = (one: Shift) => one.side === side && one.region === region;
+  const open = before.shifts.find((one) => isHere(one) && one.until === null);
+  // AWS shifts away from one zone at a time.
+  if (open ? zone !== null : zone === null) return own;
+  if (zone === null) {
+    const shifts = before.shifts
+      .map((one) => (one === open ? { ...one, until: now } : one))
+      .filter(({ at, until }) => until === null || until > at);
+    return { ...before, shifts };
+  }
+  if (isFull(before)) return own;
+  const last = before.shifts.filter(isHere).map(({ until }) => until ?? 0);
+  const at = round(Math.max(now, ...last.map((until) => until + 0.1)));
+  return {
+    ...before,
+    shifts: [...before.shifts, { side, region, zone, at, until: null }],
   };
 }
 
 /** Whether each place fails only after it came back from the last time. */
-export function isPossible({ breaks }: Own): boolean {
-  return breaks.every((one, i) => {
-    const before = breaks
-      .slice(0, i)
-      .filter(
-        ({ region, zone }) =>
-          region === one.region &&
-          (zone === one.zone || zone === null || one.zone === null),
-      );
-    return (
-      (one.until === null || one.until > one.at) &&
-      one.at >= (breaks[i - 1]?.at ?? 0) &&
-      before.every(({ until }) => until !== null && until < one.at)
+export function isPossible({ breaks, shifts }: Own): boolean {
+  const oneByOne = <T extends { at: number; until: number | null }>(
+    all: readonly T[],
+    meets: (a: T, b: T) => boolean,
+  ) =>
+    all.every(
+      (one, i) =>
+        (one.until === null || one.until > one.at) &&
+        one.at >= (all[i - 1]?.at ?? 0) &&
+        all
+          .slice(0, i)
+          .filter((before) => meets(before, one))
+          .every(({ until }) => until !== null && until < one.at),
     );
-  });
+  return (
+    breaks.every(({ zone, what }) => zone !== null || what === "out") &&
+    oneByOne(
+      breaks,
+      (a, b) =>
+        a.region === b.region &&
+        (a.zone === b.zone || a.zone === null || b.zone === null),
+    ) &&
+    oneByOne(shifts, (a, b) => a.side === b.side && a.region === b.region)
+  );
 }
 
 /** Targets of a stack by region and zone, counted the way the engine does. */
@@ -266,13 +366,51 @@ export function failuresFor(
   if (id !== OWN) return [build(id, stack)];
   if (!own) throw new Error("Nothing was broken by hand.");
   const breaks = own.breaks.filter((one) => runsIn(stack, one));
-  const lost = breaks.map(({ region: name, zone, at, until }): Failure => {
-    const region = stack.regions.findIndex((one) => one.name === name);
-    const when = until === null ? { at } : { at, until };
-    return zone === null
-      ? { kind: "regionLoss", region, ...when }
-      : { kind: "zoneLoss", region, zone, ...when };
+  const regionOf = (name: string) =>
+    stack.regions.findIndex((one) => one.name === name);
+  const when = ({ at, until }: { at: number; until: number | null }) =>
+    until === null ? { at } : { at, until };
+  const reached = (one: Break) =>
+    one.what === "partial"
+      ? indexesOf(stack, one).filter((_, target) => inPartial(target))
+      : one.what === "out"
+        ? indexesOf(stack, one)
+        : [];
+  const lost = breaks.flatMap((one): Failure[] => {
+    const { zone, what } = one;
+    const region = regionOf(one.region);
+    if (zone === null) return [{ kind: "regionLoss", region, ...when(one) }];
+    switch (what) {
+      case "out":
+        return [{ kind: "zoneLoss", region, zone, ...when(one) }];
+      case "partial":
+        return [
+          { kind: "crash", targets: reached(one), mode: "hang", ...when(one) },
+        ];
+      case "network":
+        return [
+          {
+            kind: "impairment",
+            region,
+            zone,
+            loss: LOSS,
+            delayMs: DELAY_MS,
+            ...when(one),
+          },
+        ];
+      default:
+        // It only matters to targets that start.
+        return [];
+    }
   });
+  const shifts = own.shifts.filter(hasZones(stack)).map(
+    (one): Failure => ({
+      kind: "zonalShift",
+      region: regionOf(one.region),
+      zone: one.zone,
+      ...when(one),
+    }),
+  );
   const base = own.base === null ? null : build(own.base, stack);
   const single = base?.kind === "crash" || base?.kind === "slow";
   // What happens to single targets, from the list and by hand, is one story.
@@ -289,11 +427,16 @@ export function failuresFor(
       index,
       firstOf(own.base, stack, index),
       places.filter((one) => one.index === index).map(({ hit }) => hit),
-      breaks.filter((one) => indexesOf(stack, one).includes(index)),
+      breaks.filter((one) => reached(one).includes(index)),
       SLOWDOWN,
     ),
   );
-  const all = [...(base && !single ? [base] : []), ...targets, ...lost];
+  const all = [
+    ...(base && !single ? [base] : []),
+    ...targets,
+    ...lost,
+    ...shifts,
+  ];
   // Nothing happens to a stack that runs elsewhere. A surge to the same traffic
   // marks the moment, so it is measured like any other run.
   return all.length > 0 ? all : [{ kind: "surge", factor: 1, at: FAILS_AT }];
@@ -306,6 +449,15 @@ export const placeName = (region: string, zone: number | null): string =>
 /** A target has no name of its own in AWS until it has an ID. */
 export const targetName = ({ region, zone, target }: Place): string =>
   `target ${target + 1} in ${placeName(region, zone)}`;
+
+/** Whether a stack can shift away from this zone, which takes another one. */
+export const hasZones =
+  (stack: Stack) =>
+  ({ region, zone }: Shift): boolean => {
+    const { zones = [] } =
+      stack.regions.find(({ name }) => name === region) ?? {};
+    return zones.length > 1 && zone < zones.length;
+  };
 
 /** Whether a stack has this target. */
 export const hasTarget = (stack: Stack, hit: Place): boolean =>

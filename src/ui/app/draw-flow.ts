@@ -231,7 +231,7 @@ export function renderFlow(
   }
 
   // Each region's load balancer to its targets, and how full those are.
-  const strip = narrow ? 32 : 52;
+  const strip = narrow ? 44 : 52;
   const end = width - strip - 4;
   const places: Spot[] = [];
   const spots: Spot[] = [];

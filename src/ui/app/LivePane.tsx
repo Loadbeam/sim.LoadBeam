@@ -1,12 +1,12 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { type Own, targetsOf } from "../../scenarios/own.ts";
+import { NOTHING, type Own, targetsOf } from "../../scenarios/own.ts";
 import type { Load } from "../../scenarios/setup.ts";
 import type { Deed, Place } from "../../scenarios/targets.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
-import { Breaks, type OnBreak } from "./Breaks.tsx";
+import { Breaks, type OnPlace } from "./Breaks.tsx";
 import { drawFlow, heightFor, type Spot } from "./draw-flow.ts";
 import { notesAt } from "./notes.ts";
 import type { Playback } from "./playback.ts";
@@ -15,7 +15,7 @@ import { clientsAt, ratesAt, trafficAt } from "./traffic.ts";
 import type { Side } from "./use-results.ts";
 import { percent } from "./words.ts";
 
-interface Props {
+interface Props extends OnPlace {
   name: string;
   summary: string;
   stack: Stack;
@@ -32,7 +32,6 @@ interface Props {
   /** See Breaks. */
   now: Own | null;
   next: Own | null;
-  onBreak: OnBreak;
   /** What was broken by hand in the run on screen, whether it can change or not. */
   shown: Own | null;
   onAct: (place: Place, deed: Deed, time: number | null) => void;
@@ -44,8 +43,6 @@ interface Props {
   playback: Playback;
   children?: ReactNode;
 }
-
-const NOTHING: Own = { base: null, breaks: [], hits: [] };
 
 /** Moves buttons onto what the diagram shows there. */
 function put(list: HTMLElement | null, spots: readonly Spot[]): void {
@@ -202,6 +199,9 @@ export function LivePane(props: Props) {
           next={props.next}
           playback={playback}
           onBreak={props.onBreak}
+          onShift={props.onShift}
+          stackName={name}
+          side={side}
         />
         {roomy && (
           <Targets

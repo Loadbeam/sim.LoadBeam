@@ -193,6 +193,10 @@ dependencies. It runs in a Web Worker.
 | Drained target | Gets nothing new and finishes what it has. Put back, it needs one passed health check |
 | Stopped target | Connections to it time out, until it is started and healthy again. The load balancer finds out from its health checks |
 | AZ / region loss | All targets and load balancer nodes there stop responding |
+| Partial zone outage | Every other target in the zone stops responding. Its load balancer node stays up |
+| Network impairment | 15% of requests and health checks to, from or through the zone get no answer, and the rest take 200 ms longer. Nothing goes down, so health checks mostly pass |
+| No capacity | A target that was shut down cannot start in that zone. With auto scaling, no new one can either |
+| Zonal shift | The load balancer's address in the zone leaves DNS at once. With cross-zone on, its targets get nothing new. One zone per region at a time, and only if the region has another |
 | Failure window | Every failure has a start and an optional end, so recovery is simulated too |
 | Health probe | Occupies the same queue as real traffic, so overload can fail probes |
 | Network | Fixed round-trip table between regions, plus small jitter |
@@ -304,9 +308,12 @@ skipped, one sentence states the finding from the results, never from fixed text
    simulating, so it always works in the model. If none works, it says so.
 5. Each run is saved as an attempt with its score and monthly cost. Selecting one
    restores it and its result.
-6. Clicking a zone or region in a diagram breaks it in every stack that runs
-   there, as a real outage would. A stack in another region is not touched. Clicking
-   again brings it back. Partway through a run, the run carries on from that
+6. Clicking a region in a diagram takes it down, and clicking again brings it back.
+   Clicking a zone opens a menu beside it: zone outage, partial outage, network
+   impairment, no capacity, and back to normal. One of them holds at a time. They
+   reach every stack that runs there, as a real outage would. A stack in another
+   region is not touched. The menu also has zonal shift, set apart as the visitor's
+   own response, because it moves only the load balancer of that stack. Partway through a run, the run carries on from that
    moment with the change. Otherwise it waits for Run. What was broken by hand
    joins the list of failures, the attempt, the share link and the report. When
    several things fail, recovery is the longest of their recoveries. The last 30 s
@@ -316,7 +323,7 @@ skipped, one sentence states the finding from the results, never from fixed text
    It touches that target in that stack only.
    Starting takes 60 s, and then the target has to pass its health checks.
    Terminated targets stay gone. Targets shorter than 24 px have no name and no
-   menu, and then clicking anywhere on a zone breaks the zone.
+   menu, and then clicking anywhere on a zone opens the menu of the zone.
 8. Either stack expands to take most of the height. The other one shrinks to a strip
    that still shows its name, size and state.
 

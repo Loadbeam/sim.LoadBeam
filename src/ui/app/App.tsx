@@ -250,6 +250,11 @@ export function App() {
       : "";
   const peak = normalRate(load) * load.peak * (under === "surge" ? SURGE : 1);
 
+  const { own } = plan;
+  const built = {
+    today: buildStack(plan.today),
+    proposed: buildStack(plan.proposed),
+  };
   const perDot = dotFor(peak);
   const onStage = useMemo(
     () =>
@@ -366,8 +371,11 @@ export function App() {
               shown={onStage?.[side] ?? null}
               now={ran ? (onStage?.[side] ?? null) : null}
               next={plan.own}
-              onBreak={(region, zone, time) =>
-                dispatch({ do: "break", region, zone, time })
+              onBreak={(region, zone, what, time) =>
+                dispatch({ do: "break", region, zone, what, time })
+              }
+              onShift={(region, zone, time) =>
+                dispatch({ do: "shift", side, region, zone, time })
               }
               onAct={(place, deed, time) =>
                 dispatch({ do: "act", hit: { ...place, side, deed }, time })
@@ -392,7 +400,7 @@ export function App() {
         </section>
         <FailurePanel
           selected={playing}
-          broken={plan.own ? sequence(plan.own) : ""}
+          broken={own ? sequence(own, built) : ""}
           listed={listed(plan.own)}
           ticked={ticked}
           done={done}
