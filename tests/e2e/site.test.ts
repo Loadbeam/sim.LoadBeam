@@ -257,3 +257,19 @@ test("the page compares recovery with cost", async ({ page }) => {
   await expect(rows.first()).toContainText("Never recovers");
   await expect(rows.last()).toContainText("$2,650");
 });
+
+test("the controls sit at the bottom of any window", async ({ page }) => {
+  const sizes = [
+    [390, 844],
+    [1280, 700],
+    [1908, 948],
+    [2560, 1300],
+  ] as const;
+  await page.goto("/");
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    const deck = await page.locator(".flow-deck").boundingBox();
+    const bottom = (deck?.y ?? 0) + (deck?.height ?? 0);
+    expect(Math.abs(bottom - height), `${width}x${height}`).toBeLessThan(2);
+  }
+});
