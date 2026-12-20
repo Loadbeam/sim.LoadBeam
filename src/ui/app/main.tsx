@@ -6,6 +6,7 @@ import "../base.css";
 import "./stacks.css";
 import "./live.css";
 import "./breaks.css";
+import "./targets.css";
 import "./failures.css";
 import "./deck.css";
 import "./finish.css";

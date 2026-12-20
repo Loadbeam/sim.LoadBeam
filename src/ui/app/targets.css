@@ -1,0 +1,48 @@
+/* The diagram moves the buttons onto its targets as it draws. */
+.targets button {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.targets .planned {
+  outline: 2px dashed var(--fail);
+  outline-offset: -2px;
+}
+
+.targets button:hover,
+.targets button[aria-expanded="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.targets button:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--ink);
+}
+
+.deeds {
+  inset: auto;
+  width: 300px;
+  padding: 0;
+}
+
+.deeds p {
+  margin: 8px 14px;
+}
+
+.cockpit .deeds button {
+  display: block;
+  width: 100%;
+  padding: 6px 14px 7px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.deeds button:hover {
+  background: var(--hit);
+}
+
+.deeds button > * {
+  display: block;
+}

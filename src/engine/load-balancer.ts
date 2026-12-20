@@ -23,7 +23,12 @@ export interface Checker {
   streak: number[];
   /** Targets it gave up on while its nodes were dead, which nobody saw. */
   unseen: Set<number>;
+  /** Targets that just registered, so one passed check is enough. */
+  fresh: Set<number>;
 }
+
+/** Not a setting. See the behaviour in src/vendors. */
+const INITIAL_CHECK = "Initial health check";
 
 export interface Cause {
   setting: string;
@@ -64,6 +69,10 @@ export interface RegionState {
   answer: readonly Node[];
   /** Whether any checker sees a healthy target. */
   healthy: boolean;
+  /** What last changed that. */
+  because: Cause;
+  /** Targets that left the target group. */
+  drained: Set<number>;
 }
 
 export function createRegions(
@@ -103,6 +112,8 @@ export function createRegions(
       checkers: [],
       answer: nodes,
       healthy: true,
+      because: { setting: INITIAL_CHECK, value: 1 },
+      drained: new Set(),
     };
     const groups =
       loadBalancer.type === "ALB" ? nodes.map((n) => [n]) : [nodes];
@@ -114,6 +125,7 @@ export function createRegions(
       healthy: [],
       streak: [],
       unseen: new Set(),
+      fresh: new Set(),
     }));
     for (const checker of region.checkers) {
       for (const target of targets) {
@@ -223,7 +235,10 @@ export function judge(
   now: number,
   events: TimelineEvent[],
 ): void {
-  const { region, healthy, streak } = checker;
+  const { region, healthy, streak, fresh } = checker;
+  if (region.drained.has(target)) return;
+  // It is like any other unhealthy target from here on.
+  if (!passed) fresh.delete(target);
   if (passed === healthy[target]) {
     streak[target] = 0;
     return;
@@ -237,23 +252,41 @@ export function judge(
     if (silent) return;
     events.push({ at: now, region: region.id, node: checker.node, ...event });
   };
-  const setting = passed ? "HealthyThresholdCount" : "UnhealthyThresholdCount";
-  const value = loadBalancer.healthCheck[setting];
+  const threshold = passed
+    ? "HealthyThresholdCount"
+    : "UnhealthyThresholdCount";
+  const first = passed && fresh.has(target);
+  const setting = first ? INITIAL_CHECK : threshold;
+  const value = first ? 1 : loadBalancer.healthCheck[threshold];
   if (!passed) report({ kind: "probeFailed", target, setting, value });
   streak[target] = (streak[target] as number) + 1;
   if ((streak[target] as number) < value) return;
 
   healthy[target] = passed;
   streak[target] = 0;
+  fresh.delete(target);
   if (!passed && silent) checker.unseen.add(target);
   const known = !checker.unseen.has(target);
   if (passed) checker.unseen.delete(target);
   const kind = passed ? "targetReturned" : "targetRemoved";
   if (known) report({ kind, target, setting, value });
 
+  reroute(checker, loadBalancer, { setting, value }, report);
+  updateDns(region, { setting, value }, now, events);
+}
+
+/** Works out where a checker's nodes send requests, from what it knows now. */
+function reroute(
+  checker: Checker,
+  loadBalancer: LoadBalancer,
+  cause: Cause,
+  report: Report,
+): void {
+  const { region, healthy } = checker;
   for (const node of checker.nodes) {
-    const up = node.scope.filter((index) => healthy[index]);
-    const total = node.scope.length;
+    const members = node.scope.filter((index) => !region.drained.has(index));
+    const up = members.filter((index) => healthy[index]);
+    const total = members.length;
     const about = { target: null, node: node.id };
 
     const routing = missed(
@@ -263,24 +296,56 @@ export function judge(
       total,
     );
     const state =
-      routing === null
+      // With nobody left in the target group, there is nothing to fail open to.
+      routing === null || total === 0
         ? "normal"
         : up.length === 0
           ? "failOpen"
           : "routingFailover";
-    if (routing && state !== node.state && !node.down) {
+    if (routing && state !== "normal" && state !== node.state && !node.down) {
       report({ kind: `${state as "failOpen"}Entered`, ...about, ...routing });
     }
     node.state = state;
-    node.routable = routing ? node.scope : up;
+    node.routable = routing ? members : up;
     if (node.turn >= node.routable.length) node.turn = 0;
 
     const dns = missed("dns_failover", loadBalancer, up.length, total);
     node.inDns = dns === null;
     if (dns && !node.lost) node.absence = dns;
   }
-  updateDns(region, { setting, value }, now, events);
+  const before = region.healthy;
   region.healthy = region.checkers.some((one) =>
-    one.targets.some((index) => one.healthy[index]),
+    one.targets.some((i) => one.healthy[i] && !region.drained.has(i)),
   );
+  if (region.healthy !== before) region.because = cause;
+}
+
+/** Takes a target out of the target group, or registers it again. */
+export function drain(
+  region: RegionState,
+  target: number,
+  active: boolean,
+  loadBalancer: LoadBalancer,
+  now: number,
+  events: TimelineEvent[],
+): void {
+  if (active) region.drained.add(target);
+  else region.drained.delete(target);
+  const cause: Cause = {
+    setting: "Registered targets",
+    value: region.targets.length - region.drained.size,
+  };
+  const about = { at: now, region: region.id, ...cause };
+  const kind = active ? "targetDeregistered" : "targetRegistered";
+  events.push({ ...about, kind, node: null, target });
+  for (const checker of region.checkers) {
+    checker.healthy[target] = false;
+    checker.streak[target] = 0;
+    if (!active) checker.fresh.add(target);
+    reroute(checker, loadBalancer, cause, (event) => {
+      const node = checker.node;
+      events.push({ at: now, region: region.id, node, ...event });
+    });
+  }
+  updateDns(region, cause, now, events);
 }

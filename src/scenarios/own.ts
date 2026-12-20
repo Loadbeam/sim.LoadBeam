@@ -1,10 +1,19 @@
 import type { Failure, Stack } from "../engine/types.ts";
-import { FAILS_AT, FAILURES } from "./failures.ts";
+import { FAILS_AT, FAILURES, SLOWDOWN } from "./failures.ts";
 import { ZONE_LETTERS } from "./places.ts";
+import {
+  type Condition,
+  conditionAt,
+  failuresOf,
+  type Hit,
+  type Machine,
+  type Place,
+  samePlace,
+} from "./targets.ts";
 
 /** The id of the failure made by clicking in the diagram. */
 export const OWN = "own";
-/** More than anyone clicks in one run, and few enough for a link. */
+/** Clicks, more than anyone makes in one run and few enough for a link. */
 export const MOST_BREAKS = 20;
 
 /** Something taken down, in seconds from the start of the run. */
@@ -24,8 +33,10 @@ export interface Break {
 export interface Own {
   /** A listed failure that was already playing when the first click came. */
   base: string | null;
-  /** In the order they happened. */
+  /** Zones and regions, in the order they went down. */
   breaks: Break[];
+  /** What was done to single targets, in order. */
+  hits: Hit[];
 }
 
 const round = (time: number) => Math.round(time * 10) / 10;
@@ -36,7 +47,7 @@ const round = (time: number) => Math.round(time * 10) / 10;
  */
 export function ownFrom(failure: string, mains: readonly string[]): Own {
   if (failure !== "region" && failure !== "zone") {
-    return { base: failure, breaks: [] };
+    return { base: failure, breaks: [], hits: [] };
   }
   const zone = failure === "zone" ? 0 : null;
   const breaks = [...new Set(mains)].map((region) => ({
@@ -45,7 +56,7 @@ export function ownFrom(failure: string, mains: readonly string[]): Own {
     at: FAILS_AT,
     until: null,
   }));
-  return { base: null, breaks };
+  return { base: null, breaks, hits: [] };
 }
 
 /** Whether a click has taken this place down, by itself or with its region. */
@@ -64,6 +75,99 @@ export function isDown(
   );
 }
 
+/** Never later than the moment on screen, so that a click shows at once. */
+const moment = (time: number) =>
+  round(Math.max(FAILS_AT, Math.floor(time * 10 + 1e-6) / 10));
+
+/** What had been done by a moment. The rest has not happened yet. */
+const rewind = (own: Own, now: number): Own => ({
+  ...own,
+  breaks: own.breaks
+    .filter(({ at }) => at <= now)
+    .map((one) =>
+      one.until !== null && one.until > now ? { ...one, until: null } : one,
+    ),
+  hits: own.hits.filter(({ at }) => at <= now),
+});
+
+/** Whether nothing more can be broken by hand in this run. */
+export const isFull = ({ breaks, hits }: Own) =>
+  breaks.length + hits.length >= MOST_BREAKS;
+
+/** Does something to one target of one stack. */
+export function act(own: Own, hit: Omit<Hit, "at">, time: number): Own {
+  const at = moment(time);
+  const past = rewind(own, at);
+  const same = (one: Hit) => one.side === hit.side && samePlace(one, hit);
+  // Done again at the same moment, only the last one counts. Draining goes
+  // together with the rest, and back to normal undoes them all.
+  const undone = (one: Hit) =>
+    same(one) &&
+    one.at === at &&
+    (hit.deed === "ok" ||
+      (one.deed !== "ok" && (one.deed === "drain") === (hit.deed === "drain")));
+  const hits = past.hits.filter((one) => !undone(one));
+  // At the start of a run, back to normal means leaving it alone.
+  const nothing = hit.deed === "ok" && at === FAILS_AT && own.base === null;
+  if (nothing) return { ...past, hits };
+  return isFull({ ...past, hits })
+    ? own
+    : { ...past, hits: [...hits, { ...hit, at }] };
+}
+
+/** The part of it that one stack feels. */
+export const ownOf = (own: Own, side: Hit["side"]): Own => ({
+  ...own,
+  hits: own.hits.filter((hit) => hit.side === side),
+});
+
+/** A target, and what it does at each moment of a run. */
+export interface Subject {
+  place: Place;
+  at: (time: number) => Condition;
+  /** Whether its zone or region is down, which takes it along. */
+  lost: (time: number) => boolean;
+}
+
+/** Every target of a stack, in the order the engine numbers them. */
+export function targetsOf(
+  own: Own,
+  stack: Stack,
+  side: Hit["side"],
+): Subject[] {
+  let index = 0;
+  return stack.regions.flatMap(({ name: region, zones }) =>
+    zones.flatMap(({ targets }, zone) =>
+      Array.from({ length: targets }, (_, target) => {
+        const place = { region, zone, target };
+        const first = firstOf(own.base, stack, index++);
+        const hits = own.hits.filter(
+          (hit) => hit.side === side && samePlace(hit, place),
+        );
+        return {
+          place,
+          at: (time) => conditionAt(first, hits, time),
+          lost: (time) => isDown(own, region, zone, time),
+        };
+      }),
+    ),
+  );
+}
+
+/** What a listed failure does to a target before anything is clicked. */
+function firstOf(base: string | null, stack: Stack, index: number): Machine {
+  const failure = base === null ? null : build(base, stack);
+  if (failure?.kind !== "crash" && failure?.kind !== "slow") return "ok";
+  if (!failure.targets.includes(index)) return "ok";
+  return failure.kind === "crash" ? "crashed" : "slow";
+}
+
+function build(id: string, stack: Stack): Failure {
+  const preset = FAILURES.find((one) => one.id === id);
+  if (!preset) throw new Error(`Unknown failure "${id}".`);
+  return preset.build(stack);
+}
+
 /**
  * Takes a place down at a moment, or brings it back if it is down. What happened
  * after that moment has not happened yet, so it is forgotten.
@@ -74,15 +178,11 @@ export function toggle(
   zone: number | null,
   time: number,
 ): Own {
-  // Never later than the moment on screen, so that a click shows at once.
-  const now = round(Math.max(FAILS_AT, Math.floor(time * 10 + 1e-6) / 10));
+  const now = moment(time);
   // A zone cannot come back while its region is down.
   if (zone !== null && isDown(own, region, null, now)) return own;
-  const past = own.breaks
-    .filter(({ at }) => at <= now)
-    .map((one) =>
-      one.until !== null && one.until > now ? { ...one, until: null } : one,
-    );
+  const { hits, breaks: past } = rewind(own, now);
+  own = { ...own, hits };
   // Clicked twice in the same moment, it never came back.
   const undone = past.find(
     (one) => one.region === region && one.zone === zone && one.until === now,
@@ -116,7 +216,7 @@ export function toggle(
     // Down and back in the same moment is nothing at all.
     .filter(({ at, until }) => until === null || until > at);
   if (exact) return { ...own, breaks };
-  if (breaks.length >= MOST_BREAKS) return own;
+  if (isFull({ ...own, breaks })) return own;
   // Nothing can fail again at the very moment it comes back.
   const free = Math.max(now, ...breaks.map(({ until }) => (until ?? 0) + 0.1));
   return {
@@ -144,7 +244,10 @@ export function isPossible({ breaks }: Own): boolean {
 }
 
 /** Targets of a stack by region and zone, counted the way the engine does. */
-function targetsIn(stack: Stack, { region, zone }: Break): number[] {
+function indexesOf(
+  stack: Stack,
+  { region, zone }: { region: string; zone: number | null },
+): number[] {
   let first = 0;
   return stack.regions.flatMap(({ name, zones }) =>
     zones.flatMap(({ targets }, z) => {
@@ -160,12 +263,7 @@ export function failuresFor(
   own: Own | null,
   stack: Stack,
 ): Failure[] {
-  const listed = (name: string) => {
-    const preset = FAILURES.find((one) => one.id === name);
-    if (!preset) throw new Error(`Unknown failure "${name}".`);
-    return preset.build(stack);
-  };
-  if (id !== OWN) return [listed(id)];
+  if (id !== OWN) return [build(id, stack)];
   if (!own) throw new Error("Nothing was broken by hand.");
   const breaks = own.breaks.filter((one) => runsIn(stack, one));
   const lost = breaks.map(({ region: name, zone, at, until }): Failure => {
@@ -175,31 +273,47 @@ export function failuresFor(
       ? { kind: "regionLoss", region, ...when }
       : { kind: "zoneLoss", region, zone, ...when };
   });
+  const base = own.base === null ? null : build(own.base, stack);
+  const single = base?.kind === "crash" || base?.kind === "slow";
+  // What happens to single targets, from the list and by hand, is one story.
+  const places = own.hits.flatMap((hit) => {
+    const [index] = indexesOf(stack, hit).slice(hit.target);
+    return index === undefined ? [] : [{ index, hit }];
+  });
+  const touched = new Set([
+    ...(single ? base.targets : []),
+    ...places.map(({ index }) => index),
+  ]);
+  const targets = [...touched].flatMap((index) =>
+    failuresOf(
+      index,
+      firstOf(own.base, stack, index),
+      places.filter((one) => one.index === index).map(({ hit }) => hit),
+      breaks.filter((one) => indexesOf(stack, one).includes(index)),
+      SLOWDOWN,
+    ),
+  );
+  const all = [...(base && !single ? [base] : []), ...targets, ...lost];
   // Nothing happens to a stack that runs elsewhere. A surge to the same traffic
   // marks the moment, so it is measured like any other run.
-  if (own.base === null && lost.length === 0) {
-    return [{ kind: "surge", factor: 1, at: FAILS_AT }];
-  }
-  if (own.base === null) return lost;
-  const base = listed(own.base);
-  if (base.kind !== "crash") return [base, ...lost];
-  // A crashed target is gone once its zone is. It comes back with the zone.
-  const crashed = base.targets.flatMap((target): Failure[] => {
-    const over = breaks.find((one) => targetsIn(stack, one).includes(target));
-    if (!over) return [{ ...base, targets: [target] }];
-    const until = round(over.at - 0.1);
-    return until > base.at ? [{ ...base, targets: [target], until }] : [];
-  });
-  return [...crashed, ...lost];
+  return all.length > 0 ? all : [{ kind: "surge", factor: 1, at: FAILS_AT }];
 }
 
 /** As AWS names it, such as us-east-1a. */
 export const placeName = (region: string, zone: number | null): string =>
   zone === null ? region : `${region}${ZONE_LETTERS[zone]}`;
 
+/** A target has no name of its own in AWS until it has an ID. */
+export const targetName = ({ region, zone, target }: Place): string =>
+  `target ${target + 1} in ${placeName(region, zone)}`;
+
+/** Whether a stack has this target. */
+export const hasTarget = (stack: Stack, hit: Place): boolean =>
+  indexesOf(stack, hit).length > hit.target;
+
 /** Whether a stack runs anything in this place. */
 export const runsIn = (stack: Stack, one: Break): boolean =>
-  targetsIn(stack, one).length > 0;
+  indexesOf(stack, one).length > 0;
 
 /** The listed failure under way, which can also change how much clients send. */
 export const playsAs = (id: string, own: Own | null): string =>

@@ -1,15 +1,20 @@
 import type { Stack } from "../../engine/types.ts";
+import { ZONE_LETTERS } from "../../scenarios/places.ts";
 import { type Palette, startDrawing } from "../canvas.ts";
 import type { Client, Flow, Traffic } from "./traffic.ts";
 
 const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
-const ZONE_GAP = 3;
+const ZONE_GAP = 6;
 const DOOR_GAP = 8;
 /** Room for a region's name above its zones. Enough to click on. */
 const LABEL = 24;
 /** The smallest height a pointer can hit with ease, from WCAG 2.2. */
 const TARGET = 24;
+/** Targets need not be taller than this, however few there are. */
+const TALLEST = 46;
+/** An expanded diagram may be this tall for the sake of its targets. */
+const MOST_HEIGHT = 640;
 
 /** The parts of a canvas it draws with, so that a report can stand in for one. */
 export type Pen = Pick<
@@ -35,19 +40,36 @@ export type Pen = Pick<
 export interface Scene {
   traffic: Traffic;
   stack: Stack;
+  /** Why a target is not serving, or null. In the shape of `toTarget`. */
+  notes: readonly (readonly (readonly (Note | null)[])[])[];
   clients: readonly Client[];
   /** Requests a second one target can serve. */
   capacity: number;
   /** The most traffic at any moment, so that both stacks share one scale. */
   peak: number;
+  /** Requests a second that one dot stands for. */
+  perDot: number;
 }
 
-/** Where a region's name or one of its zones is drawn. */
+export interface Note {
+  text: string;
+  /** On its way back or out of the way on purpose, so not a loss. */
+  coming: boolean;
+}
+
+/** Where something that can be clicked is drawn. */
 export interface Spot {
   left: number;
   top: number;
   width: number;
   height: number;
+}
+
+export interface Layout {
+  /** Each region's name, followed by its zones. */
+  places: Spot[];
+  /** Every target, or none when they are too thin to click. */
+  targets: Spot[];
 }
 
 /** A place ribbons start from or end at, filled from the top down. */
@@ -60,24 +82,23 @@ interface Port {
 
 /**
  * Ribbon width is requests a second. Colour is the region that serves them, or
- * failure. Only components in the path are drawn, so Route 53 is not. Returns
- * where each region is, followed by its zones.
+ * failure. Only components in the path are drawn, so Route 53 is not.
  */
 export function renderFlow(
   pen: Pen,
   { width, height }: { width: number; height: number },
   palette: Palette,
-  { traffic, stack, clients, capacity, peak }: Scene,
+  { traffic, stack, notes, clients, capacity, peak, perDot }: Scene,
   travel: number,
-): Spot[] {
+): Layout {
   const hues = [palette.blue, palette.gold];
   const narrow = width < 480;
   const accelerated = stack.global?.type === "GlobalAccelerator";
   const columns = {
     clients: 8,
     accelerator: width * 0.33,
-    balancers: width * (accelerated ? 0.57 : 0.5),
-    zones: width * (narrow ? 0.74 : 0.78),
+    balancers: width * (accelerated ? 0.53 : 0.45),
+    targets: width * (narrow ? 0.7 : 0.74),
   };
   const gap = 10;
   const groups = traffic.toRegion.length;
@@ -101,10 +122,7 @@ export function renderFlow(
     return { source, name: clients[i]?.name ?? "", sum: clients[i]?.sum ?? "" };
   });
   const regionCount = stack.regions.length;
-  const zoneCount = Math.max(...stack.regions.map(({ zones }) => zones.length));
   const room = height / regionCount;
-  const rack = Math.min(24, (room - LABEL) / zoneCount - ZONE_GAP);
-  const block = zoneCount * (rack + ZONE_GAP);
   const into = stack.regions.map((_, region) =>
     traffic.toRegion.reduce((all, row) => all + (row[region]?.sent ?? 0), 0),
   );
@@ -122,51 +140,66 @@ export function renderFlow(
     level += tall + DOOR_GAP;
     return door;
   });
-  const racks = rackTops(
-    doors.map((door) => door.top + door.height / 2),
-    into,
-    block,
-    height,
-  );
-  const racksAt = (region: number) => racks[region] ?? 0;
-
-  const lanes: { path: number[]; failing: boolean }[] = [];
+  // Dots are spread evenly, and the first column holds exactly the right number.
+  // The same number then arrives at each target, so a busier one looks busier.
+  const reach = (gate?.x ?? columns.balancers) - columns.clients - BAR;
+  const apart = Math.max(4.5, Math.sqrt(reach * perDot * scale));
+  const lanes: {
+    path: number[];
+    failing: boolean;
+    step: number;
+    size: number;
+  }[] = [];
   const ribbon = (
     from: Port,
     to: { x: number; top: number; height: number },
     flow: Flow,
     hue: string,
+    /** One line of dots if it can, for a ribbon to a target. */
+    single = false,
   ) => {
-    if (flow.sent * scale < 0.3) return;
-    const part = (amount: number, colour: string, failing: boolean) => {
-      if (amount <= 0) return;
-      const left = amount * scale;
-      const right = (to.height * amount) / flow.sent;
-      const x1 = from.x + BAR;
-      const x2 = to.x;
-      const middle = (x1 + x2) / 2;
-      const y1 = from.top + from.used;
-      const y2 = to.top;
+    const all = flow.sent * scale;
+    if (all < 0.1) return;
+    const x1 = from.x + BAR;
+    const x2 = to.x;
+    const middle = (x1 + x2) / 2;
+    const bottom = from.top + from.used;
+    // Thin ribbons keep a gap between them, or they would look like one.
+    const thick = single && all < 14 ? all * 0.84 : all;
+    const good = 1 - Math.min(1, flow.failed / flow.sent);
+    const part = (start: number, end: number, colour: string) => {
+      if (end <= start) return;
+      const [y1, y2] = [bottom + thick * start, bottom + thick * end];
+      const [y3, y4] = [to.top + to.height * start, to.top + to.height * end];
       pen.fillStyle = colour;
       pen.beginPath();
       pen.moveTo(x1, y1);
-      pen.bezierCurveTo(middle, y1, middle, y2, x2, y2);
-      pen.lineTo(x2, y2 + right);
-      pen.bezierCurveTo(middle, y2 + right, middle, y1 + left, x1, y1 + left);
+      pen.bezierCurveTo(middle, y1, middle, y3, x2, y3);
+      pen.lineTo(x2, y4);
+      pen.bezierCurveTo(middle, y4, middle, y2, x1, y2);
       pen.fill();
-      const count = Math.max(1, Math.round(left / 8));
-      for (let i = 0; i < count; i++) {
-        const share = (i + 0.5) / count;
-        lanes.push({
-          path: [x1, y1 + left * share, middle, x2, y2 + right * share],
-          failing,
-        });
-      }
-      from.used += left;
-      to.top += right;
     };
-    part(flow.sent - flow.failed, hue, false);
-    part(flow.failed, palette.fail, true);
+    part(0, good, hue);
+    part(good, 1, palette.fail);
+    // More lines only where one could not hold all the dots.
+    const most = Math.max(1, Math.floor(Math.min(thick, to.height) / 4));
+    const needed = Math.ceil((6 * flow.sent) / (reach * perDot));
+    const count = single
+      ? Math.min(most, Math.max(1, needed))
+      : Math.max(1, Math.round(all / apart));
+    const step = (reach * perDot * count) / flow.sent;
+    const thin = Math.min(thick, to.height) / count;
+    for (let i = 0; i < count; i++) {
+      const share = (i + 0.5) / count;
+      const y1 = bottom + thick * share;
+      lanes.push({
+        path: [x1, y1, middle, x2, to.top + to.height * share],
+        failing: share > good,
+        step: Math.max(3.2, step),
+        size: Math.max(0.8, Math.min(2, thin * 0.5, step * 0.42)),
+      });
+    }
+    from.used += all;
   };
   const enter = (to: Port, sent: number) => {
     const target = { x: to.x, top: to.top + to.used, height: sent * scale };
@@ -197,69 +230,116 @@ export function renderFlow(
     });
   }
 
-  // Each region's load balancer to its zones, and how full those are.
-  const end = width - (narrow ? 14 : 20);
+  // Each region's load balancer to its targets, and how full those are.
+  const strip = narrow ? 32 : 52;
+  const end = width - strip - 4;
+  const places: Spot[] = [];
   const spots: Spot[] = [];
-  traffic.toZone.forEach((zones, region) => {
+  const words: { text: string; x: number; y: number; colour: string }[] = [];
+  const roomy = stack.regions.every(({ zones }) => {
+    const tall = zoneHeight(room, zones.length);
+    return zones.every(({ targets }) => tall / Math.max(1, targets) >= TARGET);
+  });
+  traffic.toTarget.forEach((zones, region) => {
     const door = doors[region];
     const place = stack.regions[region];
     if (!door || !place) return;
     door.used = 0;
     const hue = hues[region] ?? "";
-    const left = columns.zones;
-    spots.push({
-      left,
-      top: racksAt(region) - LABEL - ZONE_GAP / 2,
-      width: end - left,
-      height: LABEL,
-    });
-    zones.forEach((flow, i) => {
-      const top = racksAt(region) + i * (rack + ZONE_GAP);
-      spots.push({
-        left,
-        top: top - ZONE_GAP / 2,
-        width: end - left,
-        height: rack + ZONE_GAP,
+    const left = columns.targets;
+    const most = Math.max(...zones.map((flows) => flows.length));
+    const tall = Math.min(zoneHeight(room, zones.length), most * TALLEST);
+    const block = LABEL + zones.length * (tall + ZONE_GAP) - ZONE_GAP;
+    const start = room * region + (room - block) / 2;
+    const busiest = Math.max(...zones.flat().map(({ sent }) => sent));
+    places.push({ left, top: start, width: end - left, height: LABEL });
+    zones.forEach((flows, zone) => {
+      const top = start + LABEL + zone * (tall + ZONE_GAP);
+      const pitch = tall / Math.max(1, flows.length);
+      const space = pitch >= TARGET ? 3 : pitch >= 9 ? 2 : pitch >= 2.6 ? 1 : 0;
+      // Where targets are too thin to click, the whole zone is one button.
+      const from = roomy ? end + 4 : left;
+      places.push({ left: from, top, width: width - from, height: tall });
+      flows.forEach((flow, i) => {
+        const y = top + i * pitch;
+        const row = pitch - space;
+        const note = notes[region]?.[zone]?.[i] ?? null;
+        spots.push({ left, top: y, width: end - left, height: pitch });
+        // A target that gets less than the others has a narrower ribbon.
+        const height = busiest > 0 ? (row * flow.sent) / busiest : 0;
+        const to = { x: left, top: y + (row - height) / 2, height };
+        ribbon(door, to, flow, hue, true);
+        const load = Math.min(1, flow.sent / capacity);
+        // The rate is written beside the bar, so that no colour is behind it.
+        const long = end - left - (roomy && !narrow && !note ? 48 : 0);
+        // One that is down has no load, whatever is still sent to it.
+        const full = note ? 0 : long * load;
+        const bad = flow.sent > 0 ? flow.failed / flow.sent : 0;
+        pen.fillStyle = palette.empty;
+        pen.fillRect(left, y, long, row);
+        if (note) {
+          pen.globalAlpha = 0.35;
+          pen.fillStyle = note.coming ? hue : palette.fail;
+          pen.fillRect(left, y, end - left, row);
+          pen.globalAlpha = 1;
+        }
+        pen.fillStyle = hue;
+        pen.fillRect(left, y, full * (1 - bad), row);
+        pen.fillStyle = palette.fail;
+        pen.fillRect(left + full * (1 - bad), y, full * bad, row);
+        if (!roomy) return;
+        const base = y + row / 2 + 4.5;
+        const onRed = full * (1 - bad) < 12 && full > 12;
+        const name = `${ZONE_LETTERS[zone]}${i + 1}`;
+        words.push({
+          // A phone has room for one of the two.
+          text: narrow && note ? note.text : name,
+          x: left + 8,
+          y: base,
+          colour: onRed ? palette.ground : palette.ink,
+        });
+        if (narrow) return;
+        const text = note?.text ?? `${Math.round(flow.sent)}/s`;
+        pen.font = `13px ${FONT}`;
+        const x = end - 8 - pen.measureText(text).width;
+        words.push({ text, x, y: base, colour: palette.ink });
       });
-      const thickness = Math.min(rack, flow.sent * scale);
-      const to = {
-        x: columns.zones,
-        top: top + (rack - thickness) / 2,
-        height: thickness,
+      const letter = ZONE_LETTERS[zone] ?? "";
+      const up = flows.filter((_, i) => !notes[region]?.[zone]?.[i]).length;
+      const size = `${up}/${flows.length}`;
+      const centre = top + tall / 2 + (tall >= 40 ? -3 : 4.5);
+      const x = width - strip / 2;
+      const middle = (text: string, y: number, colour: string) => {
+        words.push({ text, x: x - pen.measureText(text).width / 2, y, colour });
       };
-      ribbon(door, to, flow, hue);
-      const room = (place.zones[i]?.targets ?? 0) * capacity;
-      const load = room > 0 ? Math.min(1, flow.sent / room) : 0;
-      const full = (end - columns.zones) * load;
-      const bad = flow.sent > 0 ? flow.failed / flow.sent : 0;
-      pen.fillStyle = palette.empty;
-      pen.fillRect(columns.zones, top, end - columns.zones, rack);
-      pen.fillStyle = hue;
-      pen.fillRect(columns.zones, top, full * (1 - bad), rack);
-      pen.fillStyle = palette.fail;
-      pen.fillRect(columns.zones + full * (1 - bad), top, full * bad, rack);
-      pen.fillStyle = palette.quiet;
       pen.font = `13px ${FONT}`;
-      pen.fillText("abc"[i] ?? "", end + 5, top + rack / 2 + 4);
+      middle(letter, centre, palette.ink);
+      if (tall >= 40) middle(size, centre + 16, palette.quiet);
     });
     pen.fillStyle = palette.ink;
     pen.font = `600 13px ${FONT}`;
-    pen.fillText(place.name, columns.zones, racksAt(region) - 6);
+    pen.fillText(place.name, left + 8, start + LABEL - 7);
   });
 
-  pen.lineWidth = 2;
   pen.lineCap = "round";
-  pen.setLineDash([1.5, 17]);
-  lanes.forEach(({ path, failing }, i) => {
+  lanes.forEach(({ path, failing, step, size }, i) => {
     const [x1 = 0, y1 = 0, middle = 0, x2 = 0, y2 = 0] = path;
+    const dash = Math.min(1.5, step * 0.18);
+    pen.setLineDash([dash, step - dash]);
+    pen.lineWidth = size;
     pen.strokeStyle = failing ? palette.ground : palette.ink;
-    pen.lineDashOffset = -(travel + i * 7.3);
+    pen.lineDashOffset = -(travel + i * step * 0.39);
     pen.beginPath();
     pen.moveTo(x1, y1);
     pen.bezierCurveTo(middle, y1, middle, y2, x2, y2);
     pen.stroke();
   });
   pen.setLineDash([]);
+  pen.font = `13px ${FONT}`;
+  for (const { text, x, y, colour } of words) {
+    pen.fillStyle = colour;
+    pen.fillText(text, x, y);
+  }
 
   const bar = ({ x, top, height: tall }: Port) => {
     pen.fillStyle = palette.ink;
@@ -276,7 +356,7 @@ export function renderFlow(
     pen.fillText(text, x, base);
   };
   // A sum needs a second line. Either every ribbon has room for one or none.
-  const roomy = sources.every(
+  const tallEnough = sources.every(
     ({ source }) => source.height + spare / (groups + 1) >= 40,
   );
   for (const { source, name, sum } of sources) {
@@ -285,7 +365,7 @@ export function renderFlow(
     const text = narrow ? name : `${name} ${rate}/s`;
     const x = source.x + 13;
     const middle = source.top + source.height / 2 + 4;
-    if (narrow || sum === "" || !roomy) {
+    if (narrow || sum === "" || !tallEnough) {
       tag(text, x, middle);
     } else {
       tag(text, x, middle - 9);
@@ -304,56 +384,33 @@ export function renderFlow(
       tag(stack.loadBalancer.type, door.x + 13, door.top + 16);
     }
   });
-  return spots;
+  return { places, targets: roomy ? spots : [] };
 }
 
-/** The least height in which every region and zone can be clicked. */
-export const heightFor = ({ regions }: Stack): number =>
-  regions.length *
-  (LABEL + TARGET * Math.max(...regions.map(({ zones }) => zones.length)));
+const zoneHeight = (room: number, zones: number) =>
+  (room - LABEL - 4 - ZONE_GAP * (zones - 1)) / zones;
 
 /**
- * Where each region's zones start. They centre on their load balancer, so that
- * traffic fans out evenly. Where two regions would overlap, the one with less
- * traffic makes way.
+ * The least height in which every region and zone can be clicked. An expanded
+ * stack also gets room to click its targets, unless that takes long scrolling.
  */
-export function rackTops(
-  centres: readonly number[],
-  amounts: readonly number[],
-  block: number,
-  height: number,
-): number[] {
-  const pitch = block + LABEL;
-  const tops = centres.map((centre) => centre - block / 2);
-  const at = (region: number) => tops[region] ?? 0;
-  const busiest = amounts.indexOf(Math.max(...amounts));
-  const last = tops.length - 1;
-  const up = (from: number) => {
-    for (let i = from - 1; i >= 0; i--) {
-      tops[i] = Math.min(at(i), at(i + 1) - pitch);
-    }
-  };
-  const down = (from: number) => {
-    for (let i = from + 1; i <= last; i++) {
-      tops[i] = Math.max(at(i), at(i - 1) + pitch);
-    }
-  };
-  up(busiest);
-  down(busiest);
-  // Then everything back inside the picture.
-  tops[last] = Math.min(at(last), height - block);
-  up(last);
-  tops[0] = Math.max(at(0), LABEL);
-  down(0);
-  return tops;
-}
+export const heightFor = ({ regions }: Stack, large: boolean): number => {
+  const zones = Math.max(...regions.map((region) => region.zones.length));
+  const most = Math.max(
+    ...regions.flatMap((region) => region.zones.map(({ targets }) => targets)),
+  );
+  const tall = (zone: number) =>
+    regions.length * (LABEL + 4 + zones * zone + (zones - 1) * ZONE_GAP);
+  const roomy = tall(Math.max(1, most) * TARGET);
+  return large && roomy <= MOST_HEIGHT ? roomy : tall(TARGET);
+};
 
 export function drawFlow(
   canvas: HTMLCanvasElement,
   palette: Palette,
   scene: Scene,
   travel: number,
-): Spot[] {
+): Layout | null {
   const start = startDrawing(canvas);
-  return start ? renderFlow(start.pen, start, palette, scene, travel) : [];
+  return start ? renderFlow(start.pen, start, palette, scene, travel) : null;
 }

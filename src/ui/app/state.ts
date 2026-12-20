@@ -1,13 +1,27 @@
 import type { Goal } from "../../engine/goal.ts";
+import { STAYS_RECOVERED_FOR } from "../../engine/measure.ts";
 import {
   DEFAULT_LOAD,
   EXAMPLES,
   type Example,
 } from "../../scenarios/examples.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { listed, OWN, type Own, ownFrom, toggle } from "../../scenarios/own.ts";
-import { change, type Load, type Setup } from "../../scenarios/setup.ts";
+import {
+  act,
+  listed,
+  OWN,
+  type Own,
+  ownFrom,
+  toggle,
+} from "../../scenarios/own.ts";
+import {
+  change,
+  DURATION,
+  type Load,
+  type Setup,
+} from "../../scenarios/setup.ts";
 import type { Shared } from "../../scenarios/share.ts";
+import type { Hit } from "../../scenarios/targets.ts";
 import { describeChange } from "./differences.ts";
 
 /** Everything that decides the results. */
@@ -78,6 +92,8 @@ export type Action =
   | { do: "watch"; failure: string }
   /** `time` is the moment on screen, or null to have it ready for the next run. */
   | { do: "break"; region: string; zone: number | null; time: number | null }
+  /** The same for one target of one stack. */
+  | { do: "act"; hit: Omit<Hit, "at">; time: number | null }
   | { do: "run" }
   | { do: "end" }
   | { do: "restore"; id: number }
@@ -167,32 +183,36 @@ function play(state: State, failure: string | undefined): State {
   return { ...state, failure, shown: { ...state.shown, failure, cut: null } };
 }
 
-const NOTHING: Own = { base: null, breaks: [] };
+const NOTHING: Own = { base: null, breaks: [], hits: [] };
+const isEmpty = ({ base, breaks, hits }: Own) =>
+  base === null && breaks.length === 0 && hits.length === 0;
 
 /** The failure on screen, as something to click on. */
 export const ownOnScreen = (
   failure: string,
   { own, today, proposed }: Plan,
-): Own =>
-  failure === OWN && own
-    ? own
-    : ownFrom(failure, [today.region, proposed.region]);
+  /** Only as one stack feels it. Each loses its own main region. */
+  side?: "today" | "proposed",
+): Own => {
+  if (failure === OWN && own) return own;
+  const setups = side ? [{ today, proposed }[side]] : [today, proposed];
+  return ownFrom(
+    failure,
+    setups.map(({ region }) => region),
+  );
+};
+
+/** What a click changes, at a moment of the run. */
+type Click = (own: Own, time: number) => Own;
 
 /** The run on screen carries on from here with something broken or back. */
-function breakNow(
-  state: State,
-  region: string,
-  zone: number | null,
-  time: number,
-): State {
+function breakNow(state: State, click: Click, time: number): State {
   const { shown } = state;
   if (!shown) return state;
   const { failure, done } = shown;
   const from = ownOnScreen(failure, shown.plan);
-  const own = toggle(from, region, zone, time + FAILS_AT);
-  if (own === from || (own.base === null && own.breaks.length === 0)) {
-    return state;
-  }
+  const own = click(from, time + FAILS_AT);
+  if (own === from || isEmpty(own)) return state;
   const plan = { ...state.plan, own };
   // What was playing is now part of this, so it does not wait to play again.
   const ticked = listed(own).filter((id) =>
@@ -239,9 +259,9 @@ function breakNow(
  * Breaks something, or not, when the next run starts. What a click did later in
  * an earlier run does not happen again.
  */
-function breakNext(state: State, region: string, zone: number | null): State {
-  const next = toggle(state.plan.own ?? NOTHING, region, zone, FAILS_AT);
-  const own = next.breaks.length > 0 ? next : null;
+function breakNext(state: State, click: Click): State {
+  const next = click(state.plan.own ?? NOTHING, FAILS_AT);
+  const own = next.breaks.length + next.hits.length > 0 ? next : null;
   const ticked = state.ticked.filter((id) => id !== OWN);
   const changed = edit(
     { ...state, ticked: own ? [...ticked, OWN] : ticked },
@@ -249,6 +269,13 @@ function breakNext(state: State, region: string, zone: number | null): State {
   );
   if (changed.ran) return changed;
   return { ...changed, failure: own ? OWN : firstOf(INITIAL.failure, ticked) };
+}
+
+function clicked(state: State, time: number | null, click: Click): State {
+  if (time === null || !state.ran) return breakNext(state, click);
+  // Before the failure, or too late to show a recovery from it.
+  const closed = time < 0 || time + FAILS_AT > DURATION - STAYS_RECOVERED_FOR;
+  return closed ? state : breakNow(state, click, time);
 }
 
 export function reduce(state: State, action: Action): State {
@@ -309,10 +336,14 @@ export function reduce(state: State, action: Action): State {
       return state.ran ? { ...state, failure, shown } : { ...state, shown };
     }
     case "break": {
-      const { region, zone, time } = action;
-      return time !== null && state.ran
-        ? breakNow(state, region, zone, time)
-        : breakNext(state, region, zone);
+      const { region, zone } = action;
+      return clicked(state, action.time, (own, time) =>
+        toggle(own, region, zone, time),
+      );
+    }
+    case "act": {
+      const { hit } = action;
+      return clicked(state, action.time, (own, time) => act(own, hit, time));
     }
     case "run": {
       const { shown, ticked } = state;

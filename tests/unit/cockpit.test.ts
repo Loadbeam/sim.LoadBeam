@@ -4,7 +4,6 @@ import { simulate } from "../../src/engine/simulate.ts";
 import { EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
-import { rackTops } from "../../src/ui/app/draw-flow.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { Playback } from "../../src/ui/app/playback.ts";
 import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
@@ -258,15 +257,15 @@ test("traffic is what clients send, whatever the sample", () => {
     expect(before.total.sent).toBeCloseTo(300, 6);
     expect(before.toRegion[0]?.[0]?.sent).toBeCloseTo(200, 6);
     expect(before.toRegion[0]?.[1]?.sent).toBe(0);
-    const zones = before.toZone[0]?.reduce((sum, { sent }) => sum + sent, 0);
-    expect(zones).toBeCloseTo(300, 6);
+    const served = before.toTarget[0]?.flat() ?? [];
+    expect(served).toHaveLength(10);
+    const all = served.reduce((sum, { sent }) => sum + sent, 0);
+    expect(all).toBeCloseTo(300, 6);
     // In a dead region requests stop at the load balancer.
     const during = trafficAt(result, on, 70, RATES);
     expect(during.total.failed).toBeCloseTo(300, 6);
-    expect(during.toZone[0]).toEqual([
-      { sent: 0, failed: 0 },
-      { sent: 0, failed: 0 },
-    ]);
+    const none = { sent: 0, failed: 0 };
+    expect(during.toTarget[0]?.flat()).toEqual(Array(10).fill(none));
     const end = trafficAt(result, on, 9999, RATES);
     expect(end.toRegion[0]?.[0]?.sent).toBe(0);
     expect(end.total.failed).toBe(0);
@@ -279,10 +278,10 @@ test("ribbons hold still until something happens, then change at once", () => {
   const left = result.events.find(({ kind }) => kind === "endpointUnhealthy");
   const moved = left?.at ?? 0;
   const widths = (time: number) => {
-    const { toRegion, toZone } = trafficAt(result, on, time, RATES);
-    return [...toRegion, ...toZone]
-      .flat()
-      .flatMap(({ sent, failed }) => [sent, failed]);
+    const { toRegion, toTarget } = trafficAt(result, on, time, RATES);
+    return [...toRegion.flat(), ...toTarget.flat(2)].flatMap(
+      ({ sent, failed }) => [sent, failed],
+    );
   };
   // The most any ribbon moves between two frames, as a share of all traffic.
   const jump = (time: number) => {
@@ -298,6 +297,17 @@ test("ribbons hold still until something happens, then change at once", () => {
   }
   expect(jump(59.97)).toBeGreaterThan(0.5);
   expect(jump(moved - 0.01)).toBeGreaterThan(0.5);
+});
+
+test("a target that fails keeps its failures to itself", () => {
+  const on = stack();
+  const result = simulate(scenario(), on);
+  const all = trafficAt(result, on, 66, RATES).toTarget.flat(2);
+  const failing = all.filter(({ failed }) => failed > 0);
+  expect(failing).toHaveLength(1);
+  expect(failing[0]?.failed).toBeCloseTo(failing[0]?.sent ?? 0, 6);
+  const [first, ...rest] = all.filter(({ failed }) => failed === 0);
+  for (const one of rest) expect(one.sent).toBeCloseTo(first?.sent ?? 0, 0);
 });
 
 test("removing a target shows at once, and nothing fails early", () => {
@@ -381,19 +391,4 @@ test("the story names the cause, the setting and its value", () => {
   const texts = stories(simulate(zone, on), on).map(({ text }) => text);
   expect(texts).toContain("us-west-2b leaves DNS");
   expect(CRASH.at).toBe(60);
-});
-
-test("zones centre on their load balancer, and the quieter region makes way", () => {
-  // Room for both: each is centred.
-  expect(rackTops([80, 230], [75, 25], 80, 300)).toEqual([40, 190]);
-  // After a failover the busy region keeps its centre, whichever it is.
-  expect(rackTops([10, 170], [0, 100], 80, 300)).toEqual([24, 130]);
-  expect(rackTops([130, 290], [100, 0], 80, 300)).toEqual([90, 220]);
-  // Never over each other or outside, even without room to centre.
-  for (const centre of [0, 100, 200, 300]) {
-    const [a = 0, b = 0] = rackTops([centre, centre], [50, 50], 80, 300);
-    expect(a).toBeGreaterThanOrEqual(20);
-    expect(b - a).toBeGreaterThanOrEqual(100);
-    expect(b).toBeLessThanOrEqual(220);
-  }
 });

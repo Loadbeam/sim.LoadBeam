@@ -1,5 +1,5 @@
 import { EXAMPLES } from "../../scenarios/examples.ts";
-import { placeName } from "../../scenarios/own.ts";
+import { placeName, targetName } from "../../scenarios/own.ts";
 import type { Setup } from "../../scenarios/setup.ts";
 import { display, field, SECTIONS } from "./fields.ts";
 import type { Plan } from "./state.ts";
@@ -56,7 +56,9 @@ export function describeChange(before: Plan, after: Plan): string {
   const places = (after.own?.breaks ?? []).map(({ region, zone }) =>
     placeName(region, zone),
   );
-  const broke = places.length > 0 ? [`Broke ${places.join(", ")}`] : [];
+  const targets = (after.own?.hits ?? []).map(targetName);
+  const broken = [...new Set([...places, ...targets])].join(", ");
+  const broke = broken === "" ? [] : [`Changed ${broken}`];
   const all = [
     ...(example && stacks.length > 0 ? [example.label] : stacks),
     ...(equal(before.own, after.own) ? [] : broke),

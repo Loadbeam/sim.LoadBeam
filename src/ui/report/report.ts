@@ -3,7 +3,14 @@ import type { Verdict } from "../../engine/goal.ts";
 import { REASONS, type Reason, type Result } from "../../engine/types.ts";
 import { ENGINE_VERSION } from "../../engine/version.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { labelOf, listed, OWN, playsAs } from "../../scenarios/own.ts";
+import {
+  labelOf,
+  listed,
+  OWN,
+  ownOf,
+  playsAs,
+  targetsOf,
+} from "../../scenarios/own.ts";
 import { LOCATIONS } from "../../scenarios/places.ts";
 import { buildStack, buildUsage, type Setup } from "../../scenarios/setup.ts";
 import type { Shared } from "../../scenarios/share.ts";
@@ -12,7 +19,9 @@ import { differences, shownKeys, value } from "../app/differences.ts";
 import { renderFlow } from "../app/draw-flow.ts";
 import { FIRST, LAST } from "../app/draw-track.ts";
 import { field } from "../app/fields.ts";
-import { clientsAt, ratesAt, trafficAt } from "../app/traffic.ts";
+import { notesAt } from "../app/notes.ts";
+import { ownOnScreen } from "../app/state.ts";
+import { clientsAt, dotFor, ratesAt, trafficAt } from "../app/traffic.ts";
 import {
   causesInShort,
   clock,
@@ -264,7 +273,20 @@ export function buildReport(input: ReportInput): string {
     const traffic = trafficAt(result, stack, time, rates);
     const clients = clientsAt(load, under, time);
     const { capacity } = shared[side];
-    const scene = { traffic, stack, clients, capacity, peak };
+    const scene = {
+      traffic,
+      stack,
+      notes: notesAt(
+        targetsOf(ownOnScreen(failure, shared, side), stack, side),
+        result,
+        traffic,
+        time,
+      ),
+      clients,
+      capacity,
+      peak,
+      perDot: dotFor(peak),
+    };
     renderFlow(pen, { width: 1000, height: 260 }, INK, scene, 0);
     return `<svg class="flow" viewBox="0 0 1000 260" role="img" aria-label="Traffic through ${NAMES[side]}, ${moment} seconds after the failure">${pen}</svg>`;
   };
@@ -272,7 +294,7 @@ export function buildReport(input: ReportInput): string {
     const events = stories(
       of(side, failure).result,
       stacks[side],
-      failure === OWN ? own : null,
+      failure === OWN && own ? ownOf(own, side) : null,
     );
     const items = events
       .map(
@@ -360,7 +382,7 @@ export function buildReport(input: ReportInput): string {
 <header class="hero"><div class="in"><div class="bar"><div class="logo">${LOGO}Loadbeam</div><span>Outage and cost report</span><span>${day}</span></div>
 <h1>${labelOf(failure)}</h1><p>${escapeHtml(finding(NAMES.proposed, chosen.result, chosen.verdict, goal.recovery))} ${chosen.result.failed > 0 ? escapeHtml(reasons(chosen.result)) : ""}</p>
 <div class="race">${both((side) => `<div><b>${NAMES[side]}</b><div class="big">${headline(of(side, failure).result)}</div></div><div class="lane">${plot(of(side, failure).result)}${goalLine}</div>`)}<div class="axis">${goal.recovery > 34 ? `<span style="left:${position(0)}">Failure</span>` : ""}<span class="g" style="left:${position(goal.recovery)}">Goal ${goal.recovery} s</span>${ticks}</div></div></div></header>
-<main class="in"><section><label class="still"><input type="checkbox" id="still"> Pause traffic</label><h2>Where the traffic goes</h2><p>${moment} s after the failure. Width is requests per second, red is failing, and each other colour is the region serving it.</p>${both((side) => `<h3>${NAMES[side]}</h3><div class="scroll" tabindex="0" role="region" aria-label="${NAMES[side]}, traffic">${ribbons(side)}</div>`)}<div class="story">${both(story)}</div></section>
+<main class="in"><section><label class="still"><input type="checkbox" id="still"> Pause traffic</label><h2>Where the traffic goes</h2><p>${moment} s after the failure. Width is requests per second, red is failing, and each other colour is the region serving it. One dot is ${dotFor(peak)} requests per second.</p>${both((side) => `<h3>${NAMES[side]}</h3><div class="scroll" tabindex="0" role="region" aria-label="${NAMES[side]}, traffic">${ribbons(side)}</div>`)}<div class="story">${both(story)}</div></section>
 <section><h2>${untested.length === 0 ? "Every failure" : "Failures tested"}, both stacks</h2><p>Each stack, as configured below, simulated through ${untested.length === 0 ? "all " : ""}${tested.length} ${tested.length === 1 ? "failure" : "failures"} at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.${untested.length > 0 ? ` Not tested: ${untested.map(labelOf).join(", ")}.` : ""}</p>${key && `<p class="key">${key}</p>`}<div class="tests">${tested.map(test).join("")}</div></section>
 <section><h2>What to change</h2>${changes.length > 0 ? `<div class="diff" tabindex="0" role="region" aria-label="What to change"><div>Today to Proposed</div>${diff}</div>` : "<p>Nothing. Both stacks are the same.</p>"}<h3>Full configuration</h3><table><thead><tr><th scope="col">Setting</th><th scope="col">Today</th><th scope="col">Proposed</th></tr></thead><tbody>${settings}</tbody></table></section>
 <section><h2>What it costs</h2><div class="money">${both((side) => `<div><b>${NAMES[side]}, a month</b><div class="big">${dollars(bills[side].total)}</div>${dollars(bills[side].total * 12)} a year, ${targets(side)} targets</div>`)}<div><b>Difference, a month</b><div class="big">${more === 0 ? "None" : `${more > 0 ? "+" : "−"}${dollars(Math.abs(more))}`}</div></div></div>

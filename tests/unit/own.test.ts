@@ -21,7 +21,7 @@ import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accele
 import { region, scenario, stack } from "./fixtures.ts";
 
 const MAINS = ["us-east-1", "us-west-2"];
-const NOTHING: Own = { base: null, breaks: [] };
+const NOTHING: Own = { base: null, breaks: [], hits: [] };
 const TWO = stack(
   {},
   {

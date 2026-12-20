@@ -18,7 +18,7 @@ export class SvgPen implements Pen {
   lineDashOffset = 0;
   font = "";
   private path = "";
-  private dashed = false;
+  private dash: readonly number[] = [];
   private readonly shapes: string[] = [];
 
   beginPath() {
@@ -34,15 +34,24 @@ export class SvgPen implements Pen {
     this.path += `C${points.map(short).join(" ")}`;
   }
   setLineDash(dash: readonly number[]) {
-    this.dashed = dash.length > 0;
+    this.dash = dash;
   }
   fill() {
     this.shapes.push(`<path ${this.paint()} d="${this.path}z"/>`);
   }
   stroke() {
-    const offset = short(this.lineDashOffset);
+    const [on = 0, off = 0] = this.dash;
+    if (on === 0) {
+      this.shapes.push(
+        `<path class="line" stroke="${this.strokeStyle}" d="${this.path}"/>`,
+      );
+      return;
+    }
+    // It moves by a whole number of dots, so that it repeats without a jump.
+    const start = short(this.lineDashOffset);
+    const end = short(this.lineDashOffset - 12 * (on + off));
     this.shapes.push(
-      `<path class="${this.dashed ? "dot" : "line"}" stroke="${this.strokeStyle}" style="--o:${offset}px" d="${this.path}"/>`,
+      `<path class="dot" stroke="${this.strokeStyle}" stroke-width="${short(this.lineWidth)}" stroke-dasharray="${on.toFixed(2)} ${off.toFixed(2)}" style="--o:${start}px;--e:${end}px;--t:${short((on + off) * 0.27)}s" d="${this.path}"/>`,
     );
   }
   fillRect(x: number, y: number, width: number, height: number) {

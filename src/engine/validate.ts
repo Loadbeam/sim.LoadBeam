@@ -116,6 +116,7 @@ function affected(
   switch (failure.kind) {
     case "crash":
     case "slow":
+    case "drain":
       return failure.targets;
     case "regionLoss":
     case "zoneLoss": {
@@ -200,10 +201,11 @@ export function validate(scenario: Scenario, stack: Stack): void {
     } else if (failure.kind === "slow") {
       range("Slowdown factor", failure.factor, 1, 1000);
     }
-    const slow = failure.kind === "slow";
+    const thing = { slow: "Slow target", drain: "Drained target" };
+    const name = thing[failure.kind as "slow"] ?? "Target";
     for (const index of affected(failure, targetsOf)) {
       range("Failed target", index, 0, targets - 1, "whole");
-      occupy(slow ? `Slow target ${index}` : `Target ${index}`, failure);
+      occupy(`${name} ${index}`, failure);
     }
   }
 }

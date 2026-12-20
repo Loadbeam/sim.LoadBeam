@@ -13,6 +13,7 @@ import {
 } from "./own.ts";
 import { LOCATION_IDS, type LocationId, REGION_IDS } from "./places.ts";
 import { change, DURATION, type Load, RANGES, type Setup } from "./setup.ts";
+import { DEEDS, type Hit, samePlace } from "./targets.ts";
 
 /** Everything a link has to carry to give the same result. */
 export interface Shared {
@@ -45,11 +46,23 @@ const PREFIX = "#v1.";
 const LONGEST = 4096;
 const MOST_CUSTOMERS = 5;
 
+/** Without names, or a run with many of them would not fit in a link. */
+const packed = ({ side, region, zone, target, deed, at }: Hit) => [
+  side,
+  region,
+  zone,
+  target,
+  deed,
+  at,
+];
+
 export function encodeLink(shared: Shared): string {
   const text = JSON.stringify({
     engine: ENGINE_VERSION,
     ...shared,
-    own: shared.own ?? undefined,
+    own: shared.own
+      ? { ...shared.own, hits: shared.own.hits.map(packed) }
+      : undefined,
   });
   const base64 = btoa(text);
   return (
@@ -173,6 +186,27 @@ const broken = object<Break>({
   at: number(FAILS_AT, latest, false),
   until: (value, name) => (value === null ? null : moment(value, name)),
 });
+const hitFields = object<Hit>({
+  side: one("today", "proposed"),
+  region: one(...REGION_IDS),
+  zone: number(0, RANGES.zones.max - 1),
+  target: number(0, RANGES.targetsPerZone.max - 1),
+  deed: one(...DEEDS),
+  at: number(FAILS_AT, latest, false),
+});
+const hit: Reader<Hit> = (value, name) => {
+  if (!Array.isArray(value) || value.length !== 6) {
+    return fail(name, "a list of actions");
+  }
+  const [side, region, zone, target, deed, at] = value;
+  return hitFields({ side, region, zone, target, deed, at }, name);
+};
+const upTo =
+  <T>(most: number, each: Reader<T>): Reader<T[]> =>
+  (value, name) =>
+    Array.isArray(value) && value.length <= most
+      ? value.map((item) => each(item, name))
+      : fail(name, `a list of up to ${most}`);
 const own: Reader<Own | null> = (value, name) => {
   // Links made before anything could be broken by hand do not have it.
   if (value === undefined) return null;
@@ -185,14 +219,31 @@ const own: Reader<Own | null> = (value, name) => {
             id,
             label,
           ),
-    breaks: (list, label) =>
-      Array.isArray(list) && list.length <= MOST_BREAKS
-        ? list.map((each) => broken(each, label))
-        : fail(label, `a list of up to ${MOST_BREAKS} places`),
+    breaks: (list, label) => upTo(MOST_BREAKS, broken)(list, label),
+    // Links made before single targets could be clicked do not have it.
+    hits: (list, label) =>
+      list === undefined ? [] : upTo(MOST_BREAKS, hit)(list, label),
   })(value, name);
-  return isPossible(read) && (read.base !== null || read.breaks.length > 0)
+  const clicks = read.breaks.length + read.hits.length;
+  const inOrder = read.hits.every(
+    (one, i) =>
+      one.at >= (read.hits[i - 1]?.at ?? 0) &&
+      // A terminated target stays gone.
+      !read.hits
+        .slice(0, i)
+        .some(
+          (before) =>
+            before.deed === "terminate" &&
+            before.side === one.side &&
+            samePlace(before, one),
+        ),
+  );
+  return isPossible(read) &&
+    inOrder &&
+    clicks <= MOST_BREAKS &&
+    (read.base !== null || clicks > 0)
     ? read
-    : fail(`${name}.breaks`, "places that fail one after another");
+    : fail(name, "things that happen one after another");
 };
 
 const tests: Reader<string[]> = (value, name) => {

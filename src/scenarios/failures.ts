@@ -3,6 +3,8 @@ import type { Failure, Stack } from "../engine/types.ts";
 /** When every failure starts, so the traffic before it shows as normal. */
 export const FAILS_AT = 60;
 const MOST = 0.6;
+/** How many times longer a slow target takes. */
+export const SLOWDOWN = 20;
 /** How many times more traffic a surge brings. */
 export const SURGE = 2;
 
@@ -44,7 +46,7 @@ export const FAILURES: readonly FailurePreset[] = [
     build: (stack) => ({
       kind: "slow",
       targets: mainTargets(stack).slice(0, 1),
-      factor: 20,
+      factor: SLOWDOWN,
       at,
     }),
   },
