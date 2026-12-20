@@ -8,6 +8,7 @@ import {
 import type { Verdict } from "../../engine/goal.ts";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
+import { OWN, type Own, playsAs } from "../../scenarios/own.ts";
 import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
@@ -45,6 +46,8 @@ interface Props {
   progress: string;
   /** Whether no failure is ticked, so that Run has nothing to do. */
   nothing: boolean;
+  /** What was broken by hand in the run on screen. */
+  own: Own | null;
   load: Load;
   goal: number;
   stacks: Record<Side, Stack>;
@@ -221,13 +224,28 @@ function TimelinePlot(props: Props) {
     if (!element) return;
     let palette: Palette = readPalette(element);
     const draw = () => {
-      const { ran, stale, results, ghost, goal } = latest.current;
+      // The old picture stays while what happens after a break is worked out.
+      if (playback.held) return;
+      const { ran, stale, results, ghost, goal, failure, own } = latest.current;
+      const marks =
+        failure === OWN
+          ? (own?.breaks ?? [])
+              .flatMap(({ at, until }) => [at, until ?? at])
+              .map((at) => at - FAILS_AT)
+          : [];
       const lanes = SIDES.map((side) => ({
         name: STACK_NAMES[side],
         result: ran || stale ? (results[side] ?? null) : null,
       }));
       const { time, reached } = playback;
-      drawTrack(element, palette, { lanes, ghost, goal, time, reached });
+      drawTrack(element, palette, {
+        lanes,
+        ghost,
+        goal,
+        marks,
+        time,
+        reached,
+      });
       element.setAttribute("aria-valuenow", String(Math.round(time)));
       element.setAttribute("aria-valuetext", clock(time));
     };
@@ -274,6 +292,7 @@ function TimelinePlot(props: Props) {
       aria-valuemax={LAST}
       aria-valuenow={FIRST}
       onPointerDown={(event) => {
+        if (playback.held) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         held.current = props.failure;
         playback.pause();
@@ -285,7 +304,7 @@ function TimelinePlot(props: Props) {
       }}
       onKeyDown={(event) => {
         const move = moves[event.key];
-        if (move === undefined) return;
+        if (move === undefined || playback.held) return;
         event.preventDefault();
         if (!event.repeat) held.current = props.failure;
         else if (held.current !== props.failure) return;
@@ -320,10 +339,12 @@ function Attempts(props: Props) {
   );
 }
 
-function Events({ results, stacks, playback }: Props) {
+function Events({ results, stacks, playback, failure, own }: Props) {
   return SIDES.map((side) => {
     const result = results[side];
-    const events = result ? stories(result, stacks[side]) : [];
+    const events = result
+      ? stories(result, stacks[side], failure === OWN ? own : null)
+      : [];
     return (
       <div key={side} className="events">
         <h3>{STACK_NAMES[side]}</h3>
@@ -414,7 +435,7 @@ function Numbers({ results, verdicts }: Props) {
 }
 
 /** Both charts in numbers, every this many seconds. */
-function TrafficTable({ results, stacks, load, failure }: Props) {
+function TrafficTable({ results, stacks, load, failure, own }: Props) {
   const describe = (side: Side, time: number) => {
     const result = results[side];
     if (!result) return "…";
@@ -423,7 +444,7 @@ function TrafficTable({ results, stacks, load, failure }: Props) {
       result,
       stacks[side],
       at,
-      ratesAt(load, failure, at),
+      ratesAt(load, playsAs(failure, own), at),
     );
   };
   return (

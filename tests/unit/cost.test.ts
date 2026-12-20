@@ -167,7 +167,7 @@ const question = (id: string, on: Stack) => {
     stack: on,
     instanceType: "m7g.large",
     scenario: scenario({ duration: 420 }),
-    failure,
+    build: (tested: Stack) => [failure.build(tested)],
     goal: GOAL,
     usage: usage(),
     prices: PRICES,
@@ -194,7 +194,7 @@ test.each(BROKEN)("17 and 22: %s is fixed by %s", (id, setting, on) => {
     const given = {
       ...asked.scenario,
       seed: asked.scenario.seed + seed,
-      failures: [asked.failure.build(tested)],
+      failures: asked.build(tested),
     };
     return assess(simulate(given, tested), given, GOAL, NORMAL).met;
   };
@@ -212,7 +212,7 @@ test("the suggestion is the cheapest change that works", () => {
   const asked = question("surge", BROKEN[4]?.[2] ?? stack());
   const fix = suggestFix(asked);
   const working = changes(asked.stack, "us-west-2").filter(({ stack: on }) => {
-    const given = { ...asked.scenario, failures: [asked.failure.build(on)] };
+    const given = { ...asked.scenario, failures: asked.build(on) };
     return assess(simulate(given, on), given, GOAL, NORMAL).met;
   });
   expect(working.length).toBeGreaterThan(1);

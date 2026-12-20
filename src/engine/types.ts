@@ -213,6 +213,10 @@ export interface Result {
   timeToDetection: number | null;
   /** Null when it did not recover, or nothing failed. */
   timeToRecovery: number | null;
+  /** When each failure started, in order, in seconds from the start. */
+  startsAt: readonly number[];
+  /** When something that failed came back. */
+  endsAt: readonly number[];
   perTarget: number[];
   /** One array per reason, in one-second steps. */
   failedPerStep: Record<Reason, Uint32Array>;

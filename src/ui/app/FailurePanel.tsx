@@ -1,8 +1,8 @@
 import { type Dispatch, useEffect, useRef } from "react";
 import type { Bill, BillLine } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
-import { FAILURES } from "../../scenarios/failures.ts";
 import type { Fix } from "../../scenarios/fixes.ts";
+import { labelOf, OWN } from "../../scenarios/own.ts";
 import { change, changeFor, type Setup } from "../../scenarios/setup.ts";
 import { display, field } from "./fields.ts";
 import { STACK_NAMES } from "./StackPanel.tsx";
@@ -13,6 +13,10 @@ import { dollars, outcome } from "./words.ts";
 interface Props {
   /** The failure on screen, or first in the next run. */
   selected: string;
+  /** What was broken by hand, in words. */
+  broken: string;
+  /** Every failure there is to test. */
+  listed: string[];
   ticked: string[];
   /** The failures this run has finished, whose results may show. */
   done: string[];
@@ -30,7 +34,7 @@ interface Props {
 
 export function FailurePanel(props: Props) {
   const { selected, ticked, done, ran, stale, results, verdicts } = props;
-  const { dispatch } = props;
+  const { listed, dispatch } = props;
   const now = useRef<HTMLLIElement>(null);
   // As one failure follows another, the list keeps up.
   useEffect(() => {
@@ -42,18 +46,19 @@ export function FailurePanel(props: Props) {
       <p className="quiet">
         {stale
           ? "From the last run. Press Run to test the new settings."
-          : "Tick what to test. Run plays them one after another."}
+          : "Tick what to test, or click a zone or region in the diagram to break it. Run plays them one after another."}
       </p>
       <label className="tick all">
         <input
           type="checkbox"
-          checked={ticked.length === FAILURES.length}
+          checked={ticked.length === listed.length}
           onChange={() => dispatch({ do: "tickAll" })}
         />
-        Test all {FAILURES.length}
+        Test all {listed.length}
       </label>
       <ul>
-        {FAILURES.map(({ id, label }) => {
+        {listed.map((id) => {
+          const label = labelOf(id);
           const tested = done.includes(id);
           const missed = tested && verdicts.proposed[id]?.met === false;
           const waiting = ran && !tested && ticked.includes(id);
@@ -71,6 +76,7 @@ export function FailurePanel(props: Props) {
                 />
                 {label}
               </label>
+              {id === OWN && <p className="state quiet">{props.broken}</p>}
               {waiting && (
                 <p className="state quiet">
                   {id === selected ? "Playing" : "Waiting"}

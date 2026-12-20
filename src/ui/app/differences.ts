@@ -1,5 +1,6 @@
 import { EXAMPLES } from "../../scenarios/examples.ts";
-import type { Setup } from "../../scenarios/setup.ts";
+import { placeIn } from "../../scenarios/own.ts";
+import { buildStack, type Setup } from "../../scenarios/setup.ts";
 import { display, field, SECTIONS } from "./fields.ts";
 import type { Plan } from "./state.ts";
 
@@ -52,8 +53,16 @@ export function describeChange(before: Plan, after: Plan): string {
       equal(one.today, after.today) && equal(one.proposed, after.proposed),
   );
   const { recovery, availability } = after.goal;
+  const places = (after.own?.breaks ?? []).flatMap(
+    ({ region, zone }) =>
+      placeIn(buildStack(after.proposed), region, zone) ??
+      placeIn(buildStack(after.today), region, zone) ??
+      [],
+  );
+  const broke = places.length > 0 ? [`Broke ${places.join(", ")}`] : [];
   const all = [
     ...(example && stacks.length > 0 ? [example.label] : stacks),
+    ...(equal(before.own, after.own) ? [] : broke),
     ...(equal(before.load, after.load) ? [] : ["New traffic"]),
     ...(before.goal.recovery === recovery ? [] : [`Goal ${recovery} s`]),
     ...(before.goal.availability === availability

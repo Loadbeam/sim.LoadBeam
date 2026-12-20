@@ -91,7 +91,13 @@ test("an empty batch cancels, and closing stops every worker", () => {
 test("a job that cannot run comes back as a message", () => {
   const stack = buildStack(DEFAULT_SETUP);
   const scenario = buildScenario(DEFAULT_LOAD);
-  const job = { kind: "run", stack, scenario, sampleLimit: 1000 } as const;
+  const job = {
+    kind: "run",
+    stack,
+    scenario,
+    sampleLimit: 1000,
+    own: null,
+  } as const;
   expect(work({ ...job, failure: "target" }).kind).toBe("run");
   expect(work({ ...job, failure: "nope" })).toEqual({
     kind: "error",

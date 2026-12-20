@@ -22,7 +22,15 @@ function make(id: string, link?: string) {
   if (!example) throw new Error("missing example");
   const { today, proposed, failure } = example;
   const tests = FAILURES.map(({ id }) => id);
-  const shared = { today, proposed, failure, tests, goal, load: DEFAULT_LOAD };
+  const shared = {
+    today,
+    proposed,
+    failure,
+    tests,
+    goal,
+    own: null,
+    load: DEFAULT_LOAD,
+  };
   const side = (setup: Setup) => {
     const on = buildStack(setup);
     const runs = FAILURES.map((preset) => {

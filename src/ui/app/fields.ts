@@ -220,6 +220,7 @@ const TUNING: Record<string, (keyof Setup)[]> = {
   region: ["second", "entry", "interval", "recordInterval", "ttl"],
   surge: ["targetsPerZone", "zones"],
   certificate: ["certificate"],
+  own: ["zones", "second", "entry", "interval"],
 };
 
 export function tuning(failure: string, setup: Setup): Field[] {

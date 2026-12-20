@@ -56,3 +56,39 @@ export function timeToRecovery(
   if (sent.length - cleanFrom < STAYS_RECOVERED_FOR) return null;
   return failedYet ? Math.max(0, cleanFrom - failedAt) : 0;
 }
+
+/**
+ * The longest recovery when things fail one after another. A failure that comes
+ * before the last one is over counts as part of it, and one that does no harm
+ * has nothing to recover from.
+ */
+export function longestRecovery(
+  sent: ArrayLike<number>,
+  failed: ArrayLike<number>,
+  starts: readonly number[],
+): number | null {
+  const [first, ...others] = starts;
+  if (first === undefined) return null;
+  if (others.length === 0) return timeToRecovery(sent, failed, first);
+  let longest = 0;
+  /** The outage that is not over yet. */
+  let open: { start: number; cleanFrom: number } | null = null;
+  starts.forEach((start, i) => {
+    const next = starts[i + 1];
+    const end = next === undefined ? sent.length : Math.floor(next);
+    // Requests still open when the next one starts can fail, and they count in
+    // the second they were sent.
+    const last = next === undefined ? end : end - 1;
+    for (let step = Math.floor(start); step < last; step++) {
+      const rate = (failed[step] ?? 0) / Math.max(1, sent[step] ?? 0);
+      if (rate >= RECOVERED_BELOW) {
+        open = { start: open?.start ?? start, cleanFrom: step + 1 };
+      }
+    }
+    if (open && end - open.cleanFrom >= STAYS_RECOVERED_FOR) {
+      longest = Math.max(longest, open.cleanFrom - open.start);
+      open = null;
+    }
+  });
+  return open === null ? longest : null;
+}

@@ -1,0 +1,50 @@
+/* The diagram moves these onto its regions and zones as it draws. */
+.breaks button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 6px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+}
+
+.breaks button:hover,
+.breaks button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.breaks button[aria-pressed="true"] {
+  outline-color: var(--fail);
+}
+
+.breaks button:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--ink);
+}
+
+.breaks button:disabled {
+  pointer-events: none;
+}
+
+.breaks span {
+  padding: 1px 4px;
+  background: var(--ground);
+  opacity: 0;
+}
+
+.breaks button:hover span,
+.breaks button:focus-visible span,
+.breaks button[aria-pressed="true"] span {
+  opacity: 1;
+}
+
+/* No room beside the region's name. The outline still shows its state. */
+@media (max-width: 600px) {
+  .breaks .region span {
+    display: none;
+  }
+}

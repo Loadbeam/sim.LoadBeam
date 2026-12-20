@@ -130,6 +130,7 @@ test("a change keeps the last run on screen until the next run", () => {
     const next = reduce(only, RUN);
     expect(next.ran).toBe(true);
     expect(next.shown).toEqual({
+      cut: null,
       plan: state.plan,
       failure: "zone",
       run: 2,
@@ -386,7 +387,7 @@ test("zones centre on their load balancer, and the quieter region makes way", ()
   // Room for both: each is centred.
   expect(rackTops([80, 230], [75, 25], 80, 300)).toEqual([40, 190]);
   // After a failover the busy region keeps its centre, whichever it is.
-  expect(rackTops([10, 170], [0, 100], 80, 300)).toEqual([20, 130]);
+  expect(rackTops([10, 170], [0, 100], 80, 300)).toEqual([24, 130]);
   expect(rackTops([130, 290], [100, 0], 80, 300)).toEqual([90, 220]);
   // Never over each other or outside, even without room to centre.
   for (const centre of [0, 100, 200, 300]) {

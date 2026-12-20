@@ -47,9 +47,9 @@ function breaksOf(result: Result, steps: number): number[] {
   const times = result.events
     .filter(({ kind }) => VISIBLE.has(kind))
     .map(({ at }) => at);
-  const sorted = [...new Set([0, FAILS_AT, ...times, steps])].sort(
-    (a, b) => a - b,
-  );
+  const sorted = [
+    ...new Set([0, ...result.startsAt, ...result.endsAt, ...times, steps]),
+  ].sort((a, b) => a - b);
   breaks.set(result, sorted);
   return sorted;
 }
@@ -77,7 +77,7 @@ export function trafficAt(
   const end = changes[next] ?? steps;
   // Requests still open when the failure starts can fail, and they count in the
   // second they were sent. Shown there, they would look like a warning.
-  const until = end === FAILS_AT ? FAILS_AT - 1 : Math.floor(end);
+  const until = Math.floor(end) - (result.startsAt.includes(end) ? 1 : 0);
   const second = Math.floor(now);
   const whole = until > from;
   const first = whole ? Math.max(from, Math.ceil(now - REACH) - 1) : second;

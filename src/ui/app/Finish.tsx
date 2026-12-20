@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Bill } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
-import { FAILURES } from "../../scenarios/failures.ts";
+import { labelOf, listed } from "../../scenarios/own.ts";
 import { encodeLink, type Shared } from "../../scenarios/share.ts";
 import type { ReportInput } from "../report/report.ts";
 import { differences } from "./differences.ts";
@@ -46,9 +46,9 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
 
   const link = linkTo(shared);
   const changes = differences(shared);
-  const tested = FAILURES.filter(({ id }) => shared.tests.includes(id));
-  const missed = tested.filter(({ id }) => !verdicts.proposed[id]?.met);
-  const untested = FAILURES.filter((one) => !tested.includes(one));
+  const tested = listed(shared.own).filter((id) => shared.tests.includes(id));
+  const missed = tested.filter((id) => !verdicts.proposed[id]?.met);
+  const untested = listed(shared.own).filter((id) => !tested.includes(id));
   const more = Math.round(bills.proposed.total - bills.today.total);
 
   return (
@@ -94,12 +94,12 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
       <p>
         {missed.length === 0
           ? "Nothing."
-          : `${missed.map(({ label }) => label).join(", ")}.`}
+          : `${missed.map(labelOf).join(", ")}.`}
       </p>
       {untested.length > 0 && (
         <>
           <h3>Not tested</h3>
-          <p>{untested.map(({ label }) => label).join(", ")}.</p>
+          <p>{untested.map(labelOf).join(", ")}.</p>
         </>
       )}
       <label className="share">

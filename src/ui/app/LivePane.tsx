@@ -1,10 +1,12 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
+import type { Own } from "../../scenarios/own.ts";
 import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
-import { drawFlow } from "./draw-flow.ts";
+import { Breaks, type OnBreak } from "./Breaks.tsx";
+import { drawFlow, heightFor } from "./draw-flow.ts";
 import type { Playback } from "./playback.ts";
 import { clientsAt, ratesAt, trafficAt } from "./traffic.ts";
 import { percent } from "./words.ts";
@@ -23,6 +25,10 @@ interface Props {
   stale: boolean;
   /** The most requests a second at any moment, for both stacks. */
   peak: number;
+  /** See Breaks. */
+  now: Own | null;
+  next: Own | null;
+  onBreak: OnBreak;
   playback: Playback;
   children?: ReactNode;
 }
@@ -33,6 +39,7 @@ const NOTICEABLE = 0.005;
 export function LivePane(props: Props) {
   const { name, summary, playback, children } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const breaks = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLSpanElement>(null);
   const latest = useRef(props);
   latest.current = props;
@@ -65,7 +72,14 @@ export function LivePane(props: Props) {
       }
       const clients = clientsAt(load, failure, time);
       const scene = { traffic, stack, clients, capacity, peak };
-      drawFlow(element, palette, scene, playback.travel);
+      const spots = drawFlow(element, palette, scene, playback.travel);
+      spots.forEach(({ left, top, width, height }, i) => {
+        const button = breaks.current?.children[i];
+        if (!(button instanceof HTMLElement)) return;
+        button.style.transform = `translate(${left}px, ${top}px)`;
+        button.style.width = `${width}px`;
+        button.style.height = `${height}px`;
+      });
 
       const { sent, failed } = traffic.total;
       const share = sent > 0 ? failed / sent : 0;
@@ -121,8 +135,16 @@ export function LivePane(props: Props) {
         <span ref={status} className="status" />
         {children}
       </header>
-      <div className="flow">
+      <div className="flow" style={{ minHeight: heightFor(props.stack) }}>
         <canvas ref={canvas} role="img" aria-label={`${name}, loading`} />
+        <Breaks
+          list={breaks}
+          stack={props.stack}
+          now={props.now}
+          next={props.next}
+          playback={playback}
+          onBreak={props.onBreak}
+        />
       </div>
     </div>
   );

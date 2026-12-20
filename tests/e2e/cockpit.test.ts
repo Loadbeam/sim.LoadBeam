@@ -345,7 +345,9 @@ test("12: a damaged link says so and shows the example", async ({ page }) => {
   );
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Run" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Run", exact: true }),
+  ).toBeVisible();
 });
 
 test("a link from another engine version opens with a warning", async ({

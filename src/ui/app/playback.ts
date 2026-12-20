@@ -20,6 +20,8 @@ export class Playback {
   running = false;
   /** How far this run has played. Nothing after it may show. */
   reached = FIRST;
+  /** Waiting in the middle of a run for what happens next to be worked out. */
+  held = false;
   private frame = 0;
   private last = 0;
   private readonly listeners = new Set<() => void>();
@@ -51,6 +53,7 @@ export class Playback {
   /** Back to normal traffic, with no failure to look at yet. */
   reset(): void {
     this.running = false;
+    this.held = false;
     this.time = FIRST;
     this.reached = FIRST;
     this.changed();
@@ -64,8 +67,24 @@ export class Playback {
     this.play();
   }
 
+  /** Something broke at this moment, so what came after it no longer holds. */
+  cut(time: number): void {
+    this.running = true;
+    this.held = true;
+    this.time = time;
+    this.reached = time;
+    this.changed();
+  }
+
+  /** Carries on from the cut. `known` shows all of the result at once. */
+  release(known: boolean): void {
+    this.held = false;
+    if (known) this.reached = LAST;
+    this.changed();
+  }
+
   seek(time: number): void {
-    if (!this.running) return;
+    if (!this.running || this.held) return;
     const before = this.finished;
     this.time = Math.max(FIRST, Math.min(LAST, time));
     this.reached = Math.max(this.reached, this.time);
@@ -75,6 +94,7 @@ export class Playback {
 
   /** Shows the whole result now. */
   skip(): void {
+    if (this.held) return;
     this.pause();
     this.seek(LAST);
   }
@@ -110,7 +130,7 @@ export class Playback {
     const passed = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.travel += passed * DRIFT;
-    if (this.running) {
+    if (this.running && !this.held) {
       this.time = Math.min(LAST, this.time + passed * PACE * this.speed);
       this.reached = Math.max(this.reached, this.time);
       if (this.time >= LAST) {

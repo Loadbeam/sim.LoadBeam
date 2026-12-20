@@ -3,6 +3,7 @@ import type { Prices } from "../cost/prices.ts";
 import { assess, type Goal } from "../engine/goal.ts";
 import { simulate } from "../engine/simulate.ts";
 import type {
+  Failure,
   GlobalAccelerator,
   LoadBalancer,
   Region,
@@ -12,7 +13,6 @@ import type {
 } from "../engine/types.ts";
 import { LIMITS } from "../engine/validate.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
-import type { FailurePreset } from "./failures.ts";
 
 /** One change to a stack. */
 export interface Change {
@@ -228,7 +228,8 @@ export interface Question {
   instanceType: string;
   /** Its failures are replaced by the one being fixed. */
   scenario: Scenario;
-  failure: FailurePreset;
+  /** Stacks differ in size, so each gets its own version of the failure. */
+  build: (stack: Stack) => Failure[];
   goal: Goal;
   usage: Usage;
   prices: Prices;
@@ -243,7 +244,7 @@ export interface Question {
  * answer does not depend on when the checks happened to run.
  */
 export function suggestFix(question: Question): Fix | null {
-  const { stack, instanceType, scenario, failure, goal, usage, prices } =
+  const { stack, instanceType, scenario, build, goal, usage, prices } =
     question;
   const normalRate = usage.clients.reduce(
     (sum, { requestsPerSecond }) => sum + requestsPerSecond,
@@ -266,7 +267,7 @@ export function suggestFix(question: Question): Fix | null {
     candidates.find(({ stack: changed }) =>
       Array.from({ length: SEEDS_TRIED }, (_, i) => scenario.seed + i).every(
         (seed) => {
-          const failures = [failure.build(changed)];
+          const failures = build(changed);
           // Seeds are 32-bit, and the last one is followed by the first.
           const given = { ...scenario, seed: seed % 2 ** 32, failures };
           return assess(simulate(given, changed), given, goal, normalRate).met;

@@ -302,8 +302,13 @@ skipped, one sentence states the finding from the results, never from fixed text
    simulating, so it always works in the model. If none works, it says so.
 5. Each run is saved as an attempt with its score and monthly cost. Selecting one
    restores it and its result.
-6. Clicking a target, zone or region breaks it on both stacks, and clicking again
-   brings it back, even partway through a run.
+6. Clicking a zone or region in a diagram breaks it on both stacks, and clicking
+   again brings it back. Partway through a run, the run carries on from that
+   moment with the change. Otherwise it waits for Run. What was broken by hand
+   joins the list of failures, the attempt, the share link and the report. When
+   several things fail, recovery is the longest of their recoveries. The last 30 s
+   are closed to clicks, because a run could not show a recovery from them. Single
+   targets are too small to click, so they have failures in the list.
 
 **Finish.** A summary lists what to change, what still misses, and the monthly
 cost of both stacks. It copies a share link and downloads a report.
