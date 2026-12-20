@@ -297,7 +297,12 @@ export function renderFlow(
     if (!narrow) tag("Global Accelerator", gate.x + 13, gate.top + 16);
   }
   doors.forEach((door, region) => {
-    if ((into[region] ?? 0) > 0) bar(door);
+    if ((into[region] ?? 0) === 0) return;
+    bar(door);
+    // With little traffic the name would cover the next region's.
+    if (door.height >= 22) {
+      tag(stack.loadBalancer.type, door.x + 13, door.top + 16);
+    }
   });
   return spots;
 }
