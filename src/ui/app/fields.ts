@@ -59,12 +59,12 @@ const FIELDS = {
   },
   capacity: {
     label: "Requests/s per target",
-    help: "What one target can serve. Load test yours, because it decides whether the rest can cope when some fail.",
+    help: "What one target can serve. Load test yours, because it decides whether the rest can cope when some fail. Another instance type scales it.",
     range: RANGES.capacity,
   },
   instanceType: {
     label: "Instance type",
-    help: "Only changes the cost. Set the requests it can serve yourself.",
+    help: "Changes the cost, and scales the requests per target with the vCPUs. That holds when the CPU is the limit and the app uses every core. If not, set the requests yourself.",
     options: ({ region }: Setup) =>
       Object.keys(AWS_PRICES.regions[region]?.instances ?? {}).map((type) => ({
         value: type,
@@ -189,8 +189,8 @@ export const SECTIONS: { title: string; keys: (keyof Setup)[] }[] = [
       "entry",
       "balancer",
       "targetsPerZone",
-      "capacity",
       "instanceType",
+      "capacity",
       "certificate",
     ],
   },
@@ -218,7 +218,7 @@ const TUNING: Record<string, (keyof Setup)[]> = {
   most: ["routingPercent", "targetsPerZone", "interval"],
   zone: ["zones", "targetsPerZone", "interval"],
   region: ["second", "entry", "interval", "recordInterval", "ttl"],
-  surge: ["targetsPerZone", "zones"],
+  surge: ["targetsPerZone", "instanceType", "zones"],
   certificate: ["certificate"],
   own: ["zones", "second", "entry", "interval"],
 };

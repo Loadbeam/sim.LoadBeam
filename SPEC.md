@@ -187,6 +187,7 @@ dependencies. It runs in a Web Worker.
 | Arrivals | Poisson, with a configurable rate per client region |
 | Clients | A fixed population per region, each with its own DNS cache expiry |
 | Target | Fixed concurrent slots plus a bounded queue |
+| Instance type | Choosing another one scales requests per second per target with its vCPUs, and leaves the time per request alone. This assumes that the CPU is the limit. The number can still be set by hand |
 | Service time | Log-normal, set by median and p99 |
 | Crash | Connections fail immediately or hang until timeout, selectable |
 | Slow target | Service time multiplied by a factor |

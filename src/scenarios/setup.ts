@@ -8,6 +8,7 @@ import type {
 import { LIMITS } from "../engine/validate.ts";
 import { ALB_DEFAULTS } from "../vendors/aws-alb.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
+import { VCPUS } from "../vendors/aws-instances.ts";
 import { NLB_DEFAULTS } from "../vendors/aws-nlb.ts";
 import { ROUTE53_DEFAULTS } from "../vendors/aws-route53.ts";
 import type { Change } from "./fixes.ts";
@@ -86,7 +87,8 @@ export const DEFAULT_SETUP: Setup = {
 export const RANGES = {
   zones: { min: 1, max: 3, step: 1 },
   targetsPerZone: { min: 1, max: LIMITS.targets, step: 1 },
-  capacity: { min: 10, max: 5000, step: 10 },
+  // Room for 5,000 on the smallest instance type, on the largest one.
+  capacity: { min: 10, max: 40_000, step: 10 },
   interval: { min: 5, max: 60, step: 5 },
   timeout: { min: 2, max: 30, step: 1 },
   unhealthy: { min: 2, max: 10, step: 1 },
@@ -125,9 +127,20 @@ function settle(setup: Setup): Setup {
   return next;
 }
 
+/** What a target serves as another instance type, if the CPU is the limit. */
+function resized({ capacity, instanceType }: Setup, to: string): number {
+  const before = VCPUS[instanceType] ?? 1;
+  const after = VCPUS[to] ?? before;
+  const { min, max } = RANGES.capacity;
+  return Math.max(min, Math.min(max, Math.round((capacity * after) / before)));
+}
+
 /** Changes settings, and whatever must change with them. */
 export function change(setup: Setup, part: Partial<Setup>): Setup {
   const next = { ...setup, ...part };
+  if (part.instanceType && part.capacity === undefined) {
+    next.capacity = resized(setup, part.instanceType);
+  }
   if (part.balancer && part.balancer !== setup.balancer) {
     const usual = part.balancer === "ALB" ? ALB_DEFAULTS : NLB_DEFAULTS;
     next.algorithm = usual.algorithm;
