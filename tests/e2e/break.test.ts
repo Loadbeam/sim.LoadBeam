@@ -32,7 +32,7 @@ test("a zone clicked before a run breaks on both stacks when it runs", async ({
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await skip(page).click();
-  await panel(page, "Failures");
+  await panel(page, "Simulations");
   await expect(
     page.getByRole("button", { name: /^Watch What you broke/ }),
   ).toContainText(/Recovers|Under 1%|Did not/);
@@ -57,7 +57,7 @@ test("clicking during a run carries on from there, and again brings it back", as
   await expect(region).toHaveAttribute("aria-pressed", "false");
   expect(await now()).toBeGreaterThanOrEqual(before);
   await expect(page.locator(".finding")).toContainText(
-    "What you broke is playing",
+    "What you broke is running",
   );
   await expect.poll(now).toBeGreaterThan(before + 20);
   await region.focus();
@@ -120,7 +120,7 @@ test("the report says what was broken and what was already failing", async ({
   page,
 }) => {
   await page.goto("/app/");
-  await panel(page, "Failures");
+  await panel(page, "Simulations");
   await page.getByRole("checkbox", { name: "Lose the main region" }).uncheck();
   await page.getByRole("checkbox", { name: "Most targets fail" }).check();
   await run(page).click();
@@ -163,7 +163,7 @@ test("a zone breaks only in stacks that run in its region", async ({
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await skip(page).click();
-  await panel(page, "Failures");
+  await panel(page, "Simulations");
   const row = page.getByRole("button", { name: /^Watch What you broke/ });
   await expect(row).toContainText(/Today.*No failed requests.*Proposed/);
 });

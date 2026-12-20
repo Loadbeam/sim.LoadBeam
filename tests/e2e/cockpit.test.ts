@@ -5,7 +5,7 @@ import { expect, type Page, test } from "@playwright/test";
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 0) < 1120;
 
 /** Small screens show one panel at a time. */
-async function show(page: Page, panel: "Stacks" | "Live" | "Failures") {
+async function show(page: Page, panel: "Stacks" | "Live" | "Simulations") {
   if (!isPhone(page)) return;
   await page
     .getByRole("navigation", { name: "Panels" })
@@ -42,7 +42,7 @@ test("a first run explains itself, without errors or requests", async ({
   await expect(page.getByRole("status")).toContainText(
     /Proposed recovers in 6\d s, \d s over the goal/,
   );
-  await show(page, "Failures");
+  await show(page, "Simulations");
   const failure = page.getByRole("button", {
     name: /^Watch Lose the main region/,
   });
@@ -55,14 +55,14 @@ test("17 and 22: the suggested fix meets the goal at the cost it named", async (
   page,
 }) => {
   await run(page);
-  await show(page, "Failures");
+  await show(page, "Simulations");
   const total = page.getByRole("row", { name: /^Total/ });
   const before = await total.innerText();
   const fix = page.getByRole("button", { name: /^Try: / });
   await expect(fix).toContainText("no extra cost", { timeout: 15_000 });
   await fix.click();
   await rerun(page);
-  await show(page, "Failures");
+  await show(page, "Simulations");
   await expect(page.getByRole("status")).toContainText("inside the goal");
   await expect(fix).toHaveCount(0);
   expect(await total.innerText()).toBe(before);
@@ -104,7 +104,7 @@ test("a slider let go where it began still finishes every result", async ({
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await rerun(page);
-  await show(page, "Failures");
+  await show(page, "Simulations");
   await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator(".attempts li")).toHaveCount(1);
 });
@@ -229,7 +229,7 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`every panel is accessible, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await run(page);
-    for (const panel of ["Stacks", "Live", "Failures"] as const) {
+    for (const panel of ["Stacks", "Live", "Simulations"] as const) {
       await show(page, panel);
       for (const tab of ["Attempts", "Events", "Numbers", "Table"]) {
         await page.getByRole("tab", { name: tab }).click();
@@ -259,7 +259,7 @@ test("with reduced motion nothing plays by itself", async ({ page }) => {
 test("the page never scrolls, and fits 360 px", async ({ page }) => {
   if (isPhone(page)) await page.setViewportSize({ width: 360, height: 740 });
   await run(page);
-  for (const panel of ["Stacks", "Live", "Failures"] as const) {
+  for (const panel of ["Stacks", "Live", "Simulations"] as const) {
     await show(page, panel);
     const size = await page.evaluate(() => {
       const { scrollWidth, scrollHeight, clientWidth, clientHeight } =
@@ -407,7 +407,7 @@ test("nothing shows a result until the run has played to its end", async ({
   await nothing();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(finding).toContainText(
-    "is playing. The result shows at the end",
+    "is running. The result shows at the end",
   );
   await expect(page.locator(".score")).toHaveCount(0);
   await page.getByRole("button", { name: "Skip to the result" }).click();
@@ -436,7 +436,7 @@ test("nothing shows a result until the run has played to its end", async ({
   await page.getByRole("button", { name: /^Speed/ }).click();
   await page.getByRole("button", { name: /^Speed/ }).click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(finding).toContainText("playing");
+  await expect(finding).toContainText("running");
   await expect(finding).toContainText("Proposed", { timeout: 20_000 });
   await expect(page.locator(".attempts li")).toHaveCount(2);
 });
@@ -478,7 +478,7 @@ test("ticked failures run one after another and fill in as they end", async ({
   page,
 }) => {
   await page.goto("/app/");
-  await show(page, "Failures");
+  await show(page, "Simulations");
   const main = page.getByLabel("Lose the main region", { exact: true });
   await main.uncheck();
   await expect(page.locator(".finding")).toContainText("Tick at least one");
@@ -489,9 +489,9 @@ test("ticked failures run one after another and fill in as they end", async ({
   const finding = page.locator(".finding");
   const skip = page.getByRole("button", { name: "Skip to the result" });
   const scores = page.locator(".score");
-  await show(page, "Failures");
+  await show(page, "Simulations");
   await expect(finding).toContainText(
-    "Lose the main region, 1 of 3, is playing",
+    "Lose the main region, 1 of 3, is running",
   );
   await expect(page.getByText("Waiting", { exact: true })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
@@ -541,17 +541,17 @@ test("with reduced motion every ticked failure shows its result at once", async 
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/app/");
-  await show(page, "Failures");
+  await show(page, "Simulations");
   await page.getByLabel("Test all 7").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await show(page, "Failures");
+  await show(page, "Simulations");
   await expect(page.locator(".score")).toHaveCount(14, { timeout: 20_000 });
   await expect(page.locator(".attempts")).toContainText("2 of 7");
 });
 
 test("a lone result plays again when it is chosen", async ({ page }) => {
   await run(page);
-  await show(page, "Failures");
+  await show(page, "Simulations");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   await expect(time).toHaveAttribute("aria-valuetext", "+300s");
   await page.getByRole("button", { name: /^Watch Lose the main/ }).click();
@@ -565,10 +565,10 @@ test("dragging to the end finishes one failure, not all of them", async ({
   page,
 }) => {
   await page.goto("/app/");
-  await show(page, "Failures");
+  await show(page, "Simulations");
   await page.getByLabel("Test all 7").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await show(page, "Failures");
+  await show(page, "Simulations");
   // Every answer is in by now, so the next failure could start at once.
   await page.waitForTimeout(4000);
   const box = await page
@@ -592,7 +592,7 @@ test("no result shows for a moment as one failure follows another", async ({
   page,
 }) => {
   await page.goto("/app/");
-  await show(page, "Failures");
+  await show(page, "Simulations");
   await page.getByLabel("Traffic doubles").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator(".finding")).toContainText("1 of 2");
@@ -607,7 +607,7 @@ test("no result shows for a moment as one failure follows another", async ({
     );
   });
   await page.getByRole("button", { name: "Skip to the result" }).click();
-  await expect(page.locator(".finding")).toContainText("2 of 2, is playing");
+  await expect(page.locator(".finding")).toContainText("2 of 2, is running");
   const said = await page.evaluate(
     () => (window as unknown as { said: string[] }).said,
   );

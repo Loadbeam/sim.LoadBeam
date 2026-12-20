@@ -5,6 +5,8 @@ import type { Fix } from "../../scenarios/fixes.ts";
 import { labelOf, OWN } from "../../scenarios/own.ts";
 import { change, changeFor, type Setup } from "../../scenarios/setup.ts";
 import { display, field } from "./fields.ts";
+import { Mark, Progress } from "./Mark.tsx";
+import type { Playback } from "./playback.ts";
 import { STACK_NAMES } from "./StackPanel.tsx";
 import type { Action } from "./state.ts";
 import { type Results, SIDES, type Side } from "./use-results.ts";
@@ -29,24 +31,33 @@ interface Props {
   proposed: Setup;
   bills: Record<Side, Bill>;
   pricesFrom: string;
+  playback: Playback;
   dispatch: Dispatch<Action>;
 }
 
 export function FailurePanel(props: Props) {
   const { selected, ticked, done, ran, stale, results, verdicts } = props;
-  const { listed, dispatch } = props;
+  const { listed, playback, dispatch } = props;
+  const inRun = listed.filter((id) => ticked.includes(id) || done.includes(id));
   const now = useRef<HTMLLIElement>(null);
   // As one failure follows another, the list keeps up.
   useEffect(() => {
     if (selected) now.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
   return (
-    <section className="failures" aria-label="Failures">
-      <h2>Failures</h2>
+    <section className="failures" aria-label="Simulations">
+      <h2>
+        Simulations
+        {ran && (
+          <small>
+            {done.length} of {inRun.length} done
+          </small>
+        )}
+      </h2>
       <p className="quiet">
         {stale
           ? "From the last run. Press Run to test the new settings."
-          : "Tick what to test, or click a target, zone or region in the diagram. Run plays them one after another."}
+          : "Tick what to test, or click a target, zone or region in the diagram. They run one after another."}
       </p>
       <label className="tick all">
         <input
@@ -68,50 +79,64 @@ export function FailurePanel(props: Props) {
               ref={id === selected ? now : undefined}
               className={id === selected ? "now" : undefined}
             >
-              <label className="tick">
-                <input
-                  type="checkbox"
-                  checked={ticked.includes(id)}
-                  onChange={() => dispatch({ do: "tick", failure: id })}
-                />
-                {label}
-              </label>
-              {id === OWN && <p className="state quiet">{props.broken}</p>}
-              {waiting && (
-                <p className="state quiet">
-                  {id === selected ? "Playing" : "Waiting"}
-                </p>
-              )}
-              {tested && (
-                <button
-                  type="button"
-                  className="scores"
-                  aria-pressed={id === selected}
-                  onClick={() => dispatch({ do: "watch", failure: id })}
-                >
-                  <span className="hidden">Watch {label}.</span>
-                  {SIDES.map((side) => {
-                    const result = results[side][id];
-                    const met = verdicts[side][id]?.met;
-                    return (
-                      <span key={side} className="score">
-                        <span>{STACK_NAMES[side]}</span>
-                        <i className={met === false ? "bad" : undefined}>
-                          {met === undefined ? "" : met ? "✓" : "✕"}
-                          <span className="hidden">
-                            {met === undefined
-                              ? ""
-                              : met
-                                ? "Goal met."
-                                : "Goal missed."}
-                          </span>
-                        </i>
-                        <span>{result ? outcome(result) : "Running…"}</span>
-                      </span>
-                    );
-                  })}
-                </button>
-              )}
+              <div className="row">
+                <label className="tick">
+                  <input
+                    type="checkbox"
+                    checked={ticked.includes(id)}
+                    onChange={() => dispatch({ do: "tick", failure: id })}
+                  />
+                  {label}
+                </label>
+                {id === OWN && <p className="state quiet">{props.broken}</p>}
+                {waiting && (
+                  <p className="state quiet">
+                    {id === selected ? (
+                      <Progress playback={playback} />
+                    ) : (
+                      "Waiting"
+                    )}
+                  </p>
+                )}
+                {tested && (
+                  <button
+                    type="button"
+                    className="scores"
+                    aria-pressed={id === selected}
+                    onClick={() => dispatch({ do: "watch", failure: id })}
+                  >
+                    <span className="hidden">Watch {label}.</span>
+                    {SIDES.map((side) => {
+                      const result = results[side][id];
+                      const met = verdicts[side][id]?.met;
+                      return (
+                        <span key={side} className="score">
+                          <span>{STACK_NAMES[side]}</span>
+                          <i className={met === false ? "bad" : undefined}>
+                            {met === undefined ? "" : met ? "✓" : "✕"}
+                            <span className="hidden">
+                              {met === undefined
+                                ? ""
+                                : met
+                                  ? "Goal met."
+                                  : "Goal missed."}
+                            </span>
+                          </i>
+                          <span>{result ? outcome(result) : "Running…"}</span>
+                        </span>
+                      );
+                    })}
+                  </button>
+                )}
+                {(tested || waiting) && (
+                  <Mark
+                    state={
+                      tested ? "done" : id === selected ? "playing" : "waiting"
+                    }
+                    playback={playback}
+                  />
+                )}
+              </div>
               {missed && !stale && id === selected && <Suggestion {...props} />}
             </li>
           );

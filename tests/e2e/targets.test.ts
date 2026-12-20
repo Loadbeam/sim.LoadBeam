@@ -46,7 +46,7 @@ test("a target planned from the keyboard is shut down in one stack only", async 
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await page.getByRole("button", { name: "Skip to the result" }).click();
-  if (isPhone(page)) await panel(page, "Failures");
+  if (isPhone(page)) await panel(page, "Simulations");
   await page.getByRole("button", { name: /^Watch What you broke/ }).click();
   await page.getByRole("tab", { name: "Events" }).click();
   await expect(page.getByRole("tabpanel")).toContainText(
@@ -68,7 +68,7 @@ test("during a run a target is drained and put back", async ({ page }) => {
   await deed("Drain").click();
   await expect(one).toHaveAccessibleName(/running, drained/);
   await expect(page.locator(".finding")).toContainText(
-    "What you broke is playing",
+    "What you broke is running",
   );
   await one.click();
   await deed("Put back").click();

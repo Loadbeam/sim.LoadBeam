@@ -350,6 +350,9 @@ Rules for drawing:
   Route 53 is not, because it only answers lookups.
 - Failure is the only loud colour. Failure reasons also differ by pattern and
   label.
+- The arcs of the logo run around beside the simulation that is running. They follow
+  the clock of the run, then close around a tick. The tick says that it has run, not
+  that it met the goal.
 - No metric tiles, gauges, tours or decorative animation.
 
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.

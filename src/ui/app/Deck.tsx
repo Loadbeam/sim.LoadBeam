@@ -208,7 +208,7 @@ function Finding(props: Props) {
   if (!finished) {
     return running && !playing
       ? "Paused. Press Run to carry on."
-      : `${label} is playing. The result shows at the end.`;
+      : `${label} is running. The result shows at the end.`;
   }
   const why = result.failed > 0 ? ` ${reasons(result)}` : "";
   return (
