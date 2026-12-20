@@ -463,64 +463,173 @@ ul {
   font: 700 1.4rem / 1.15 var(--display);
 }
 
-.road,
-.releases {
-  margin: 0;
+.road {
+  --tall: 38px;
+  --apart: 5px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  /* The first steps are low, so the words above share their rows. */
+  margin: -2.5rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.road {
-  margin-top: clamp(2.5rem, 5vw, 4rem);
+/* The bands, from the bottom up. Those that have not shipped are faint. */
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  gap: var(--apart);
+  height: calc(6 * (var(--tall) + var(--apart)));
 }
 
-.milestone {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 1.5rem clamp(2rem, 5vw, 5rem);
-  padding-block: 1.4rem clamp(2.5rem, 4vw, 3.5rem);
-  border-top: 2px solid var(--ink);
+.stack i {
+  --band: var(--blue);
+  flex: none;
+  height: var(--tall);
+  background: color-mix(in srgb, var(--band) 30%, var(--ground));
+  font-style: normal;
 }
 
-.milestone h3 {
-  margin-block: 0.3rem 0.7rem;
-  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
-  line-height: 1;
+.stack i:nth-child(2) {
+  --band: var(--gold);
 }
 
-.milestone-number {
+.stack i:nth-child(3) {
+  --band: var(--quiet);
+}
+
+.stack i:nth-child(4) {
+  --band: light-dark(#8a6fc4, #a48fd8);
+}
+
+.stack i:nth-child(5) {
+  --band: var(--fail);
+}
+
+.stack i:nth-child(6) {
+  --band: light-dark(#2f9184, #6cc0b3);
+}
+
+/* What works today, with traffic in it. */
+.road > :first-child i {
+  background:
+    radial-gradient(ellipse 3px 1.6px, var(--ink) 92%, #0000) 0 0 / 26px 18px,
+    radial-gradient(ellipse 3px 1.6px, var(--ink) 92%, #0000) 13px 9px / 26px
+    18px,
+    var(--blue);
+}
+
+/* The ends run off the screen, as the traffic does at the top of the page. */
+.road > :first-child i {
+  margin-left: calc(-1 * var(--gutter));
+  padding-left: var(--gutter);
+}
+
+.road > :last-child i {
+  margin-right: calc(-1 * var(--gutter));
+}
+
+.stack b {
+  display: inline-block;
+  margin: 6px 0 0 14px;
+  padding: 0 7px;
+  background: var(--ground);
   font-weight: 600;
+  font-size: 1rem;
+  line-height: 26px;
 }
 
-.releases {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem clamp(1.2rem, 2vw, 2rem);
+.road > li {
+  position: relative;
 }
 
-.releases li {
-  padding-top: 0.8rem;
-  border-top: 14px solid var(--line);
+/* Where a release starts. */
+.road > li::before {
+  position: absolute;
+  z-index: 1;
+  top: calc((6 - var(--step)) * (var(--tall) + var(--apart)) + var(--apart));
+  left: 0;
+  width: 6px;
+  height: calc(var(--step) * (var(--tall) + var(--apart)) - var(--apart));
+  background: var(--quiet);
+  content: "";
 }
 
-/* A milestone with one release gets the full width. */
-.releases li:only-child {
-  grid-column: 1 / -1;
+.road > :first-child::before {
+  background: var(--ink);
 }
 
-.road > :first-child .releases > :first-child {
-  border-color: var(--blue);
+.road > :nth-child(1) {
+  --step: 1;
 }
 
-.releases span {
+.road > :nth-child(2) {
+  --step: 2;
+}
+
+.road > :nth-child(3) {
+  --step: 3;
+}
+
+.road > :nth-child(4) {
+  --step: 4;
+}
+
+.road > :nth-child(5) {
+  --step: 5;
+}
+
+.road > :nth-child(6) {
+  --step: 6;
+}
+
+.release {
+  padding: 1rem 1.4rem 0 0;
+}
+
+.release p {
+  margin: 0;
+}
+
+.release h3 {
+  margin-block: 0.35rem 0.5rem;
+}
+
+.version {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 28px;
   font:
     600 1rem "Red Hat Mono",
     monospace;
 }
 
-.releases h4 {
-  margin-block: 0.3rem;
-  font: 700 1.35rem / 1.1 var(--display);
+.version span {
+  padding: 2px 8px;
+  border: 1px solid var(--quiet);
+  font:
+    600 0.875rem Barlow,
+    sans-serif;
+}
+
+.road > :first-child .version span {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.question {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.release .adds {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
 .join {
@@ -573,6 +682,54 @@ footer.band {
 }
 
 @media (max-width: 1180px) {
+  /* Too narrow for six columns: the stack grows down the page instead. */
+  .road {
+    --tall: 14px;
+    --apart: 4px;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 2.5rem;
+  }
+
+  .road > li {
+    display: grid;
+    grid-template-columns: calc(6 * (var(--tall) + var(--apart))) minmax(0, 1fr);
+    gap: 1.2rem;
+  }
+
+  .stack {
+    flex-direction: row;
+    height: auto;
+  }
+
+  .stack i {
+    width: var(--tall);
+    height: auto;
+  }
+
+  .road > :first-child i {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  .road > :last-child i {
+    margin-right: 0;
+  }
+
+  .stack b {
+    display: none;
+  }
+
+  .road > li::before {
+    top: 0;
+    width: calc(var(--step) * (var(--tall) + var(--apart)) - var(--apart));
+    height: 6px;
+  }
+
+  .release {
+    max-width: 40rem;
+    padding: 0.2rem 0 2.2rem;
+  }
+
   .hero-copy {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -586,10 +743,6 @@ footer.band {
 
   .steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .milestone {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .flow-deck .solid,
@@ -632,10 +785,6 @@ footer.band {
   }
 
   .steps,
-  .releases {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .clock {
     min-width: 0;
     text-align: left;

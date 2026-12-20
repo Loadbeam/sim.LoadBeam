@@ -240,14 +240,20 @@ test("the page presents the whole stack, not only load balancers", async ({
   ]);
 });
 
-test("the roadmap finishes AWS before other vendors", async ({ page }) => {
+test("the roadmap adds one layer with each release", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".milestone h3")).toHaveText([
-    "AWS, end to end",
-    "The worst days on AWS",
-    "More clouds",
+  const road = page.locator(".road > li");
+  await expect(road.locator("h3")).toHaveText([
+    "Network",
+    "Compute",
+    "Storage",
     "Edge and appliances",
+    "The worst days",
+    "Multi-cloud",
   ]);
+  for (let step = 0; step < 6; step += 1) {
+    await expect(road.nth(step).locator(".stack i")).toHaveCount(step + 1);
+  }
 });
 
 test("the page compares recovery with cost", async ({ page }) => {
