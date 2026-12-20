@@ -1,17 +1,17 @@
 h1 {
-  font-size: clamp(2.7rem, 8.4vw, 8.6rem);
-  line-height: 0.9;
+  font-size: clamp(2.6rem, 5.4vw, 4.75rem);
+  line-height: 0.96;
   letter-spacing: -0.03em;
 }
 
 h2 {
-  font-size: clamp(2.2rem, 5.2vw, 4.6rem);
-  line-height: 0.98;
+  font-size: clamp(2rem, 3.6vw, 3.1rem);
+  line-height: 1.02;
   letter-spacing: -0.025em;
 }
 
 h3 {
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   line-height: 1.1;
 }
 
@@ -21,13 +21,13 @@ p {
 }
 
 .band {
-  padding: clamp(4.5rem, 10vw, 9rem) var(--gutter);
+  padding: clamp(3.5rem, 7vw, 6.5rem) var(--gutter);
 }
 
 .hero {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  height: min(100svh, 1080px);
+  height: min(100svh, 840px);
   min-height: 620px;
 }
 
@@ -36,12 +36,12 @@ p {
   grid-template-columns: max-content minmax(18rem, 1fr);
   gap: 1.5rem clamp(2rem, 5vw, 5rem);
   align-items: end;
-  padding: clamp(5.2rem, 7vw, 7rem) var(--gutter) 0.5rem;
+  padding: clamp(5rem, 7vw, 6.5rem) var(--gutter) 0.5rem;
 }
 
 .hero-copy p {
-  max-width: 34rem;
-  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  max-width: 31rem;
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
   line-height: 1.4;
 }
 
@@ -87,6 +87,7 @@ p {
 .flow-deck p {
   flex: 1 1 20rem;
   min-height: 1.5em;
+  font-size: 1rem;
 }
 
 .key {
@@ -123,7 +124,7 @@ p {
 .clock {
   min-width: 4.2em;
   font:
-    600 1.6rem "Red Hat Mono",
+    600 1.35rem "Red Hat Mono",
     monospace;
   text-align: right;
 }
@@ -149,7 +150,7 @@ p {
 
 .tune-result strong {
   min-width: 2.75em;
-  font: 700 clamp(5rem, 11vw, 10rem) / 0.85 var(--display);
+  font: 700 clamp(4rem, 7vw, 6.5rem) / 0.85 var(--display);
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
@@ -217,8 +218,8 @@ input[type="range"] {
 
 .blind h2 {
   max-width: 14em;
-  font-size: clamp(2.8rem, 8.2vw, 8rem);
-  line-height: 0.92;
+  font-size: clamp(2.4rem, 4.8vw, 4.25rem);
+  line-height: 0.96;
 }
 
 .blind .band:first-child {
@@ -230,8 +231,8 @@ input[type="range"] {
 }
 
 .blind-copy {
-  max-width: 44rem;
-  font-size: clamp(1.125rem, 1.7vw, 1.5rem);
+  max-width: 42rem;
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
   line-height: 1.42;
 }
 
@@ -356,7 +357,7 @@ ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(1.2rem, 5vw, 5rem);
-  min-height: 13rem;
+  min-height: 11rem;
 }
 
 /* The text sets the height of a row, and the ribbon stretches to fill it. */
@@ -385,7 +386,7 @@ ul {
 }
 
 .layer-text h3 {
-  font-size: clamp(1.7rem, 3vw, 2.6rem);
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
   line-height: 1;
 }
 
@@ -426,7 +427,7 @@ ul {
 
 .options tbody th {
   width: 34%;
-  font: 700 clamp(1.3rem, 2vw, 1.7rem) / 1.1 var(--display);
+  font: 700 clamp(1.2rem, 1.6vw, 1.4rem) / 1.1 var(--display);
 }
 
 .options svg {
@@ -444,7 +445,7 @@ ul {
 }
 
 .options .price {
-  font: 700 clamp(1.5rem, 2.6vw, 2.2rem) / 1 var(--display);
+  font: 700 clamp(1.4rem, 2vw, 1.8rem) / 1 var(--display);
   vertical-align: bottom;
 }
 
@@ -459,7 +460,7 @@ ul {
 
 .proof strong {
   display: block;
-  font: 700 1.6rem / 1.15 var(--display);
+  font: 700 1.4rem / 1.15 var(--display);
 }
 
 .road,
@@ -483,7 +484,7 @@ ul {
 
 .milestone h3 {
   margin-block: 0.3rem 0.7rem;
-  font-size: clamp(1.7rem, 2.6vw, 2.3rem);
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
   line-height: 1;
 }
 
@@ -534,7 +535,7 @@ ul {
 .join .lead {
   margin: 1.4rem 0 clamp(2.5rem, 5vw, 4rem);
   max-width: 34rem;
-  font-size: clamp(1.125rem, 1.7vw, 1.5rem);
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
   line-height: 1.4;
 }
 

@@ -9,7 +9,9 @@
   --gold: light-dark(#ffdc73, #c99c12);
   --fail: light-dark(#d3123f, #ff4667);
   --focus: light-dark(#2b50d8, #8fa6ff);
-  --gutter: max(5vw, 18px);
+  /* Wide screens keep everything in one centred column. */
+  --column: 1344px;
+  --gutter: max(5vw, 18px, (100vw - var(--column)) / 2);
   --display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
 }
 
@@ -69,13 +71,13 @@ a:hover {
 .outline {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 1.3rem;
+  min-height: 44px;
+  padding: 0 1.1rem;
   border: 2px solid var(--ink);
   background: var(--ink);
   color: var(--ground);
   font:
-    600 1.125rem Barlow,
+    600 1rem Barlow,
     system-ui,
     sans-serif;
   text-decoration: none;
@@ -105,11 +107,11 @@ a:hover {
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  padding: 1rem var(--gutter);
+  padding: 0.6rem var(--gutter);
 }
 
 .top strong {
-  font: 700 2rem var(--display);
+  font: 700 1.6rem var(--display);
 }
 
 /* The symbol is as tall as the capital L, 0.7em in this font, and shares its
@@ -135,6 +137,7 @@ a:hover {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -158,6 +161,10 @@ a:hover {
     system-ui,
     sans-serif;
   cursor: pointer;
+}
+
+.top .switch {
+  font-size: 1rem;
 }
 
 .switch i {
@@ -184,7 +191,7 @@ a:hover {
 /* Phones keep the docs link. The page itself leads to the other one. */
 @media (max-width: 600px) {
   .top strong {
-    font-size: 1.65rem;
+    font-size: 1.5rem;
   }
 
   .top nav a:last-child {

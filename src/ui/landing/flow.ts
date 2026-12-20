@@ -59,11 +59,16 @@ export function drawFlow(
   const small = width < 700;
   const state: HeroState = heroState(time);
   const scale = height * (small ? 0.62 : 0.7);
-  const gate = { x: width * 0.34, y: height * 0.5 };
-  const east = { x: width * 0.6, y: height * 0.3 };
-  const west = { x: width * 0.6, y: height * 0.76 };
+  // Traffic enters from the edge of the screen. The rest lines up with the page's
+  // column, which is --gutter and --column in base.css.
+  const edge = small ? 0 : Math.max(width * 0.05, (width - 1344) / 2);
+  const end = width - edge;
+  const across = (share: number) => edge + (end - edge) * share;
+  const gate = { x: across(0.34), y: height * 0.5 };
+  const east = { x: across(0.6), y: height * 0.3 };
+  const west = { x: across(0.6), y: height * 0.76 };
   const doors = [east, west] as const;
-  const racks = width * (small ? 0.78 : 0.82);
+  const racks = across(small ? 0.78 : 0.82);
 
   // Share of all traffic reaching each region from each group of customers.
   const loads = CLIENTS.flatMap((client) => {
@@ -208,9 +213,9 @@ export function drawFlow(
         );
       }
       pen.fillStyle = palette.empty;
-      pen.fillRect(racks, y, width - racks, rackHeight);
+      pen.fillRect(racks, y, end - racks, rackHeight);
       pen.fillStyle = dead ? palette.fail : colors[region];
-      const full = (width - racks) * share * 0.88;
+      const full = (end - racks) * share * 0.88;
       pen.fillRect(racks, y, dead ? 6 : full, rackHeight);
     }
   }
@@ -251,7 +256,7 @@ export function drawFlow(
     pen.fillText("ALB", door.x, below < height ? below : door.y - half - 9);
   }
   for (const label of labels) {
-    const x = small ? 12 : Math.max(16, width * 0.03);
+    const x = small ? 12 : edge + 6;
     const size = pen.measureText(label.name).width;
     pen.fillStyle = palette.ground;
     pen.fillRect(x - 6, label.y - 12, size + 12, 23);
