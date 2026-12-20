@@ -184,7 +184,7 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   const count = page.getByLabel("Targets per zone, Proposed");
   await count.fill("8");
   await count.press("Enter");
-  await panel(page, "Failures");
+  await panel(page, "Simulations");
   await page.getByRole("checkbox", { name: "Lose the main region" }).uncheck();
   await panel(page, "Live");
   const today = zoneOf(page, "Today", "us-east-1a");
@@ -222,7 +222,7 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   expect(violations).toEqual([]);
   await page.keyboard.press("Escape");
   await skip(page).click();
-  await panel(page, "Failures");
+  await panel(page, "Simulations");
   await expect(
     page.getByRole("button", { name: /^Watch What you broke/ }),
   ).toContainText(/Today.*Did not recover.*Proposed.*Recovers/);
