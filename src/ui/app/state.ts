@@ -34,18 +34,21 @@ export interface State {
   failure: string;
   /** Whether the plan, as it is now, has been run. Any change needs a new run. */
   ran: boolean;
-  /** Whether that run has played to its end, so every result may show. */
+  /** Whether the run on screen has played to its end, so all of it may show. */
   ended: boolean;
   /** Whether the selected failure's result shows in full from the start. */
   known: boolean;
   /** The plan when a slider started moving, or null. */
   dragFrom: Plan | null;
-  /** The plan that ran last. */
-  last: Plan | null;
-  /** The plan that ran before that one, for the dashed outline. */
+  /**
+   * The run on screen. It stays there while the plan changes, until the next
+   * run. Null before the first.
+   */
+  shown: { plan: Plan; failure: string; run: number } | null;
+  /** The plan that ran before the one on screen, for the dashed outline. */
   before: Plan | null;
   attempts: Attempt[];
-  /** The attempt on screen, or null while the plan has not been run. */
+  /** The attempt on screen. */
   current: number | null;
   /** Which panel small screens show. */
   panel: Panel;
@@ -87,7 +90,7 @@ export const INITIAL: State = {
   ended: false,
   known: false,
   dragFrom: null,
-  last: null,
+  shown: null,
   before: null,
   attempts: [],
   current: null,
@@ -96,25 +99,29 @@ export const INITIAL: State = {
 
 const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
 
-/** A changed plan has no result until it runs. */
+/** A changed plan has no result until it runs. The last run stays on screen. */
 function edit(state: State, plan: Plan): State {
   if (same(state.plan, plan)) return { ...state, dragFrom: null };
-  return {
-    ...state,
-    plan,
-    ran: false,
-    ended: false,
-    known: false,
-    dragFrom: null,
-    current: null,
-  };
+  // Changed back to what is on screen, there is nothing new to run.
+  const { shown, failure } = state;
+  const ran =
+    shown !== null && shown.failure === failure && same(shown.plan, plan);
+  return { ...state, plan, ran, dragFrom: null };
 }
 
 /** Runs the plan and keeps it as an attempt, unless an earlier one is equal. */
 function run(state: State, label: string): State {
-  const { plan, last } = state;
-  const before = last && !same(last, plan) ? last : state.before;
-  const next = { ...state, ran: true, dragFrom: null, last: plan, before };
+  const { plan, failure, shown } = state;
+  const before = shown && !same(shown.plan, plan) ? shown.plan : state.before;
+  const next = {
+    ...state,
+    ran: true,
+    ended: false,
+    known: false,
+    dragFrom: null,
+    shown: { plan, failure, run: (shown?.run ?? 0) + 1 },
+    before,
+  };
   const equal = state.attempts.find((one) => same(one.plan, plan));
   if (equal) return { ...next, current: equal.id };
   const id = (state.attempts.at(-1)?.id ?? 0) + 1;
@@ -155,17 +162,22 @@ export function reduce(state: State, action: Action): State {
       return edit(state, { ...plan, load: action.load });
     case "goal":
       return edit(state, { ...plan, goal: action.goal });
-    case "pick":
-      if (action.failure === state.failure) return state;
-      return { ...state, failure: action.failure, known: false };
+    case "pick": {
+      const { failure } = action;
+      if (failure === state.failure) return state;
+      // A changed plan has nothing to play yet, so this only picks what is next.
+      if (!state.ran || !state.shown) return { ...state, failure };
+      const shown = { ...state.shown, failure };
+      return { ...state, failure, shown, known: false };
+    }
     case "run": {
       if (state.ran) return state;
-      const { last } = state;
-      const label = last ? describeChange(last, plan) : "First run";
+      const { shown } = state;
+      const label = shown ? describeChange(shown.plan, plan) : "First run";
       return { ...run(state, label), panel: "live" };
     }
     case "end":
-      return state.ran && !state.ended ? { ...state, ended: true } : state;
+      return state.shown && !state.ended ? { ...state, ended: true } : state;
     case "restore": {
       const attempt = state.attempts.find(({ id }) => id === action.id);
       if (!attempt) return state;

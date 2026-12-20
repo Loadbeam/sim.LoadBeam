@@ -88,7 +88,7 @@ test("only a run adds an attempt, named after what changed", () => {
   ]);
 });
 
-test("any change takes the result away until the next run", () => {
+test("a change keeps the last run on screen until the next run", () => {
   const ended = after(RUN, { do: "end" });
   expect(ended).toMatchObject({ ran: true, ended: true, current: 1 });
   const { load, goal } = INITIAL.plan;
@@ -103,16 +103,27 @@ test("any change takes the result away until the next run", () => {
   ];
   for (const action of changes) {
     const state = reduce(ended, action);
-    expect(state).toMatchObject({ ran: false, ended: false, current: null });
-    // A late end of the old run must not reveal the new one.
-    expect(reduce(state, { do: "end" }).ended).toBe(false);
+    expect(state).toMatchObject({ ran: false, ended: true, current: 1 });
+    expect(state.shown).toEqual(ended.shown);
+    // Another failure is only what to run next.
+    const picked = reduce(state, { do: "pick", failure: "zone" });
+    expect(picked.shown).toEqual(ended.shown);
+    const next = reduce(picked, RUN);
+    expect(next).toMatchObject({ ran: true, ended: false });
+    expect(next.shown).toEqual({
+      plan: state.plan,
+      failure: "zone",
+      run: 2,
+    });
   }
+  expect([set(10), set(30)].reduce(reduce, ended)).toEqual(ended);
   // The same value again is not a change, and neither is another failure.
   expect(reduce(ended, set(30)).ran).toBe(true);
   expect(reduce(ended, { do: "pick", failure: "zone" })).toMatchObject({
     ran: true,
     ended: true,
     known: false,
+    shown: { failure: "zone", run: 1 },
   });
 });
 

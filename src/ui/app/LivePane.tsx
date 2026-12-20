@@ -19,6 +19,8 @@ interface Props {
   result: Result | undefined;
   /** Before a run, traffic shows where it goes but not how it fares. */
   ran: boolean;
+  /** Whether the settings have changed since this run. */
+  stale: boolean;
   /** The most requests a second at any moment, for both stacks. */
   peak: number;
   playback: Playback;
@@ -42,7 +44,7 @@ export function LivePane(props: Props) {
     if (!element) return;
     let palette: Palette = readPalette(element);
     const draw = () => {
-      const { result, stack, load, capacity, peak, failure, ran } =
+      const { result, stack, load, capacity, peak, failure, ran, stale } =
         latest.current;
       if (!result) {
         // The old picture stays a moment longer, but not its result.
@@ -68,11 +70,8 @@ export function LivePane(props: Props) {
       const { sent, failed } = traffic.total;
       const share = sent > 0 ? failed / sent : 0;
       const bad = share >= NOTICEABLE;
-      const text = !ran
-        ? "Not run yet"
-        : bad
-          ? `${percent(share)} failing`
-          : "Serving everyone";
+      const now = bad ? `${percent(share)} failing` : "Serving everyone";
+      const text = !ran ? "Not run yet" : stale ? `Last run: ${now}` : now;
       const changed = status.current?.textContent !== text;
       if (status.current && (changed || outdated.current)) {
         outdated.current = false;

@@ -81,13 +81,19 @@ export function App() {
   const [finishing, setFinishing] = useState(false);
   const [playback] = useState(() => new Playback());
   const { plan, failure, ran, ended, known, dragFrom } = state;
-  const { attempts, current, panel } = state;
+  const { attempts, current, panel, shown } = state;
+  // A run stays on screen while the settings change, until the next one.
+  const view = shown?.plan ?? plan;
+  const playing = shown?.failure ?? failure;
+  const stale = shown !== null && !ran;
   const dragging = dragFrom !== null;
-  const { load, goal } = plan;
+  const { goal } = plan;
+  const { load } = view;
 
-  const assessed = (result: Result) => judge(result, plan);
+  const assessed = (result: Result) => judge(result, view);
   const { results, remembered, fix, error } = useResults(
     plan,
+    view,
     failure,
     dragging,
     (result) => ran && !assessed(result).met,
@@ -103,10 +109,10 @@ export function App() {
 
   const stacks = useMemo(
     () => ({
-      today: buildStack(plan.today),
-      proposed: buildStack(plan.proposed),
+      today: buildStack(view.today),
+      proposed: buildStack(view.proposed),
     }),
-    [plan.today, plan.proposed],
+    [view.today, view.proposed],
   );
   const bills = useMemo(
     () => ({
@@ -137,7 +143,7 @@ export function App() {
     return score;
   };
   const ghost = state.before
-    ? (remembered.get(keysFor(state.before, "proposed")[failure] ?? "") ?? null)
+    ? (remembered.get(keysFor(state.before, "proposed")[playing] ?? "") ?? null)
     : null;
 
   const onRun = () => {
@@ -145,6 +151,7 @@ export function App() {
     if (error !== null) return;
     if (!ran) dispatch({ do: "run" });
     else if (!playback.running) return;
+    // It carries on where it was paused, or starts over from the end.
     else if (playback.playing) playback.pause();
     else playback.play();
   };
@@ -161,21 +168,25 @@ export function App() {
     if (!prefersStill()) playback.play();
     return () => playback.pause();
   }, [playback]);
-  // Another plan or failure has not been seen yet, so the clock goes back.
+  // Another run or failure has not been seen yet, so the clock goes back.
   useEffect(() => {
     const moving = playback.playing || playback.running;
     playback.reset();
     if (moving && !prefersStill()) playback.play();
-  }, [playback, ran, current, failure]);
+  }, [playback, shown?.run, playing]);
   const ready =
-    ran && SIDES.every((side) => results[side][failure] !== undefined);
+    ran && SIDES.every((side) => results[side][playing] !== undefined);
   useEffect(() => {
     if (!ready || playback.running) return;
     playback.begin(known || prefersStill());
     if (!prefersStill()) return;
     playback.pause();
     playback.seek(goal.recovery);
-  }, [playback, ready, current, failure]);
+  }, [playback, ready, shown?.run, playing]);
+  // A change stops the run where it is.
+  useEffect(() => {
+    if (stale) playback.pause();
+  }, [playback, stale]);
   useEffect(() => {
     if (finished) dispatch({ do: "end" });
   }, [finished]);
@@ -186,8 +197,8 @@ export function App() {
     SIDES.every((side) =>
       Object.values(keysFor(plan, side)).every((key) => remembered.has(key)),
     );
-  const label = FAILURES.find(({ id }) => id === failure)?.label ?? "";
-  const peak = normalRate(load) * load.peak * (failure === "surge" ? SURGE : 1);
+  const label = FAILURES.find(({ id }) => id === playing)?.label ?? "";
+  const peak = normalRate(load) * load.peak * (playing === "surge" ? SURGE : 1);
 
   return (
     <>
@@ -237,7 +248,7 @@ export function App() {
           <button
             type="button"
             className="link"
-            disabled={!ended || !complete}
+            disabled={!ran || !ended || !complete}
             onClick={() => setFinishing(true)}
           >
             Finish
@@ -276,13 +287,14 @@ export function App() {
             <LivePane
               key={side}
               name={STACK_NAMES[side]}
-              summary={`${countTargets(plan[side])} targets, ${dollars(bills[side].total)} a month`}
+              summary={`${countTargets(view[side])} targets, ${dollars(billFor(view, view[side]).total)} a month`}
               stack={stacks[side]}
-              capacity={plan[side].capacity}
+              capacity={view[side].capacity}
               load={load}
-              failure={failure}
-              result={results[side][failure]}
-              ran={ran}
+              failure={playing}
+              result={results[side][playing]}
+              ran={shown !== null}
+              stale={stale}
               peak={peak}
               playback={playback}
             >
@@ -299,6 +311,7 @@ export function App() {
         <FailurePanel
           selected={failure}
           ran={ended}
+          stale={stale}
           results={results}
           verdicts={verdicts}
           fix={fix}
@@ -312,13 +325,14 @@ export function App() {
         ran={ran}
         ended={ended}
         finished={finished}
-        failure={failure}
+        stale={stale}
+        failure={playing}
         label={label}
         load={load}
-        goal={goal.recovery}
+        goal={view.goal.recovery}
         stacks={stacks}
-        results={pick(results, failure)}
-        verdicts={pick(verdicts, failure)}
+        results={pick(results, playing)}
+        verdicts={pick(verdicts, playing)}
         ghost={ghost}
         attempts={attempts}
         current={current}

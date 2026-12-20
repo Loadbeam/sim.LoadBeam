@@ -21,10 +21,7 @@ async function run(page: Page) {
 /** Runs the plan and goes straight to its result. */
 async function rerun(page: Page) {
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Play" })
-    .or(page.getByRole("button", { name: "Pause" }))
-    .waitFor();
+  await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await page.getByRole("button", { name: "Skip to the result" }).click();
   await expect(page.locator(".finding")).toContainText(/Proposed .*\./);
 }
@@ -250,7 +247,9 @@ test("with reduced motion nothing plays by itself", async ({ page }) => {
   await expect(time).toHaveAttribute("aria-valuetext", "+60s");
   await page.waitForTimeout(500);
   await expect(time).toHaveAttribute("aria-valuetext", "+60s");
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Run", exact: true }),
+  ).toBeVisible();
 });
 
 test("the page never scrolls, and fits 360 px", async ({ page }) => {
@@ -408,14 +407,23 @@ test("nothing shows a result until the run has played to its end", async ({
   await page.getByRole("button", { name: "Skip to the result" }).click();
   await expect(finding).toContainText("Proposed recovers");
   await expect(page.locator(".score")).toHaveCount(14);
+  await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
 
-  // Typing a new value is exactly where it used to show through.
+  // A change leaves the last run where it stopped, and says that is what it is.
+  await page.getByRole("button", { name: "Back to the start" }).click();
+  for (let i = 0; i < 2; i++) await time.press("PageUp");
+  await expect(time).toHaveAttribute("aria-valuetext", "+50s");
+  const seen = await status.innerText();
+  const score = await page.locator(".score").last().textContent();
   await show(page, "Stacks");
   const targets = page.getByLabel("Targets per zone, Proposed");
   await targets.fill("2");
   await targets.press("Enter");
-  await expect(finding).toContainText("Press Run to see the new result");
-  await nothing();
+  await expect(finding).toContainText("This is still the last run");
+  await expect(status).toHaveText(`Last run: ${seen}`);
+  await expect(page.locator(".score").last()).toHaveText(score ?? "");
+  await expect(time).toHaveAttribute("aria-valuetext", "+50s");
+  await expect(targets).toHaveValue("2");
   await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
 
   // Left alone, a run ends and shows its result by itself.
@@ -425,4 +433,37 @@ test("nothing shows a result until the run has played to its end", async ({
   await expect(finding).toContainText("playing");
   await expect(finding).toContainText("Proposed", { timeout: 20_000 });
   await expect(page.locator(".attempts li")).toHaveCount(2);
+});
+
+test("Run carries on after a pause, and starts over after a change", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  const button = page.locator(".transport .run");
+  const time = page.getByRole("slider", { name: "Time since the failure" });
+  const now = async () => Number(await time.getAttribute("aria-valuenow"));
+  await button.click();
+  await expect.poll(now).toBeGreaterThan(20);
+  await button.click();
+  await expect(button).toHaveText("Run");
+  await expect(page.locator(".finding")).toContainText("Paused");
+  const paused = await now();
+  await button.click();
+  await expect(button).toHaveText("Pause");
+  expect(await now()).toBeGreaterThanOrEqual(paused);
+
+  // A change while it plays stops it there.
+  await expect.poll(now).toBeGreaterThan(paused + 10);
+  await show(page, "Stacks");
+  const interval = page.getByLabel("Check interval, Proposed");
+  await interval.fill("10");
+  await interval.press("Enter");
+  await expect(button).toHaveText("Run");
+  const stopped = await now();
+  expect(stopped).toBeGreaterThan(paused);
+  await page.waitForTimeout(300);
+  expect(await now()).toBe(stopped);
+  await button.click();
+  await expect(button).toHaveText("Pause");
+  expect(await now()).toBeLessThan(stopped);
 });

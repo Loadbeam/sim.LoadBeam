@@ -11,19 +11,12 @@ import { differences, shownKeys, value } from "../app/differences.ts";
 import { renderFlow } from "../app/draw-flow.ts";
 import { FIRST, LAST } from "../app/draw-track.ts";
 import { field } from "../app/fields.ts";
-import {
-  clientsAt,
-  describeTraffic,
-  ratesAt,
-  TABLE_TIMES,
-  trafficAt,
-} from "../app/traffic.ts";
+import { clientsAt, ratesAt, trafficAt } from "../app/traffic.ts";
 import {
   causesInShort,
   clock,
   dollars,
   finding,
-  percent,
   REASON_NAMES,
   reasons,
   stories,
@@ -306,33 +299,6 @@ export function buildReport(input: ReportInput): string {
         `<span><svg viewBox="0 0 16 8" aria-hidden="true">${marked(reason, "M0 0h16v8H0z")}</svg>${REASON_NAMES[reason]}</span>`,
     )
     .join("");
-  const head = (cells: readonly string[]) =>
-    `<thead><tr>${cells.map((cell) => `<th scope="col">${cell}</th>`).join("")}</tr></thead>`;
-  const moments = TABLE_TIMES.map((time) => {
-    const at = time + FAILS_AT;
-    const cells = both(
-      (side) =>
-        `<td>${escapeHtml(describeTraffic(of(side, failure).result, stacks[side], at, ratesAt(load, failure, at)))}</td>`,
-    );
-    return `<tr><th scope="row">${clock(time)}</th>${cells}</tr>`;
-  }).join("");
-  // Every other moment, so that the table fits a page.
-  const some = TABLE_TIMES.filter((_, i) => i % 2 === 0);
-  const shares = FAILURES.flatMap(({ id }) =>
-    SIDES.map((side) => {
-      const cells = some.map((time) => {
-        const at = time + FAILS_AT;
-        const { total } = trafficAt(
-          of(side, id).result,
-          stacks[side],
-          at,
-          ratesAt(load, id, at),
-        );
-        return `<td>${percent(total.sent > 0 ? total.failed / total.sent : 0)}</td>`;
-      });
-      return `<tr><th scope="row">${named(id)}, ${NAMES[side]}</th>${cells.join("")}</tr>`;
-    }),
-  ).join("");
 
   const changes = differences(shared);
   const wide = Math.max(0, ...changes.map(({ label }) => label.length));
@@ -387,11 +353,10 @@ export function buildReport(input: ReportInput): string {
 <h1>${named(failure)}</h1><p>${escapeHtml(finding(NAMES.proposed, chosen.result, chosen.verdict, goal.recovery))} ${chosen.result.failed > 0 ? escapeHtml(reasons(chosen.result)) : ""}</p>
 <div class="race">${both((side) => `<div><b>${NAMES[side]}</b><div class="big">${headline(of(side, failure).result)}</div></div><div class="lane">${plot(of(side, failure).result)}${goalLine}</div>`)}<div class="axis">${goal.recovery > 34 ? `<span style="left:${position(0)}">Failure</span>` : ""}<span class="g" style="left:${position(goal.recovery)}">Goal ${goal.recovery} s</span>${ticks}</div></div></div></header>
 <main class="in"><section><label class="still"><input type="checkbox" id="still"> Pause traffic</label><h2>Where the traffic goes</h2><p>${moment} s after the failure. Width is requests per second, red is failing, and each other colour is the region serving it.</p>${both((side) => `<h3>${NAMES[side]}</h3><div class="scroll" tabindex="0" role="region" aria-label="${NAMES[side]}, traffic">${ribbons(side)}</div>`)}<div class="story">${both(story)}</div></section>
-<section><h2>Every failure, both stacks</h2><p>Tested at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.</p>${key && `<p class="key">${key}</p>`}<div class="tests">${FAILURES.map(({ id }) => test(id)).join("")}</div></section>
+<section><h2>Every failure, both stacks</h2><p>Each stack, as configured below, simulated through all ${FAILURES.length} failures at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.</p>${key && `<p class="key">${key}</p>`}<div class="tests">${FAILURES.map(({ id }) => test(id)).join("")}</div></section>
 <section><h2>What to change</h2>${changes.length > 0 ? `<div class="diff" tabindex="0" role="region" aria-label="What to change"><div>Today to Proposed</div>${diff}</div>` : "<p>Nothing. Both stacks are the same.</p>"}<h3>Full configuration</h3><table><thead><tr><th scope="col">Setting</th><th scope="col">Today</th><th scope="col">Proposed</th></tr></thead><tbody>${settings}</tbody></table></section>
 <section><h2>What it costs</h2><div class="money">${both((side) => `<div><b>${NAMES[side]}, a month</b><div class="big">${dollars(bills[side].total)}</div>${dollars(bills[side].total * 12)} a year, ${targets(side)} targets</div>`)}<div><b>Difference, a month</b><div class="big">${more === 0 ? "None" : `${more > 0 ? "+" : "−"}${dollars(Math.abs(more))}`}</div></div></div>
 ${PARTS.map(([name, parts]) => `<div class="part"><b>${name}</b>${both((side) => `<div><i style="width:${((part(side, parts) / most) * 80).toFixed(1)}%"></i>${dollars(part(side, parts))}</div>`)}</div>`).join("")}<p class="note">Black is Today, gold is Proposed.</p></section>
-<section><h2>The charts in numbers</h2><h3>${named(failure)}, every 15 s</h3><p>The share failing, and the requests each zone receives.</p><table class="moments">${head(["Time", "Today", "Proposed"])}<tbody>${moments}</tbody></table><h3>Share failing, every failure</h3><div class="scroll" tabindex="0" role="region" aria-label="Share failing, every failure"><table class="shares">${head(["Failure", ...some.map(clock)])}<tbody>${shares}</tbody></table></div></section>
 <section><h2>Check the bill with AWS</h2><p>Open a line’s form and enter the values beside it. Save the estimate in the AWS Pricing Calculator to get a link you can share.</p>${both(invoice)}</section></main>
 <footer><div class="in"><h3 style="margin-top:0">Read this before you rely on it</h3><p>Loadbeam models how AWS behaves, not your exact system. Use this to compare designs, not to predict a real outage or a real bill. Every request opens its own connection here, so clients that reuse connections recover later than shown.</p><p>Prices are AWS on-demand list prices from ${AWS_PRICES.checkedOn}. A month is ${usage.hours} hours at normal traffic, with an average response of ${load.responseKb} KB. Not counted: storage, NAT, cross-zone traffic, public IPv4 addresses, taxes and your discounts.</p><p>Price sources: <a href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2</a>, <a href="https://aws.amazon.com/elasticloadbalancing/pricing/">Elastic Load Balancing</a>, <a href="https://aws.amazon.com/global-accelerator/pricing/">Global Accelerator</a>, <a href="https://aws.amazon.com/route53/pricing/">Route 53</a>.</p><p>To run this again or keep tuning, <a href="${escapeHtml(link)}">open both stacks in Loadbeam</a>. Made with engine version ${ENGINE_VERSION}.</p></div></footer></body></html>`;
 }

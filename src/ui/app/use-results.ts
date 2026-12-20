@@ -21,7 +21,7 @@ const REMEMBERED = 150;
 
 export const SIDES = ["today", "proposed"] as const;
 export type Side = (typeof SIDES)[number];
-/** By failure id. Missing until this plan's own answer arrives. */
+/** By failure id. Missing until the answer for that very plan arrives. */
 export type Results = Record<Side, Record<string, Result>>;
 
 const createWorker = () =>
@@ -54,6 +54,8 @@ export interface Simulation {
  */
 export function useResults(
   plan: Plan,
+  /** The plan on screen, which may be an earlier one. */
+  view: Plan,
   failure: string,
   dragging: boolean,
   wantsFix: (result: Result) => boolean,
@@ -77,22 +79,31 @@ export function useResults(
     today: keysFor(plan, "today"),
     proposed: keysFor(plan, "proposed"),
   };
-  // An older result never stands in: it belongs to another stack.
-  const results: Results = { today: {}, proposed: {} };
-  for (const side of SIDES) {
-    for (const [id, key] of Object.entries(keys[side])) {
-      const known = remembered.current.get(key);
-      if (!known) {
-        const rough = quick.current;
-        if (rough?.key === key) results[side][id] = rough.result;
-        continue;
+  const collect = (from: Record<Side, Record<string, string>>): Results => {
+    const results: Results = { today: {}, proposed: {} };
+    for (const side of SIDES) {
+      for (const [id, key] of Object.entries(from[side])) {
+        const known = remembered.current.get(key);
+        if (known) {
+          results[side][id] = known;
+          // Still in use, so it becomes the newest and is not the next to go.
+          remembered.current.delete(key);
+          remembered.current.set(key, known);
+        } else if (quick.current?.key === key) {
+          results[side][id] = quick.current.result;
+        }
       }
-      results[side][id] = known;
-      // Still in use, so it becomes the newest and is not the next to go.
-      remembered.current.delete(key);
-      remembered.current.set(key, known);
     }
-  }
+    return results;
+  };
+  const own = collect(keys);
+  const results =
+    view === plan
+      ? own
+      : collect({
+          today: keysFor(view, "today"),
+          proposed: keysFor(view, "proposed"),
+        });
   const planKey = JSON.stringify(plan);
 
   // planKey stands for the whole plan here, which is a new object each time.

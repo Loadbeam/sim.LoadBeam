@@ -39,6 +39,8 @@ interface Props {
   ended: boolean;
   /** Whether the selected failure has played to its end. */
   finished: boolean;
+  /** Whether the settings have changed since the run on screen. */
+  stale: boolean;
   failure: string;
   label: string;
   load: Load;
@@ -61,7 +63,7 @@ const TABS = ["Attempts", "Events", "Numbers", "Table"] as const;
 const SPEEDS = [1, 2, 4];
 
 export function Deck(props: Props) {
-  const { ran, finished, playback, onRun, error } = props;
+  const { ran, finished, stale, playback, onRun, error } = props;
   const [tab, setTab] = useState<(typeof TABS)[number]>("Attempts");
   useSyncExternalStore(playback.watch, playback.getVersion);
   const { playing, running, speed } = playback;
@@ -71,9 +73,9 @@ export function Deck(props: Props) {
     <footer className="deck">
       <div className="transport">
         <button type="button" className="run" onClick={onRun}>
-          {waiting ? "Running…" : !running ? "Run" : playing ? "Pause" : "Play"}
+          {waiting ? "Running…" : running && playing ? "Pause" : "Run"}
         </button>
-        {!ran && (
+        {!ran && !stale && (
           <button
             type="button"
             aria-label={playing ? "Stop the moving dots" : "Move the dots"}
@@ -150,7 +152,7 @@ export function Deck(props: Props) {
         >
           {tab === "Attempts" && props.attempts.length > 0 ? (
             <Attempts {...props} />
-          ) : !ran ? (
+          ) : !ran && !stale ? (
             <p className="quiet">Press Run to see what happens.</p>
           ) : !finished ? (
             <p className="quiet">This shows when the run ends.</p>
@@ -180,16 +182,20 @@ function Clock({ playback }: { playback: Playback }) {
 }
 
 function Finding(props: Props) {
-  const { ran, finished, attempts, results, verdicts, goal, label } = props;
-  if (!ran) {
-    return attempts.length === 0
-      ? `${label} is up first. Change anything, then press Run.`
-      : "Something changed. Press Run to see the new result.";
+  const { ran, finished, stale, results, verdicts, goal, label } = props;
+  const { playing, running } = props.playback;
+  if (stale) {
+    return "This is still the last run. Press Run to see what your changes do.";
   }
+  if (!ran) return `${label} is up first. Change anything, then press Run.`;
   const result = results.proposed;
   const verdict = verdicts.proposed;
   if (!result || !verdict) return "Running…";
-  if (!finished) return `${label} is playing. The result shows at the end.`;
+  if (!finished) {
+    return running && !playing
+      ? "Paused. Press Run to carry on."
+      : `${label} is playing. The result shows at the end.`;
+  }
   const why = result.failed > 0 ? ` ${reasons(result)}` : "";
   return (
     <>
@@ -210,10 +216,10 @@ function TimelinePlot(props: Props) {
     if (!element) return;
     let palette: Palette = readPalette(element);
     const draw = () => {
-      const { ran, results, ghost, goal } = latest.current;
+      const { ran, stale, results, ghost, goal } = latest.current;
       const lanes = SIDES.map((side) => ({
         name: STACK_NAMES[side],
-        result: ran ? (results[side] ?? null) : null,
+        result: ran || stale ? (results[side] ?? null) : null,
       }));
       const { time, reached } = playback;
       drawTrack(element, palette, { lanes, ghost, goal, time, reached });

@@ -86,13 +86,11 @@ test("the report words every outcome as the cockpit does", () => {
   const { page } = make("first");
   expect(page).toContain("Did not recover");
   expect(page).not.toContain("Never");
-  // Reasons differ by name and by pattern, and the charts have a table.
+  // Reasons differ by name and by pattern.
   for (const name of ["timed out", "connection refused"]) {
     expect(page).toContain(`</svg>${name}</span>`);
   }
   expect(page).toContain('fill="url(#refused)"');
-  expect(page.match(/<tr><th scope="row">[+−]\d+s/g)).toHaveLength(23);
-  expect(page).toMatch(/100% failing\. us-east-1a 0\/s/);
 });
 
 test("23: HTML in text appears as text", () => {

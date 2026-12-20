@@ -208,7 +208,7 @@ failures on two stacks. So they start as soon as something changes, and stay
 hidden until Run is pressed (section 5).
 
 - **While dragging,** only the selected failure on the changed stack reruns, with
-  fewer sampled requests. The diagram follows within 100 ms.
+  fewer sampled requests. Before the first run, the diagram follows within 100 ms.
 - **On release,** every failure reruns at full size, selected one first. The
   scorecard is complete within 2 s on the CI runner.
 - **A newer change cancels older work.** Results never arrive out of order.
@@ -281,16 +281,18 @@ interface says what it read and what it could not, and warns against pasting sta
 files, which can contain secrets.
 
 **Run.** The selected failure plays on both stacks on one clock. No result shows
-before Run, and any change to a stack, the customers or the goal takes it away
-until the next Run. The timeline fills in as the clock moves. When it ends, or is
+before Run. After a change to a stack, the customers or the goal, the last run
+stays on screen where it stopped, marked as the last run, until Run starts a new
+one. One button says Run, or Pause while playing, and Run carries on after a pause
+if nothing changed. The timeline fills in as the clock moves. When it ends, or is
 skipped, one sentence states the finding from the results, never from fixed text,
 and the other failures show theirs.
 
 **Tune.**
 
 1. Settings that can change the selected failure sit above the Proposed diagram.
-   They use vendor names, with a plain explanation and a docs link. The diagram
-   follows as one is dragged (section 4.3). The result waits for Run.
+   They use vendor names, with a plain explanation and a docs link. The result
+   waits for Run.
 2. A dashed outline shows the outage of the run before. A dotted line marks the
    goal.
 3. Every failure is rechecked, so a fix that breaks something else is visible.
@@ -330,7 +332,8 @@ Rules for drawing:
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 
 **Accessibility:** WCAG 2.2 AA, full keyboard use, no meaning carried by colour
-alone, a table for every chart. Under reduced motion, nothing plays by itself.
+alone, a table for every chart in the cockpit. In the report, words beside each
+chart give its outcome. Under reduced motion, nothing plays by itself.
 
 ### 5.1 Examples
 

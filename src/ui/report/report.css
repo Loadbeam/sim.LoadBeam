@@ -506,24 +506,3 @@ footer {
   margin-right: 8px;
   vertical-align: -2px;
 }
-.moments th,
-.shares td {
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.shares {
-  min-width: 960px;
-}
-@media print {
-  .moments,
-  .shares {
-    font-size: 9px;
-  }
-  .moments :is(th, td),
-  .shares :is(th, td) {
-    padding: 3px 8px 3px 0;
-  }
-  .shares {
-    min-width: 0;
-  }
-}

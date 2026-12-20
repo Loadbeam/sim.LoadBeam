@@ -14,6 +14,8 @@ interface Props {
   selected: string;
   /** Whether the run has ended, so that its results may show. */
   ran: boolean;
+  /** Whether the settings have changed since that run. */
+  stale: boolean;
   results: Results;
   verdicts: Record<Side, Record<string, Verdict>>;
   fix: Fix | null | undefined;
@@ -24,14 +26,16 @@ interface Props {
 }
 
 export function FailurePanel(props: Props) {
-  const { selected, ran, results, verdicts, dispatch } = props;
+  const { selected, ran, stale, results, verdicts, dispatch } = props;
   return (
     <section className="failures" aria-label="Failures">
       <h2>Failures</h2>
       <p className="quiet">
-        {ran
-          ? "Pick one to watch."
-          : "Pick one to watch. The results show when the run ends."}
+        {ran && stale
+          ? "From the last run. Press Run to check the new settings."
+          : ran
+            ? "Pick one to watch."
+            : "Pick one to watch. The results show when the run ends."}
       </p>
       <ul>
         {FAILURES.map(({ id, label }) => {
@@ -61,12 +65,18 @@ export function FailurePanel(props: Props) {
                                 : "Goal missed."}
                           </span>
                         </i>
-                        <span>{result ? outcome(result) : "Running…"}</span>
+                        <span>
+                          {result
+                            ? outcome(result)
+                            : stale
+                              ? "Not run"
+                              : "Running…"}
+                        </span>
                       </span>
                     );
                   })}
               </button>
-              {missed && id === selected && <Suggestion {...props} />}
+              {missed && !stale && id === selected && <Suggestion {...props} />}
             </li>
           );
         })}
