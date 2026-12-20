@@ -223,8 +223,22 @@
     height: 200px;
   }
 
+  .large .flow {
+    height: 440px;
+  }
+
   .pane {
     padding-inline: 14px;
+  }
+
+  /* Leaves room for the button beside the state. */
+  .pane .summary {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .pane .tuning {
+    order: 2;
   }
 
   .deck {
@@ -235,7 +249,7 @@
     padding: 7px 14px;
   }
 
-  .transport p {
+  .transport p:not(.scale) {
     display: none;
   }
 

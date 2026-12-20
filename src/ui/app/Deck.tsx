@@ -8,7 +8,7 @@ import {
 import type { Verdict } from "../../engine/goal.ts";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { OWN, type Own, playsAs } from "../../scenarios/own.ts";
+import { OWN, type Own, ownOf, playsAs } from "../../scenarios/own.ts";
 import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
@@ -58,6 +58,8 @@ interface Props {
   current: number | null;
   scoreOf: (attempt: Attempt) => Score | null;
   costOf: (attempt: Attempt) => number;
+  /** Requests a second that one dot stands for. */
+  perDot: number;
   error: string | null;
   playback: Playback;
   onRun: () => void;
@@ -117,6 +119,10 @@ export function Deck(props: Props) {
         </button>
         <Clock playback={playback} />
         <p className="quiet">{props.label}</p>
+        <p className="scale quiet">
+          One dot is {props.perDot}{" "}
+          {props.perDot === 1 ? "request" : "requests"} a second
+        </p>
       </div>
       <div className="timeline">
         <TimelinePlot {...props} />
@@ -229,9 +235,13 @@ function TimelinePlot(props: Props) {
       const { ran, stale, results, ghost, goal, failure, own } = latest.current;
       const marks =
         failure === OWN
-          ? (own?.breaks ?? [])
-              .flatMap(({ at, until }) => [at, until ?? at])
-              .map((at) => at - FAILS_AT)
+          ? [
+              ...(own?.breaks ?? []).flatMap(({ at, until }) => [
+                at,
+                until ?? at,
+              ]),
+              ...(own?.hits ?? []).map(({ at }) => at),
+            ].map((at) => at - FAILS_AT)
           : [];
       const lanes = SIDES.map((side) => ({
         name: STACK_NAMES[side],
@@ -343,7 +353,11 @@ function Events({ results, stacks, playback, failure, own }: Props) {
   return SIDES.map((side) => {
     const result = results[side];
     const events = result
-      ? stories(result, stacks[side], failure === OWN ? own : null)
+      ? stories(
+          result,
+          stacks[side],
+          failure === OWN && own ? ownOf(own, side) : null,
+        )
       : [];
     return (
       <div key={side} className="events">

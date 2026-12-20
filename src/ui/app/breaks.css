@@ -3,11 +3,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  padding: 0 6px;
   color: var(--ink);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1;
   text-align: right;
 }
 
@@ -30,10 +26,22 @@
   pointer-events: none;
 }
 
+/* Covers the zone's letter and count, which it stands in for. */
 .breaks span {
-  padding: 1px 4px;
+  display: inline-block;
+  width: 52px;
+  padding: 10px 0;
   background: var(--ground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   opacity: 0;
+}
+
+.breaks .region span {
+  width: auto;
+  padding: 1px 6px;
 }
 
 .breaks button:hover span,
@@ -42,9 +50,9 @@
   opacity: 1;
 }
 
-/* No room beside the region's name. The outline still shows its state. */
+/* No room beside the name. The outline still shows its state. */
 @media (max-width: 600px) {
-  .breaks .region span {
+  .breaks span {
     display: none;
   }
 }

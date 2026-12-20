@@ -152,15 +152,13 @@ h3 span {
 }
 .dot {
   fill: none;
-  stroke-width: 2;
   stroke-linecap: round;
-  stroke-dasharray: 1.5 17;
   stroke-dashoffset: var(--o);
-  animation: go 5s linear infinite;
+  animation: go var(--t) linear infinite;
 }
 @keyframes go {
   to {
-    stroke-dashoffset: calc(var(--o) - 222px);
+    stroke-dashoffset: var(--e);
   }
 }
 .still {

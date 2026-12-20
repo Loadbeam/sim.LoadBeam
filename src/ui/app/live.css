@@ -4,6 +4,26 @@
   overflow-y: auto;
 }
 
+.live[data-large="today"] {
+  grid-template-rows: minmax(min-content, 1fr) auto;
+}
+
+.live[data-large="proposed"] {
+  grid-template-rows: auto minmax(min-content, 1fr);
+}
+
+.cockpit .resize {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.pane.strip {
+  background: var(--empty);
+}
+
 .pane {
   display: grid;
   grid-template-rows: auto minmax(min-content, 1fr);

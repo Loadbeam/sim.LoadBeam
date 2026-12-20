@@ -42,6 +42,7 @@ import {
   type State,
 } from "./state.ts";
 import { Tuning } from "./Tuning.tsx";
+import { dotFor } from "./traffic.ts";
 import { keysFor, SIDES, type Side, useResults } from "./use-results.ts";
 import { dollars, sequence } from "./words.ts";
 
@@ -83,6 +84,8 @@ export function App() {
   const [state, dispatch] = useReducer(reduce, arrival.state);
   const [notice, setNotice] = useState(arrival.notice);
   const [finishing, setFinishing] = useState(false);
+  /** The stack that takes most of the room, or null for half each. */
+  const [large, setLarge] = useState<Side | null>(null);
   const [playback] = useState(() => new Playback());
   const { plan, failure, ticked, ran, dragFrom } = state;
   const { attempts, current, panel, shown } = state;
@@ -247,6 +250,16 @@ export function App() {
       : "";
   const peak = normalRate(load) * load.peak * (under === "surge" ? SURGE : 1);
 
+  const perDot = dotFor(peak);
+  const onStage = useMemo(
+    () =>
+      shown && {
+        today: ownOnScreen(playing, view, "today"),
+        proposed: ownOnScreen(playing, view, "proposed"),
+      },
+    [shown, playing, view],
+  );
+
   return (
     <>
       <header className="bar">
@@ -332,7 +345,11 @@ export function App() {
       </nav>
       <main data-panel={panel}>
         <StackPanel plan={plan} dispatch={dispatch} />
-        <section className="live" aria-label="Live traffic">
+        <section
+          className="live"
+          data-large={large ?? undefined}
+          aria-label="Live traffic"
+        >
           {SIDES.map((side) => (
             <LivePane
               key={side}
@@ -346,11 +363,21 @@ export function App() {
               ran={shown !== null}
               stale={stale}
               peak={peak}
-              now={ran ? ownOnScreen(playing, view) : null}
+              shown={onStage?.[side] ?? null}
+              now={ran ? (onStage?.[side] ?? null) : null}
               next={plan.own}
               onBreak={(region, zone, time) =>
                 dispatch({ do: "break", region, zone, time })
               }
+              onAct={(place, deed, time) =>
+                dispatch({ do: "act", hit: { ...place, side, deed }, time })
+              }
+              side={side}
+              perDot={perDot}
+              size={
+                large === null ? "half" : large === side ? "large" : "strip"
+              }
+              onResize={() => setLarge(large === side ? null : side)}
               playback={playback}
             >
               {side === "proposed" && (
@@ -386,6 +413,7 @@ export function App() {
         stale={stale}
         failure={playing}
         label={label}
+        perDot={perDot}
         progress={progress}
         nothing={!ran && ticked.length === 0}
         own={view.own}

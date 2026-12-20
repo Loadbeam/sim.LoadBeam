@@ -1,10 +1,10 @@
-import { type RefObject, useCallback, useSyncExternalStore } from "react";
-import { STAYS_RECOVERED_FOR } from "../../engine/measure.ts";
+import type { RefObject } from "react";
 import type { Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
 import { isDown, type Own, placeName } from "../../scenarios/own.ts";
-import { LAST } from "./draw-track.ts";
+import { ZONE_LETTERS } from "../../scenarios/places.ts";
 import type { Playback } from "./playback.ts";
+import { moment, useFrame } from "./use-frame.ts";
 
 export type OnBreak = (
   region: string,
@@ -33,30 +33,14 @@ export function Breaks({ list, stack, now, next, playback, onBreak }: Props) {
     { region, zone: null },
     ...zones.map((_, zone) => ({ region, zone })),
   ]);
-  const watch = useCallback(
-    (changed: () => void) => {
-      const stopFrames = playback.onFrame(changed);
-      const stopChanges = playback.watch(changed);
-      return () => {
-        stopFrames();
-        stopChanges();
-      };
-    },
-    [playback],
-  );
-  // As text, so that a frame in which nothing changed renders nothing.
-  const state = useSyncExternalStore(watch, () => {
-    const { running, time } = playback;
-    const live = now !== null && running && time < LAST;
+  const state = useFrame(playback, () => {
+    const when = moment(playback, now !== null);
     const down = places.map(({ region, zone }) =>
-      live
-        ? isDown(now, region, zone, time + FAILS_AT)
+      when !== "next" && now
+        ? isDown(now, region, zone, playback.time + FAILS_AT)
         : next !== null && isDown(next, region, zone, FAILS_AT),
     );
-    // Nothing can break before the failure does, or so late that the run is over
-    // before it can show a recovery.
-    const shut = time < 0 || time > LAST - STAYS_RECOVERED_FOR;
-    return `${live ? (shut ? "shut" : "live") : "next"} ${down.map(Number).join("")}`;
+    return `${when} ${down.map(Number).join("")}`;
   });
   const [when, down = ""] = state.split(" ");
   const live = when !== "next";
@@ -79,7 +63,10 @@ export function Breaks({ list, stack, now, next, playback, onBreak }: Props) {
             }
             onClick={() => onBreak(region, zone, live ? playback.time : null)}
           >
-            <span>{isOff ? (live ? "Down" : "Next run") : "Break"}</span>
+            <span>
+              {zone !== null && `${ZONE_LETTERS[zone]} `}
+              {isOff ? (live ? "Down" : "Next") : "Break"}
+            </span>
           </button>
         );
       })}

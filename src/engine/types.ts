@@ -19,7 +19,13 @@ export interface ClientGroup {
 }
 
 export type Failure =
-  Crash | SlowTargets | ZoneLoss | RegionLoss | Surge | CertificateExpiry;
+  | Crash
+  | SlowTargets
+  | Drain
+  | ZoneLoss
+  | RegionLoss
+  | Surge
+  | CertificateExpiry;
 
 interface Outage {
   at: number;
@@ -39,6 +45,15 @@ export interface SlowTargets extends Outage {
   kind: "slow";
   targets: readonly number[];
   factor: number;
+}
+
+/**
+ * The targets leave the target group: no new requests, while open ones finish.
+ * When it ends they register again, which takes one passed health check.
+ */
+export interface Drain extends Outage {
+  kind: "drain";
+  targets: readonly number[];
 }
 
 /** Every target in the zone and its load balancer node stop answering. */
@@ -164,6 +179,8 @@ export interface TimelineEvent {
     | "probeFailed"
     | "targetRemoved"
     | "targetReturned"
+    | "targetDeregistered"
+    | "targetRegistered"
     | "routingFailoverEntered"
     | "failOpenEntered"
     | "recordWithdrawn"

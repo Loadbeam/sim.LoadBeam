@@ -112,4 +112,28 @@ export const ALB_BEHAVIOUR: readonly Behaviour[] = [
     source: NODE_CHECKS,
     checkedOn,
   },
+  {
+    rule: "A target that was just registered serves after one passed check.",
+    label: "documented",
+    source: HEALTH_CHECKS,
+    checkedOn: "2026-12-20",
+  },
+  {
+    rule: "A drained target gets nothing new and finishes what it has, however long that takes. AWS cuts it off after the deregistration delay, 300 s by default.",
+    label: "approximated",
+    source: HEALTH_CHECKS,
+    checkedOn: "2026-12-20",
+  },
+  {
+    rule: "A stopped or terminated target is found by health checks. AWS marks such an instance by itself, but does not say how soon.",
+    label: "approximated",
+    source: HEALTH_CHECKS,
+    checkedOn: "2026-12-20",
+  },
+  {
+    rule: "A target that was put back and fails its first check needs the usual number of passes.",
+    label: "approximated",
+    source: HEALTH_CHECKS,
+    checkedOn: "2026-12-20",
+  },
 ];

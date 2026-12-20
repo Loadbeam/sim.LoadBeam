@@ -51,7 +51,7 @@ An engineer who has never seen the site can, without reading docs:
 
 **Not in v0.1:** compute and storage behaviour, anything outside AWS, security groups, attacks, WAF, retries,
 multi-cloud, hybrid, drag-and-drop topologies, Terraform export,
-discounts and savings plans, connection draining, saved accounts. Section 11 says when most of these arrive.
+discounts and savings plans, deregistration delay, saved accounts. Section 11 says when most of these arrive.
 
 Regional topologies (single-AZ, multi-AZ) have no global layer. Multi-region
 uses Route 53. Global anycast uses Global Accelerator.
@@ -190,6 +190,8 @@ dependencies. It runs in a Web Worker.
 | Service time | Log-normal, set by median and p99 |
 | Crash | Connections fail immediately or hang until timeout, selectable |
 | Slow target | Service time multiplied by a factor |
+| Drained target | Gets nothing new and finishes what it has. Put back, it needs one passed health check |
+| Stopped target | Connections to it time out, until it is started and healthy again. The load balancer finds out from its health checks |
 | AZ / region loss | All targets and load balancer nodes there stop responding |
 | Failure window | Every failure has a start and an optional end, so recovery is simulated too |
 | Health probe | Occupies the same queue as real traffic, so overload can fail probes |
@@ -246,7 +248,7 @@ every link in the topology and for every client and target row.
 The engine emits a structured event for every decision that changes routing:
 probe failed, target removed, target returned, record withdrawn, record restored,
 routing failover entered, fail-open entered, endpoint unhealthy, endpoint healthy,
-capacity exceeded. Each names its target, the setting responsible and its value. The UI writes sentences from these events and never
+capacity exceeded, target deregistered, target registered. Each names its target, the setting responsible and its value. The UI writes sentences from these events and never
 infers a cause on its own.
 
 ## 5. Interface
@@ -308,8 +310,15 @@ skipped, one sentence states the finding from the results, never from fixed text
    moment with the change. Otherwise it waits for Run. What was broken by hand
    joins the list of failures, the attempt, the share link and the report. When
    several things fail, recovery is the longest of their recoveries. The last 30 s
-   are closed to clicks, because a run could not show a recovery from them. Single
-   targets are too small to click, so they have failures in the list.
+   are closed to clicks, because a run could not show a recovery from them.
+7. Clicking a target opens a menu beside it: restart, shut down, terminate, drain,
+   slow down, and what undoes each. Draining goes together with any of the others.
+   It touches that target in that stack only.
+   Starting takes 60 s, and then the target has to pass its health checks.
+   Terminated targets stay gone. Targets shorter than 24 px have no name and no
+   menu, and then clicking anywhere on a zone breaks the zone.
+8. Either stack expands to take most of the height. The other one shrinks to a strip
+   that still shows its name, size and state.
 
 **Finish.** A summary lists what to change, what still misses, and the monthly
 cost of both stacks. It copies a share link and downloads a report.
@@ -330,7 +339,12 @@ documented by AWS, so check them before each release.
 
 Rules for drawing:
 
-- Ribbon width is requests per second and colour is the outcome.
+- Ribbon width is requests per second and colour is the outcome. A ribbon runs to
+  every target, and gets thinner as there are more of them.
+- One dot stands for a fixed number of requests a second, written below the clock.
+  Dots run from the client to the target, and there are more of them when there are
+  more requests. Above 14,000 requests a second each one stands for more.
+- Each target shows its load, or why it is not serving.
 - Only components in the traffic path are drawn in it. Global Accelerator is;
   Route 53 is not, because it only answers lookups.
 - Failure is the only loud colour. Failure reasons also differ by pattern and

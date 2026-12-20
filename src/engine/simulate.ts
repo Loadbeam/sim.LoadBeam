@@ -5,6 +5,7 @@ import { push } from "./heap.ts";
 import {
   type Checker,
   createRegions,
+  drain,
   judge,
   type Node,
   pickTarget,
@@ -97,6 +98,7 @@ export function simulate(
     switch (failure.kind) {
       case "crash":
       case "slow":
+      case "drain":
         return failure.targets.includes(target);
       case "zoneLoss":
         return lostNodes(failure).some((node) => node.own.includes(target));
@@ -192,6 +194,22 @@ export function simulate(
     }
   }
 
+  for (const failure of failures) {
+    if (failure.kind !== "drain") continue;
+    const set = (active: boolean) => (now: number) => {
+      for (const index of failure.targets) {
+        const region = regions.find((one) =>
+          one.targets.includes(index),
+        ) as RegionState;
+        const before = region.healthy;
+        drain(region, index, active, loadBalancer, now, events);
+        if (region.healthy !== before) updateAccelerator(now, region);
+      }
+    };
+    agenda.add(failure.at, set(true));
+    if (failure.until !== undefined) agenda.add(failure.until, set(false));
+  }
+
   /** Runs `check` at a steady interval from a random start. */
   function repeat(interval: number, random: Stream, check: Action): void {
     const run: Action = (now) => {
@@ -217,20 +235,19 @@ export function simulate(
   function updateAccelerator(now: number, region: RegionState): void {
     if (global?.type !== "GlobalAccelerator") return;
     const { returnDelay } = global;
+    const { because } = region;
     const settle = (at: number) => {
       const up = region.healthy;
       // The region failed again in the meantime, so a later call decides.
       if (up && at < (healthySince[region.id] as number) + returnDelay) return;
       if (!globalRouting.set(region.id, up)) return;
-      const setting = up ? "HealthyThresholdCount" : "UnhealthyThresholdCount";
       events.push({
         at,
         kind: up ? "endpointHealthy" : "endpointUnhealthy",
         region: region.id,
         node: null,
         target: null,
-        setting,
-        value: healthCheck[setting],
+        ...because,
       });
     };
     if (region.healthy) {
@@ -248,6 +265,8 @@ export function simulate(
     index: number,
     serviceTime: number,
   ): void {
+    // It is not in the target group, so nothing checks it.
+    if (checker.region.drained.has(index)) return;
     const target = targets[index] as Target;
     const limit = now + healthCheck.HealthCheckTimeoutSeconds;
     const hold = serviceTime * probeHold;
@@ -288,7 +307,9 @@ export function simulate(
         const time = probeMs() / 1000;
         let end = now + global.connectTimeout;
         let passed = false;
-        if (!node.down) {
+        if (node.routable.length === 0) {
+          end = now;
+        } else if (!node.down) {
           const index = pickTarget(node, algorithm, now, probes);
           const target = targets[index] as Target;
           const answerBy = now + responseTimeout;
@@ -349,12 +370,18 @@ export function simulate(
     const first = (step * groupCount + group) * nodeCount + node.id;
     toNodes.sent[first] = (toNodes.sent[first] as number) + 1;
 
-    if (node.down || !certificateValid) {
+    const empty = node.routable.length === 0;
+    if (node.down || !certificateValid || empty) {
       // Nothing behind the node sees this request.
       const at = step * nodeCount + node.id;
       stopped[at] = (stopped[at] as number) + 1;
       toNodes.failed[first] = (toNodes.failed[first] as number) + 1;
-      const steps = failedPerStep[node.down ? "timedOut" : "certificate"];
+      const reason = node.down
+        ? "timedOut"
+        : certificateValid
+          ? "refused"
+          : "certificate";
+      const steps = failedPerStep[reason];
       steps[step] = (steps[step] as number) + 1;
       return;
     }

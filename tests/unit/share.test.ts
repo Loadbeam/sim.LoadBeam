@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 import { ENGINE_VERSION } from "../../src/engine/version.ts";
 import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
+import { FAILURES } from "../../src/scenarios/failures.ts";
 import { changes } from "../../src/scenarios/fixes.ts";
 import { MOST_BREAKS, OWN } from "../../src/scenarios/own.ts";
-import { REGION_IDS } from "../../src/scenarios/places.ts";
+import { LOCATION_IDS, REGION_IDS } from "../../src/scenarios/places.ts";
 import { buildStack, change, changeFor } from "../../src/scenarios/setup.ts";
 import {
   BadLink,
@@ -95,10 +96,44 @@ test("a link carries what was broken by hand", () => {
     at: 60.5 + i * 10,
     until: 65.5 + i * 10,
   }));
-  const own = { base: "surge", breaks };
+  const own = { base: "surge", breaks, hits: [] };
   const link = encodeLink(shared({ own, tests: ["region", OWN] }));
   expect(link.length).toBeLessThan(4096);
   expect(decodeLink(link)).toMatchObject({ own, tests: ["region", OWN] });
+});
+
+const ACTION = ["today", "us-east-1", 0, 1, "stop", 80];
+const hitsLink = (...hits: unknown[]) =>
+  linkOf(full({ own: { base: null, breaks: [], hits } }));
+/** The same action with one part of it replaced. */
+const odd = (i: number, part: string | number) =>
+  hitsLink(ACTION.with(i, part));
+
+test("a link has room for the most that can be done", () => {
+  const hits = Array.from({ length: MOST_BREAKS }, (_, i) => ({
+    side: "proposed" as const,
+    region: "ap-southeast-2",
+    zone: 2,
+    target: i,
+    deed: "terminate" as const,
+    at: 100.1 + i,
+  }));
+  const own = { base: "surge", breaks: [], hits };
+  const busy = change(today, {
+    region: "ap-southeast-2",
+    second: "ap-northeast-1",
+  });
+  const customers = LOCATION_IDS.toSorted((a, b) => b.length - a.length)
+    .slice(0, 5)
+    .map((location) => ({ location, rate: 100_000 }));
+  const link = encodeLink({
+    ...shared({ own, tests: [...FAILURES.map(({ id }) => id), OWN] }),
+    today: busy,
+    proposed: busy,
+    load: { ...DEFAULT_LOAD, customers },
+  });
+  expect(link.length).toBeLessThan(4096);
+  expect(decodeLink(link)?.own).toEqual(own);
 });
 
 const [customer] = DEFAULT_LOAD.customers;
@@ -134,7 +169,11 @@ test.each<[string, string, string]>([
     linkOf(full({ today: { ...today, zones: "2" } })),
     "the link.today.zones must be a number",
   ],
-  ["a break that ends first", ownLink({ until: 60 }), "fail one after another"],
+  [
+    "a break that ends first",
+    ownLink({ until: 60 }),
+    "happen one after another",
+  ],
   ["a break before the run", ownLink({ at: -1 }), "a number from 60 to 330"],
   [
     "a break of nowhere",
@@ -144,7 +183,26 @@ test.each<[string, string, string]>([
   [
     "two breaks at once",
     linkOf(full({ own: { base: null, breaks: [broken, broken] } })),
-    "fail one after another",
+    "happen one after another",
+  ],
+  ["an unknown action", odd(4, "<script>"), "must be one of restart"],
+  ["an action on no target", odd(3, 99), "must be a number from 0 to"],
+  ["an action too late to recover", odd(5, 331), "a number from 60 to 330"],
+  ["an action with more to it", hitsLink([...ACTION, 1]), "a list of actions"],
+  [
+    "actions out of order",
+    hitsLink(ACTION, ACTION.with(5, 70)),
+    "happen one after another",
+  ],
+  [
+    "an action on a terminated target",
+    hitsLink(ACTION.with(4, "terminate"), ACTION.with(5, 90)),
+    "happen one after another",
+  ],
+  [
+    "too many actions",
+    hitsLink(...Array(MOST_BREAKS + 1).fill(ACTION)),
+    `a list of up to ${MOST_BREAKS}`,
   ],
   [
     "a test of breaks that are missing",

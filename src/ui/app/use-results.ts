@@ -3,7 +3,7 @@ import type { Goal } from "../../engine/goal.ts";
 import { SAMPLE_LIMIT } from "../../engine/simulate.ts";
 import type { Result, Scenario, Stack } from "../../engine/types.ts";
 import type { Fix } from "../../scenarios/fixes.ts";
-import { listed, OWN, type Own } from "../../scenarios/own.ts";
+import { listed, OWN, type Own, ownOf } from "../../scenarios/own.ts";
 import { spareRegion } from "../../scenarios/places.ts";
 import {
   buildScenario,
@@ -37,8 +37,9 @@ const keyOf = (
 export function keysFor(plan: Plan, side: Side): Record<string, string> {
   const stack = buildStack(plan[side]);
   const scenario = buildScenario(plan.load);
+  const own = plan.own && ownOf(plan.own, side);
   return Object.fromEntries(
-    listed(plan.own).map((id) => [id, keyOf(stack, scenario, id, plan.own)]),
+    listed(plan.own).map((id) => [id, keyOf(stack, scenario, id, own)]),
   );
 }
 
@@ -130,7 +131,7 @@ export function useResults(
       stack: buildStack(plan[side]),
       scenario,
       failure: id,
-      own: plan.own,
+      own: plan.own && ownOf(plan.own, side),
       sampleLimit,
     });
 
@@ -185,7 +186,7 @@ export function useResults(
           stack: buildStack(setup),
           scenario: buildScenario(plan.load),
           failure,
-          own: plan.own,
+          own: plan.own && ownOf(plan.own, "proposed"),
           instanceType: setup.instanceType,
           goal: plan.goal,
           usage: buildUsage(plan.load),

@@ -1,14 +1,18 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import type { Own } from "../../scenarios/own.ts";
+import { type Own, targetsOf } from "../../scenarios/own.ts";
 import type { Load } from "../../scenarios/setup.ts";
+import type { Deed, Place } from "../../scenarios/targets.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { Breaks, type OnBreak } from "./Breaks.tsx";
-import { drawFlow, heightFor } from "./draw-flow.ts";
+import { drawFlow, heightFor, type Spot } from "./draw-flow.ts";
+import { notesAt } from "./notes.ts";
 import type { Playback } from "./playback.ts";
+import { Targets } from "./Targets.tsx";
 import { clientsAt, ratesAt, trafficAt } from "./traffic.ts";
+import type { Side } from "./use-results.ts";
 import { percent } from "./words.ts";
 
 interface Props {
@@ -29,8 +33,29 @@ interface Props {
   now: Own | null;
   next: Own | null;
   onBreak: OnBreak;
+  /** What was broken by hand in the run on screen, whether it can change or not. */
+  shown: Own | null;
+  onAct: (place: Place, deed: Deed, time: number | null) => void;
+  side: Side;
+  perDot: number;
+  /** The other stack may have taken most of the room. */
+  size: "half" | "large" | "strip";
+  onResize: () => void;
   playback: Playback;
   children?: ReactNode;
+}
+
+const NOTHING: Own = { base: null, breaks: [], hits: [] };
+
+/** Moves buttons onto what the diagram shows there. */
+function put(list: HTMLElement | null, spots: readonly Spot[]): void {
+  spots.forEach(({ left, top, width, height }, i) => {
+    const button = list?.children[i];
+    if (!(button instanceof HTMLElement)) return;
+    button.style.transform = `translate(${left}px, ${top}px)`;
+    button.style.width = `${width}px`;
+    button.style.height = `${height}px`;
+  });
 }
 
 /** Fewer failures than this are noise. */
@@ -40,9 +65,21 @@ export function LivePane(props: Props) {
   const { name, summary, playback, children } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const breaks = useRef<HTMLDivElement>(null);
+  const buttons = useRef<HTMLDivElement>(null);
+  /** Whether targets are tall enough to click, which the diagram decides. */
+  const [roomy, setRoomy] = useState(false);
   const status = useRef<HTMLSpanElement>(null);
-  const latest = useRef(props);
-  latest.current = props;
+  const { stack, side, size } = props;
+  const subjects = useMemo(
+    () => targetsOf(props.shown ?? NOTHING, stack, side),
+    [props.shown, stack, side],
+  );
+  const planned = useMemo(
+    () => targetsOf(props.next ?? NOTHING, stack, side),
+    [props.next, stack, side],
+  );
+  const latest = useRef({ ...props, subjects });
+  latest.current = { ...props, subjects };
   /** Set by each render, because settings can change the description too. */
   const outdated = useRef(true);
 
@@ -65,21 +102,32 @@ export function LivePane(props: Props) {
       const rates = ratesAt(load, failure, time);
       const traffic = trafficAt(result, stack, time, rates);
       if (!ran) {
-        for (const flow of [...traffic.toRegion, ...traffic.toZone].flat()) {
+        for (const flow of [
+          ...traffic.toRegion.flat(),
+          ...traffic.toTarget.flat(2),
+        ]) {
           flow.failed = 0;
         }
         traffic.total.failed = 0;
       }
       const clients = clientsAt(load, failure, time);
-      const scene = { traffic, stack, clients, capacity, peak };
-      const spots = drawFlow(element, palette, scene, playback.travel);
-      spots.forEach(({ left, top, width, height }, i) => {
-        const button = breaks.current?.children[i];
-        if (!(button instanceof HTMLElement)) return;
-        button.style.transform = `translate(${left}px, ${top}px)`;
-        button.style.width = `${width}px`;
-        button.style.height = `${height}px`;
-      });
+      const { perDot } = latest.current;
+      const notes = notesAt(latest.current.subjects, result, traffic, time);
+      const scene = {
+        traffic,
+        stack,
+        notes,
+        clients,
+        capacity,
+        peak,
+        perDot,
+      };
+      const layout = drawFlow(element, palette, scene, playback.travel);
+      if (layout) {
+        setRoomy(layout.targets.length > 0);
+        put(breaks.current, layout.places);
+        put(buttons.current, layout.targets);
+      }
 
       const { sent, failed } = traffic.total;
       const share = sent > 0 ? failed / sent : 0;
@@ -128,14 +176,24 @@ export function LivePane(props: Props) {
   });
 
   return (
-    <div className="pane">
+    <div className={`pane ${size}`}>
       <header>
         <h2>{name}</h2>
-        <span className="quiet">{summary}</span>
+        <span className="summary quiet">{summary}</span>
         <span ref={status} className="status" />
-        {children}
+        <button type="button" className="resize" onClick={props.onResize}>
+          {size === "large" ? "Show both" : "Expand"}
+          <span className="hidden">
+            {size === "large" ? " stacks" : ` ${name}`}
+          </span>
+        </button>
+        {size !== "strip" && children}
       </header>
-      <div className="flow" style={{ minHeight: heightFor(props.stack) }}>
+      <div
+        className="flow"
+        hidden={size === "strip"}
+        style={{ minHeight: heightFor(stack, size === "large") }}
+      >
         <canvas ref={canvas} role="img" aria-label={`${name}, loading`} />
         <Breaks
           list={breaks}
@@ -145,6 +203,18 @@ export function LivePane(props: Props) {
           playback={playback}
           onBreak={props.onBreak}
         />
+        {roomy && (
+          <Targets
+            list={buttons}
+            stackName={name}
+            now={props.now && subjects}
+            next={planned}
+            shown={props.shown}
+            planned={props.next}
+            playback={playback}
+            onAct={props.onAct}
+          />
+        )}
       </div>
     </div>
   );

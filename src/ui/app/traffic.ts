@@ -15,8 +15,8 @@ export interface Flow {
 export interface Traffic {
   /** From each client group to each region. */
   toRegion: Flow[][];
-  /** From each region's load balancer to each of its zones. */
-  toZone: Flow[][];
+  /** From each region's load balancer to each target, zone by zone. */
+  toTarget: Flow[][][];
   total: Flow;
 }
 
@@ -37,6 +37,7 @@ const VISIBLE = new Set<TimelineEvent["kind"]>([
   "failOpenEntered",
   "targetRemoved",
   "targetReturned",
+  "targetDeregistered",
 ]);
 const breaks = new WeakMap<Result, number[]>();
 
@@ -88,16 +89,15 @@ export function trafficAt(
   const regionOfNode = stack.regions.flatMap(({ zones }, region) =>
     zones.map(() => region),
   );
-  const placeOfTarget = stack.regions.flatMap(({ zones }, region) =>
-    zones.flatMap((zone, i) =>
-      Array.from({ length: zone.targets }, () => [region, i] as const),
-    ),
-  );
   const empty = (): Flow => ({ sent: 0, failed: 0 });
   const toRegion = Array.from({ length: clients.from }, () =>
     stack.regions.map(empty),
   );
-  const toZone = stack.regions.map(({ zones }) => zones.map(empty));
+  const toTarget = stack.regions.map(({ zones }) =>
+    zones.map((zone) => Array.from({ length: zone.targets }, empty)),
+  );
+  // In the order the engine numbers them.
+  const eachTarget = toTarget.flat(2);
   const add = (
     flow: Flow | undefined,
     link: typeof clients,
@@ -120,10 +120,11 @@ export function trafficAt(
     }
     const b = at * targets.from * targets.to;
     for (let i = 0; i < targets.from * targets.to; i++) {
-      const [region, zone] = placeOfTarget[i % targets.to] ?? [0, 0];
-      add(toZone[region]?.[zone], targets, b + i, weight);
+      add(eachTarget[i % targets.to], targets, b + i, weight);
     }
   }
+
+  for (const own of toTarget.flat()) evenOut(own);
 
   // Up to here these are weighted counts of a sample. Now they become shares of
   // what each group really sends.
@@ -140,10 +141,11 @@ export function trafficAt(
     for (const flow of row)
       scale(flow, all > 0 ? (rates[group] ?? 0) / all : 0);
   });
-  toZone.forEach((zones, region) => {
+  toTarget.forEach((zones, region) => {
     const into = sum(toRegion.flatMap((row) => row[region] ?? []));
     const before = seen[region] ?? 0;
-    for (const flow of zones) scale(flow, before > 0 ? into / before : 0);
+    for (const flow of zones.flat())
+      scale(flow, before > 0 ? into / before : 0);
   });
   const total = toRegion.flat().reduce(
     (all, flow) => ({
@@ -152,7 +154,30 @@ export function trafficAt(
     }),
     empty(),
   );
-  return { toRegion, toZone, total };
+  return { toRegion, toTarget, total };
+}
+
+/**
+ * One target serves too few requests for its count to hold still. Targets that
+ * differ by no more than chance would explain are drawn alike.
+ */
+function evenOut(flows: Flow[]): void {
+  const near = (count: number, middle: number) =>
+    Math.abs(count - middle) <= 4 * Math.sqrt(Math.max(1, middle));
+  let rest = flows
+    .filter(({ sent }) => sent > 0)
+    .sort((a, b) => a.failed - b.failed || a.sent - b.sent);
+  while (rest.length > 0) {
+    const { sent = 0, failed = 0 } = rest[Math.floor(rest.length / 2)] ?? {};
+    const isAlike = (flow: Flow) =>
+      near(flow.sent, sent) && near(flow.failed, failed);
+    const alike = rest.filter(isAlike);
+    rest = rest.filter((flow) => !isAlike(flow));
+    const mean = (key: keyof Flow) =>
+      alike.reduce((sum, flow) => sum + flow[key], 0) / alike.length;
+    const even = { sent: mean("sent"), failed: mean("failed") };
+    for (const flow of alike) Object.assign(flow, even);
+  }
 }
 
 const TABLE_STEP = 15;
@@ -169,11 +194,12 @@ export function describeTraffic(
   time: number,
   rates: readonly number[],
 ): string {
-  const { total, toZone } = trafficAt(result, stack, time, rates);
+  const { total, toTarget } = trafficAt(result, stack, time, rates);
   const failing = percent(total.sent > 0 ? total.failed / total.sent : 0);
-  const zones = toZone.flatMap((flows, region) =>
-    flows.map(({ sent }, i) => {
+  const zones = toTarget.flatMap((flows, region) =>
+    flows.map((own, i) => {
       const name = stack.regions[region]?.zones[i]?.name ?? "";
+      const sent = own.reduce((sum, flow) => sum + flow.sent, 0);
       return `${name} ${Math.round(sent)}/s`;
     }),
   );
@@ -185,6 +211,18 @@ export function ratesAt(load: Load, failure: string, time: number): number[] {
   const times = failure === "surge" && time >= FAILS_AT ? SURGE : 1;
   return load.customers.map(({ rate }) => rate * load.peak * times);
 }
+
+/** Round numbers of requests that one dot can stand for. */
+const ROUND = [1, 5, 10, 20, 50, 100, 200, 500, 1000];
+/** More dots than this in one column run together. */
+const MOST_DOTS = 2800;
+
+/** How many requests a second one dot stands for, given the most there are. */
+export const dotFor = (peak: number): number =>
+  peak < 300
+    ? 1
+    : (ROUND.find((each) => each >= 5 && peak / each <= MOST_DOTS) ??
+      Math.ceil(peak / MOST_DOTS));
 
 export interface Client {
   name: string;

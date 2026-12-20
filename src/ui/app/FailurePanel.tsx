@@ -46,7 +46,7 @@ export function FailurePanel(props: Props) {
       <p className="quiet">
         {stale
           ? "From the last run. Press Run to test the new settings."
-          : "Tick what to test, or click a zone or region in the diagram to break it. Run plays them one after another."}
+          : "Tick what to test, or click a target, zone or region in the diagram. Run plays them one after another."}
       </p>
       <label className="tick all">
         <input
