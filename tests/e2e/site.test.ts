@@ -139,7 +139,7 @@ test("a region stays down until the visitor brings it back", async ({
 
 test("visitors can kill a region and bring it back", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.getByRole("button", { name: "Kill us-east-1" }).click();
   await expect(page.getByText("us-east-1 is down")).toBeVisible();
   await page.getByRole("button", { name: "Bring us-east-1 back" }).click();
@@ -156,19 +156,55 @@ test("the outage shrinks from the keyboard", async ({ page }) => {
   await expect(page.getByText("40 s less")).toBeVisible();
 });
 
-test("the cockpit picture loads", async ({ page }) => {
+test("the cockpit demo plays a session, and its frames load", async ({
+  page,
+}) => {
   await page.goto("/");
-  const picture = page.getByRole("img", { name: /^The cockpit/ });
-  await picture.scrollIntoViewIfNeeded();
+  const demo = page.getByRole("img", { name: /^The cockpit, in use/ });
+  await demo.scrollIntoViewIfNeeded();
+  const shown = demo.locator("img.on");
   await expect
-    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(1000);
+  const caption = page.locator(".demo-caption");
+  const first = await caption.innerText();
+  await expect
+    .poll(() => caption.innerText(), { timeout: 8000 })
+    .not.toBe(first);
+  await page
+    .locator("section.cockpit")
+    .getByRole("button", { name: "Pause" })
+    .click();
+  const paused = await caption.innerText();
+  await page.waitForTimeout(3000);
+  expect(await caption.innerText()).toBe(paused);
+});
+
+test("under reduced motion the illustrations rest on their outcome", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator(".demo-caption")).toContainText("inside the goal");
+  await expect(page.locator(".layer.on")).toHaveCount(1);
+  await expect(page.locator(".layer.on h3")).toHaveText("Storage");
+  await expect(page.locator(".stamp")).toHaveCount(3);
+  for (const section of ["section:has(#layers-title)", "section.grounds"]) {
+    const part = page.locator(section);
+    await part.scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await part.screenshot();
+    await page.waitForTimeout(1200);
+    expect((await part.screenshot()).equals(before)).toBe(true);
+  }
 });
 
 test("nothing moves by itself under reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Play", exact: true }),
+  ).toBeVisible();
   const hero = page.locator(".hero");
   await page.evaluate(() => document.fonts.ready);
   const before = await hero.screenshot();
@@ -235,8 +271,9 @@ test("the page presents the whole stack, not only load balancers", async ({
 }) => {
   await page.goto("/");
   await expect(page.locator(".hero-copy")).toContainText(
-    "your whole infrastructure stack",
+    "open-source outage simulator for your whole infrastructure stack",
   );
+  await expect(page.locator(".hero-copy")).toContainText("Free forever.");
   await expect(page.locator(".layers h3")).toHaveText([
     "Network",
     "Compute",

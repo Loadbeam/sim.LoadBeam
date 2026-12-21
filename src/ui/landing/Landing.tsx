@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
+import { CockpitDemo } from "./CockpitDemo.tsx";
 import { Cost } from "./Cost.tsx";
-import cockpitDark from "./cockpit-dark.webp";
-import cockpitLight from "./cockpit-light.webp";
 import { HeroFlow } from "./HeroFlow.tsx";
 import { Layers } from "./Layers.tsx";
+import { Proof } from "./Proof.tsx";
 import { Roadmap } from "./Roadmap.tsx";
 import { TuneDemo } from "./TuneDemo.tsx";
 
@@ -15,25 +15,6 @@ const SIMULATOR = "/app/";
 const ISSUES = `${REPOSITORY}/issues/new`;
 const CERTIFICATE_SOURCE =
   "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
-
-const STEPS = [
-  [
-    "Describe",
-    "Define the stack you run today and the one you propose, or start from an example. Terraform import is coming.",
-  ],
-  [
-    "Run",
-    "Tick the failures to test. Each one hits both stacks at peak load, one after another.",
-  ],
-  [
-    "Tune",
-    "Change an interval, a threshold or a TTL and run again. The last outage stays as an outline, so you see what it bought.",
-  ],
-  [
-    "Finish",
-    "Download a report with every result, the config changes, and the cost line by line with links to check it at AWS.",
-  ],
-] as const;
 
 const ASKS = [
   [
@@ -92,10 +73,11 @@ export function Landing({ version }: { version: string }) {
               not in production.
             </h1>
             <p>
-              Loadbeam is an outage simulator for your whole infrastructure
-              stack, across the network, compute and storage layers. Kill a
-              region, watch the failover, find the bottleneck, and see what the
-              fix costs.
+              Loadbeam is an <strong>open-source</strong> outage simulator for
+              your whole infrastructure stack, across the network, compute and
+              storage layers. Kill a region, watch the failover, find the
+              bottleneck, and see what the fix costs.{" "}
+              <strong className="free">Free forever.</strong>
             </p>
           </div>
           <HeroFlow />
@@ -156,56 +138,21 @@ export function Landing({ version }: { version: string }) {
         <Layers />
 
         <section className="band cockpit" aria-labelledby="cockpit-title">
-          <h2 id="cockpit-title">The cockpit: control your sim</h2>
-          <figure>
-            <img
-              src={dark ? cockpitDark : cockpitLight}
-              width={2000}
-              height={1125}
-              loading="lazy"
-              decoding="async"
-              alt="The cockpit. Two stacks are compared on the left. Live traffic for both runs through the middle, failing in red. Seven failures are scored on the right, above both monthly AWS bills. A timeline along the bottom shows the proposed stack recovering while today's stays down."
-            />
-            <figcaption>
-              Two AWS stacks through the same outage, with every failure scored
-              and both bills. <a href={SIMULATOR}>Run this one yourself</a>.
-            </figcaption>
-          </figure>
-          <ol className="steps">
-            {STEPS.map(([title, text]) => (
-              <li key={title}>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ol>
+          <h2 id="cockpit-title">
+            Watch the outage. Take the fix. Ship with proof.
+          </h2>
+          <p className="cockpit-lead">
+            Pick an outage and press Run. Both stacks take it at peak load, side
+            by side, and every result is scored against your recovery goal. When
+            one misses, Loadbeam finds the cheapest change that meets it, and
+            you see what it bought. <a href={SIMULATOR}>Try it yourself</a>.
+          </p>
+          <CockpitDemo theme={dark ? "dark" : "light"} />
         </section>
 
         <Cost />
 
-        <section className="band split grounds" aria-labelledby="trust-title">
-          <h2 id="trust-title">Built to be checked, not believed</h2>
-          <div className="proof">
-            <p>
-              <strong>Every rule has a source.</strong> Vendor behaviour links
-              to the vendor&rsquo;s own page. Where the docs are silent, the
-              simulator says &ldquo;approximated&rdquo;.
-            </p>
-            <p>
-              <strong>Your stack never leaves your browser.</strong> No backend,
-              no account, no tracking, and the page&rsquo;s content security
-              policy blocks every outbound request.
-            </p>
-            <p>
-              <strong>It models behaviour, not your exact latency.</strong> You
-              see how a config reacts and why. It will not predict your p99.
-            </p>
-            <p>
-              <strong>It is open source.</strong> Found a wrong default? Send
-              the page that proves it.
-            </p>
-          </div>
-        </section>
+        <Proof />
 
         <Roadmap />
 
