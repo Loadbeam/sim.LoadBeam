@@ -156,6 +156,28 @@ a:hover {
   font-weight: 600;
 }
 
+.top nav .brand {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.code-icon {
+  width: 1.1em;
+  height: 1.1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A dark mark needs a light ground in the dark theme. */
+.top nav .brand img {
+  border-radius: 50%;
+  background: #ffffff;
+}
+
 .top nav .solid {
   gap: 0.28em;
   min-height: 38px;

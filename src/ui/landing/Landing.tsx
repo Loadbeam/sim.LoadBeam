@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
+import { markOf } from "./brands.ts";
 import { CockpitDemo } from "./CockpitDemo.tsx";
 import { Cost } from "./Cost.tsx";
 import { HeroFlow } from "./HeroFlow.tsx";
@@ -13,6 +14,7 @@ const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
 const DOCS = "/docs/";
 const SIMULATOR = "/app/";
 const ISSUES = `${REPOSITORY}/issues/new`;
+const github = markOf("github");
 const CERTIFICATE_SOURCE =
   "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
 
@@ -49,6 +51,20 @@ export function Landing({ version }: { version: string }) {
           <nav aria-label="Main">
             <a href={DOCS}>Docs</a>
             <a href="#collaborate">Collaborate</a>
+            <a className="brand" href={REPOSITORY}>
+              {github ? (
+                <img src={github} alt="" width={20} height={20} />
+              ) : (
+                <svg
+                  className="code-icon"
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                >
+                  <path d="M7 5 2 10l5 5M13 5l5 5-5 5M11.5 3l-3 14" />
+                </svg>
+              )}
+              GitHub
+            </a>
             <a className="solid" href={SIMULATOR} aria-label="Open simulator">
               <span className="wide">Open</span> <span>simulator</span>
             </a>
@@ -161,7 +177,7 @@ export function Landing({ version }: { version: string }) {
           id="collaborate"
           aria-labelledby="collaborate-title"
         >
-          <div className="band">
+          <div className="band join-body">
             <h2 id="collaborate-title">Help us get the numbers right</h2>
             <p className="lead">
               The network layer runs on real AWS defaults and prices. Break it
@@ -184,13 +200,15 @@ export function Landing({ version }: { version: string }) {
               </a>
             </div>
           </div>
+          {/* The name, set large and cut off by the footer. */}
+          <p className="wordmark" aria-hidden="true">
+            Loadbeam
+          </p>
         </section>
       </main>
 
       <footer className="band">
-        <p>
-          Version {version}. <a href={REPOSITORY}>Source code</a>, Apache-2.0.
-        </p>
+        <p>Version {version}</p>
         <p>
           Product names belong to their owners. Loadbeam is not affiliated with
           any vendor it simulates.

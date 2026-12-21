@@ -156,28 +156,21 @@ test("the outage shrinks from the keyboard", async ({ page }) => {
   await expect(page.getByText("40 s less")).toBeVisible();
 });
 
-test("the cockpit demo plays a session, and its frames load", async ({
-  page,
-}) => {
+test("the cockpit demo plays a recorded run, and pauses", async ({ page }) => {
   await page.goto("/");
-  const demo = page.getByRole("img", { name: /^The cockpit, in use/ });
-  await demo.scrollIntoViewIfNeeded();
-  const shown = demo.locator("img.on");
-  await expect
-    .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(1000);
+  const video = page.locator(".demo video");
+  await video.scrollIntoViewIfNeeded();
+  const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+  await expect.poll(time, { timeout: 15_000 }).toBeGreaterThan(1);
   const caption = page.locator(".demo-caption");
   const first = await caption.innerText();
   await expect
-    .poll(() => caption.innerText(), { timeout: 8000 })
+    .poll(() => caption.innerText(), { timeout: 10_000 })
     .not.toBe(first);
-  await page
-    .locator("section.cockpit")
-    .getByRole("button", { name: "Pause" })
-    .click();
-  const paused = await caption.innerText();
-  await page.waitForTimeout(3000);
-  expect(await caption.innerText()).toBe(paused);
+  await page.getByRole("button", { name: "Pause the cockpit demo" }).click();
+  const paused = await time();
+  await page.waitForTimeout(1500);
+  expect(await time()).toBe(paused);
 });
 
 test("under reduced motion the illustrations rest on their outcome", async ({
@@ -188,7 +181,9 @@ test("under reduced motion the illustrations rest on their outcome", async ({
   await expect(page.locator(".demo-caption")).toContainText("inside the goal");
   await expect(page.locator(".layer.on")).toHaveCount(1);
   await expect(page.locator(".layer.on h3")).toHaveText("Storage");
-  await expect(page.locator(".stamp")).toHaveCount(3);
+  // The proof shows every tick, the stopped requests and the rule's source.
+  await expect(page.locator(".device .tick.on")).toHaveCount(5);
+  await expect(page.locator(".device .rule.on")).toHaveCount(1);
   for (const section of ["section:has(#layers-title)", "section.grounds"]) {
     const part = page.locator(section);
     await part.scrollIntoViewIfNeeded();
@@ -274,7 +269,7 @@ test("the page presents the whole stack, not only load balancers", async ({
     "open-source outage simulator for your whole infrastructure stack",
   );
   await expect(page.locator(".hero-copy")).toContainText("Free forever.");
-  await expect(page.locator(".layers h3")).toHaveText([
+  await expect(page.locator(".cascade .layers h3")).toHaveText([
     "Network",
     "Compute",
     "Storage",
