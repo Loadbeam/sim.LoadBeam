@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { simulate } from "../../src/engine/simulate.ts";
 import type { Scenario, Stack } from "../../src/engine/types.ts";
+import { MOST_GROUPS } from "../../src/scenarios/setup.ts";
 import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { all, CRASH, region, scenario, stack } from "../unit/fixtures.ts";
 
@@ -11,6 +12,12 @@ import { all, CRASH, region, scenario, stack } from "../unit/fixtures.ts";
 const target = { slots: 20, queue: 100, medianMs: 50, p99Ms: 400 };
 // 2,000 a second for the fixtures' 300 s is the full 600,000.
 const clients = all(2000);
+// The most groups the interface makes, sharing the same total.
+const many = Array.from({ length: MOST_GROUPS }, (_, i) => ({
+  ...clients[0],
+  name: `Group ${i + 1}`,
+  requestsPerSecond: 2000 / MOST_GROUPS,
+})) as Scenario["clients"];
 
 test.each<[string, Scenario, Stack]>([
   [
@@ -22,6 +29,21 @@ test.each<[string, Scenario, Stack]>([
     "two regions",
     scenario({
       clients,
+      failures: [{ kind: "regionLoss", region: 0, at: 60 }],
+    }),
+    stack(
+      {},
+      {
+        target,
+        global: ROUTE53_DEFAULTS,
+        regions: [region("us-east-1", 5, 5), region("us-west-2", 5, 5)],
+      },
+    ),
+  ],
+  [
+    "two regions, worldwide customers",
+    scenario({
+      clients: many,
       failures: [{ kind: "regionLoss", region: 0, at: 60 }],
     }),
     stack(

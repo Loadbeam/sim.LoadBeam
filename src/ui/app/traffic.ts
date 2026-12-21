@@ -1,7 +1,6 @@
 import type { Result, Stack, TimelineEvent } from "../../engine/types.ts";
 import { FAILS_AT, SURGE } from "../../scenarios/failures.ts";
-import { LOCATIONS } from "../../scenarios/places.ts";
-import { DURATION, type Load } from "../../scenarios/setup.ts";
+import { customerGroups, DURATION, type Load } from "../../scenarios/setup.ts";
 import { FIRST } from "./draw-track.ts";
 import { percent } from "./words.ts";
 
@@ -240,7 +239,7 @@ export function describeTraffic(
 /** What each client group sends at a moment, at peak. */
 export function ratesAt(load: Load, failure: string, time: number): number[] {
   const times = failure === "surge" && time >= FAILS_AT ? SURGE : 1;
-  return load.customers.map(({ rate }) => rate * load.peak * times);
+  return customerGroups(load).map(({ rate }) => rate * load.peak * times);
 }
 
 /** Round numbers of requests that one dot can stand for. */
@@ -268,9 +267,11 @@ export function clientsAt(load: Load, failure: string, time: number): Client[] {
     ...(load.peak === 1 ? [] : [`× ${load.peak} peak`]),
     ...(surging ? [`× ${SURGE} surge`] : []),
   ];
-  return load.customers.map(({ location, rate }) => ({
-    name: LOCATIONS[location].name,
+  return customerGroups(load).map(({ name, rate }) => ({
+    name,
     sum:
-      times.length > 0 ? [rate.toLocaleString("en"), ...times].join(" ") : "",
+      times.length > 0
+        ? [Math.round(rate).toLocaleString("en"), ...times].join(" ")
+        : "",
   }));
 }

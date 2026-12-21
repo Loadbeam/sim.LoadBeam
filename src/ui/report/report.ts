@@ -11,8 +11,12 @@ import {
   playsAs,
   targetsOf,
 } from "../../scenarios/own.ts";
-import { LOCATIONS } from "../../scenarios/places.ts";
-import { buildStack, buildUsage, type Setup } from "../../scenarios/setup.ts";
+import {
+  buildStack,
+  buildUsage,
+  customerGroups,
+  type Setup,
+} from "../../scenarios/setup.ts";
 import type { Shared } from "../../scenarios/share.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import { differences, shownKeys, value } from "../app/differences.ts";
@@ -380,11 +384,8 @@ export function buildReport(input: ReportInput): string {
   const ticks = TICKS.filter((time) => Math.abs(time - goal.recovery) > NEAR)
     .map((time) => `<span style="left:${position(time)}">+${time} s</span>`)
     .join("");
-  const customers = load.customers
-    .map(
-      ({ location, rate }) =>
-        `${LOCATIONS[location].name} ${number(rate * load.peak, 0)}/s`,
-    )
+  const customers = customerGroups(load)
+    .map(({ name, rate }) => `${name} ${number(rate * load.peak, 0)}/s`)
     .join(", ");
 
   return `<!doctype html>

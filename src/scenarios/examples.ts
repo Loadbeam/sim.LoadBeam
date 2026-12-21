@@ -10,10 +10,12 @@ export interface Example {
 
 /** 1,000 requests a second on a normal day. */
 export const DEFAULT_LOAD: Load = {
-  customers: [
-    { location: "us-east", rate: 500 },
-    { location: "us-west", rate: 250 },
-    { location: "west-europe", rate: 250 },
+  traffic: 1000,
+  split: "own",
+  shares: [
+    { country: "us-east", share: 50 },
+    { country: "us-west", share: 25 },
+    { country: "germany", share: 25 },
   ],
   peak: 1.3,
   responseKb: 5,

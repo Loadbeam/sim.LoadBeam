@@ -12,11 +12,12 @@ import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.t
 import { VCPUS } from "../vendors/aws-instances.ts";
 import { NLB_DEFAULTS } from "../vendors/aws-nlb.ts";
 import { AWS_PRICES } from "../vendors/aws-prices.ts";
+import type { Point } from "../vendors/aws-regions.ts";
 import { ROUTE53_DEFAULTS } from "../vendors/aws-route53.ts";
+import { COUNTRIES, type CountryId, worldwideShares } from "./countries.ts";
 import type { Change } from "./fixes.ts";
 import {
-  LOCATIONS,
-  type LocationId,
+  distance,
   REGION_IDS,
   type RegionId,
   roundTripMs,
@@ -58,15 +59,20 @@ export interface Setup {
   ttl: number;
 }
 
-export interface Customer {
-  location: LocationId;
-  /** Requests a second on a normal day. */
-  rate: number;
+/** Part of the traffic, in percent. */
+export interface Share {
+  country: CountryId;
+  share: number;
 }
 
 /** What both stacks have to serve. */
 export interface Load {
-  customers: readonly Customer[];
+  /** Requests a second on a normal day, from everywhere. */
+  traffic: number;
+  /** Shares by internet users per country, or the visitor's own. */
+  split: "worldwide" | "own";
+  /** The visitor's own split. Kept while Worldwide is chosen. */
+  shares: readonly Share[];
   /** How many times the normal rate failures are tested at. */
   peak: number;
   responseKb: number;
@@ -334,14 +340,97 @@ export function buildStack(setup: Setup): Stack {
  */
 export const DURATION = 660;
 
+/** A few groups are easy to follow in the diagram; the engine takes 20. */
+export const MOST_GROUPS = 12;
+
+/** Customers simulated together: one country, or several near each other. */
+export interface CustomerGroup {
+  name: string;
+  /** Weighted by traffic, so a group sits where most of it comes from. */
+  at: Point;
+  edge: string;
+  /** Requests a second on a normal day. */
+  rate: number;
+  countries: CountryId[];
+}
+
+const sharesOf = (load: Load): readonly Share[] =>
+  load.split === "worldwide" ? worldwideShares() : load.shares;
+
+/**
+ * Each country is its own group, until there are more than the diagram can
+ * show. Then groups merge, two at a time, with one Global Accelerator prices
+ * the same, so the bill does not change. Each time the pair is the one whose
+ * merge moves the least traffic the least distance, so latency barely moves.
+ */
+export function customerGroups(load: Load): CustomerGroup[] {
+  const known = grouped.get(load);
+  if (known) return known;
+  const made = groupsOf(load);
+  grouped.set(load, made);
+  return made;
+}
+
+// The diagram asks every frame, and a load never changes once made.
+const grouped = new WeakMap<Load, CustomerGroup[]>();
+
+function groupsOf(load: Load): CustomerGroup[] {
+  const shares = sharesOf(load).filter(({ share }) => share > 0);
+  const total = shares.reduce((sum, { share }) => sum + share, 0);
+  type Group = Omit<CustomerGroup, "name">;
+  const groups: Group[] = shares.map(({ country, share }) => {
+    const { at, edge } = COUNTRIES[country];
+    return {
+      at: at as Point,
+      edge,
+      rate: total > 0 ? (load.traffic * share) / total : 0,
+      countries: [country],
+    };
+  });
+  while (groups.length > MOST_GROUPS) {
+    let best: { small: Group; into: Group; cost: number } | null = null;
+    for (const small of groups) {
+      for (const into of groups) {
+        if (into === small || into.edge !== small.edge) continue;
+        if (small.rate > into.rate) continue;
+        const cost = small.rate * distance(small.at, into.at);
+        if (!best || cost < best.cost) best = { small, into, cost };
+      }
+    }
+    if (!best) break;
+    const { small, into } = best;
+    const rate = into.rate + small.rate;
+    into.at = [
+      (into.at[0] * into.rate + small.at[0] * small.rate) / rate,
+      (into.at[1] * into.rate + small.at[1] * small.rate) / rate,
+    ];
+    into.rate = rate;
+    into.countries = [...into.countries, ...small.countries];
+    groups.splice(groups.indexOf(small), 1);
+  }
+  const shareOf = new Map(shares.map(({ country, share }) => [country, share]));
+  return groups
+    .map((group) => {
+      const [first, ...rest] = [...group.countries].sort(
+        (a, b) => (shareOf.get(b) ?? 0) - (shareOf.get(a) ?? 0),
+      );
+      const name = first ? COUNTRIES[first].name : "";
+      return {
+        ...group,
+        name: rest.length === 0 ? name : `${name} and ${rest.length} more`,
+      };
+    })
+    .sort((a, b) => b.rate - a.rate);
+}
+
 const clients = (load: Load, times: number) =>
-  load.customers.map(({ location, rate }) => ({
-    name: LOCATIONS[location].name,
+  customerGroups(load).map(({ name, at, edge, rate }) => ({
+    name,
     requestsPerSecond: rate * times,
     roundTripMs: Object.fromEntries(
-      REGION_IDS.map((region) => [region, roundTripMs(location, region)]),
+      REGION_IDS.map((region) => [region, roundTripMs(at, region)]),
     ),
-    edge: LOCATIONS[location].edge,
+    edge,
   }));
 
 /** Without failures, which depend on the stack. */
