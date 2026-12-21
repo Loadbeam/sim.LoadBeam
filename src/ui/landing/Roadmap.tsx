@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+
 // One band for each release, in the order they ship. Every column repeats the
 // bands below its own, so the stack grows from left to right, or down on phones.
 const RELEASES = [
@@ -53,6 +55,23 @@ const RELEASES = [
 ] as const;
 
 export function Roadmap() {
+  const road = useRef<HTMLOListElement>(null);
+  const [shown, setShown] = useState(false);
+  // The layers stack up once, when the roadmap comes into view.
+  useEffect(() => {
+    const element = road.current;
+    if (!element) return;
+    const watch = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setShown(true);
+        watch.disconnect();
+      },
+      { threshold: 0.3 },
+    );
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
   return (
     <section className="band roadmap" aria-labelledby="road-title">
       <div className="layers-copy">
@@ -62,7 +81,7 @@ export function Roadmap() {
           through your whole stack.
         </p>
       </div>
-      <ol className="road">
+      <ol ref={road} className={shown ? "road shown" : "road"}>
         {RELEASES.map((release, index) => (
           <li key={release.version}>
             <div className="stack" aria-hidden="true">
