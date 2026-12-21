@@ -18,3 +18,10 @@ test("rejects values that could break out of the attribute", () => {
 test("fails when the placeholder is missing", () => {
   expect(() => stampVersion("<html></html>", "0.1.0")).toThrow("placeholder");
 });
+
+test("the simulator page has the placeholder too", () => {
+  const app = readFileSync("app/index.html", "utf8");
+  expect(stampVersion(app, "0.1.0")).toContain(
+    '<meta name="app-version" content="0.1.0" />',
+  );
+});

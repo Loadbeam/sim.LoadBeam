@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing } from "./landing/Landing.tsx";
+import { readVersion } from "./version.ts";
 import "./fonts/fonts.css";
 import "./base.css";
 import "./landing/landing.css";
@@ -15,11 +16,3 @@ createRoot(root).render(
     <Landing version={readVersion()} />
   </StrictMode>,
 );
-
-/** The deploy workflow stamps the release version into index.html. */
-function readVersion(): string {
-  const meta = document.querySelector<HTMLMetaElement>(
-    'meta[name="app-version"]',
-  );
-  return meta?.content ?? "unknown";
-}

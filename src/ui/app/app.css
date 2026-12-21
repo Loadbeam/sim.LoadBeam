@@ -111,6 +111,12 @@
   white-space: nowrap;
 }
 
+.bar .logo .version {
+  margin-left: 0.5em;
+  color: var(--quiet);
+  font: 600 0.85rem / 1 var(--mono);
+}
+
 .goal {
   display: flex;
   gap: 6px;

@@ -11,7 +11,7 @@ export class InvalidScenario extends Error {
   override name = "InvalidScenario";
 }
 
-export const LIMITS = { regions: 4, zones: 3, targets: 60, duration: 20 * 60 };
+export const LIMITS = { regions: 4, zones: 6, targets: 60, duration: 20 * 60 };
 
 export function range(
   name: string,

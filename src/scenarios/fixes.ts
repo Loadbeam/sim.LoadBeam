@@ -13,6 +13,8 @@ import type {
 } from "../engine/types.ts";
 import { LIMITS } from "../engine/validate.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
+import { AWS_REGIONS } from "../vendors/aws-regions.ts";
+import { ZONE_LETTERS } from "./places.ts";
 
 /** One change to a stack. */
 export interface Change {
@@ -31,7 +33,6 @@ export interface Fix extends Change {
 
 /** A fix that works only by lucky timing fails with another seed. */
 const SEEDS_TRIED = 3;
-const ZONE_LETTERS = "abcdef";
 
 /**
  * Every single change worth trying, the mildest of each kind first. A second
@@ -194,7 +195,10 @@ export function changes(
         ),
       );
     }
-    if (scope.some(({ zones }) => zones.length >= LIMITS.zones)) continue;
+    const full = ({ name, zones }: Region) =>
+      zones.length >=
+      (AWS_REGIONS[name as keyof typeof AWS_REGIONS]?.zones ?? LIMITS.zones);
+    if (scope.some(full)) continue;
     resize(
       { setting: "zones", region, from: "now", to: "+1" },
       regions.map((one) => {
@@ -207,9 +211,14 @@ export function changes(
   }
   const [main] = regions;
   if (regions.length === 1 && main && spareRegion !== null) {
+    // As in the form, both regions get as many zones as the smaller one has.
+    const spareZones =
+      AWS_REGIONS[spareRegion as keyof typeof AWS_REGIONS]?.zones ??
+      LIMITS.zones;
+    const kept = { ...main, zones: main.zones.slice(0, spareZones) };
     const second = {
       name: spareRegion,
-      zones: main.zones.map((zone, i) => ({
+      zones: kept.zones.map((zone, i) => ({
         ...zone,
         name: `${spareRegion}${ZONE_LETTERS[i]}`,
       })),
@@ -218,7 +227,7 @@ export function changes(
     const to = global ? 2 : "2, behind Global Accelerator";
     resize(
       { setting: "regions", region: spareRegion, from: 1, to },
-      [main, second],
+      [kept, second],
       global ?? GLOBAL_ACCELERATOR_DEFAULTS,
     );
   }
