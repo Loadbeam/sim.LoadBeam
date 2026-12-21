@@ -13,6 +13,8 @@ import type {
 } from "../engine/types.ts";
 import { LIMITS } from "../engine/validate.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
+import { AWS_REGIONS } from "../vendors/aws-regions.ts";
+import { ZONE_LETTERS } from "./places.ts";
 
 /** One change to a stack. */
 export interface Change {
@@ -31,7 +33,6 @@ export interface Fix extends Change {
 
 /** A fix that works only by lucky timing fails with another seed. */
 const SEEDS_TRIED = 3;
-const ZONE_LETTERS = "abcdef";
 
 /**
  * Every single change worth trying, the mildest of each kind first. A second
@@ -194,7 +195,10 @@ export function changes(
         ),
       );
     }
-    if (scope.some(({ zones }) => zones.length >= LIMITS.zones)) continue;
+    const full = ({ name, zones }: Region) =>
+      zones.length >=
+      (AWS_REGIONS[name as keyof typeof AWS_REGIONS]?.zones ?? LIMITS.zones);
+    if (scope.some(full)) continue;
     resize(
       { setting: "zones", region, from: "now", to: "+1" },
       regions.map((one) => {

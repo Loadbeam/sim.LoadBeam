@@ -371,10 +371,10 @@ test("recovery needs 30 clean seconds", () => {
 
 test.each<[string, Partial<Scenario>, Partial<LoadBalancer>, Partial<Stack>]>([
   [
-    "Number of zones in us-east-1 must be a whole number from 1 to 3, not 4.",
+    "Number of zones in us-east-1 must be a whole number from 1 to 6, not 7.",
     {},
     {},
-    { regions: [region("us-east-1", 1, 1, 1, 1)] },
+    { regions: [region("us-east-1", 1, 1, 1, 1, 1, 1, 1)] },
   ],
   [
     "Number of targets must be a whole number from 1 to 60, not 61.",

@@ -3,25 +3,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
+import { VCPUS } from "../src/vendors/aws-instances.ts";
+import { AWS_REGIONS } from "../src/vendors/aws-regions.ts";
 
 const HOST = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws";
 export const FILE = "src/vendors/aws-prices.json";
 
-/** Each region, with its area in Global Accelerator's price table. */
-const REGIONS = {
-  "us-east-1": "NA",
-  "us-east-2": "NA",
-  "us-west-2": "NA",
-  "ca-central-1": "NA",
-  "sa-east-1": "SA",
-  "eu-west-1": "EU",
-  "eu-central-1": "EU",
-  "ap-south-1": "IN",
-  "ap-southeast-1": "AP",
-  "ap-northeast-1": "AP",
-  "ap-southeast-2": "AU",
-};
-const INSTANCES = ["m7g.medium", "m7g.large", "m7g.xlarge", "m7g.2xlarge"];
+const INSTANCES = Object.keys(VCPUS);
+/** Regions downloaded at once. EC2's file for one region is hundreds of MB. */
+const AT_ONCE = 4;
 
 /** @typedef {Record<string, string>} Row */
 /** @typedef {(row: Row) => boolean} Test */
@@ -137,7 +127,7 @@ async function regionPrices(region, accelerator) {
   const [balancers, transfer, ec2] = await Promise.all([
     download(`AWSELB/current/${region}`, "LoadBalanc"),
     download(`AWSDataTransfer/current/${region}`, "DataTransfer-Out-Bytes"),
-    download(`AmazonEC2/current/${region}`, "BoxUsage:m7g."),
+    download(`AmazonEC2/current/${region}`, "BoxUsage:"),
   ]);
   const balancer = (/** @type {string} */ operation) => {
     const fee = (/** @type {string} */ type) =>
@@ -151,26 +141,14 @@ async function regionPrices(region, accelerator) {
       );
     return { hour: fee("LoadBalancerUsage"), unit: fee("LCUUsage") };
   };
-  const area = REGIONS[/** @type {keyof typeof REGIONS} */ (region)];
+  const { area } =
+    AWS_REGIONS[/** @type {keyof typeof AWS_REGIONS} */ (region)];
   const premium = new RegExp(`^${area}-([A-Z]{2})-OUT-Bytes-Internet$`);
   const edges = new Set(
     accelerator.flatMap((row) => premium.exec(row.usageType ?? "")?.[1] ?? []),
   );
   return {
-    instances: Object.fromEntries(
-      INSTANCES.map((type) => [
-        type,
-        onePrice(
-          ec2,
-          `${type} in ${region}`,
-          (row) =>
-            usage(row) === `BoxUsage:${type}` &&
-            // This operation, with nothing after it, is plain Linux.
-            row.operation === "RunInstances" &&
-            row.Unit === "Hrs",
-        ),
-      ]),
-    ),
+    instances: instancePrices(ec2, region),
     ALB: balancer("Application"),
     NLB: balancer("Network"),
     dataOut: priceTiers(
@@ -195,6 +173,27 @@ async function regionPrices(region, accelerator) {
         ]),
     ),
   };
+}
+
+/**
+ * On-demand Linux prices of the types this region offers. Not every type is
+ * in every region, so a missing one is left out.
+ * @param {Row[]} rows
+ * @param {string} region
+ */
+export function instancePrices(rows, region) {
+  /** @type {Record<string, number>} */
+  const prices = {};
+  for (const type of INSTANCES) {
+    const test = (/** @type {Row} */ row) =>
+      usage(row) === `BoxUsage:${type}` &&
+      // This operation, with nothing after it, is plain Linux.
+      row.operation === "RunInstances" &&
+      row.Unit === "Hrs";
+    if (rows.some(test))
+      prices[type] = onePrice(rows, `${type} in ${region}`, test);
+  }
+  return prices;
 }
 
 /**
@@ -223,9 +222,24 @@ async function currentPrices() {
   );
   /** @type {Record<string, Awaited<ReturnType<typeof regionPrices>>>} */
   const regions = {};
-  // One region at a time, to go easy on AWS.
-  for (const region of Object.keys(REGIONS)) {
-    regions[region] = await regionPrices(region, accelerator);
+  // A few regions at a time, to go easy on AWS and finish within the job.
+  const names = Object.keys(AWS_REGIONS);
+  for (let i = 0; i < names.length; i += AT_ONCE) {
+    const batch = names.slice(i, i + AT_ONCE);
+    const found = await Promise.all(
+      batch.map((region) => regionPrices(region, accelerator)),
+    );
+    batch.forEach((region, j) => {
+      regions[region] = /** @type {(typeof found)[number]} */ (found[j]);
+    });
+  }
+  // A type priced nowhere is a typo, or AWS has renamed it.
+  const priced = new Set(
+    Object.values(regions).flatMap((one) => Object.keys(one.instances)),
+  );
+  const unknown = INSTANCES.filter((type) => !priced.has(type));
+  if (unknown.length > 0) {
+    throw new Error(`No region prices ${unknown.join(", ")}.`);
   }
   const dnsPrice = (/** @type {string} */ type) =>
     onePrice(dns, type, (row) => row.usageType === type);

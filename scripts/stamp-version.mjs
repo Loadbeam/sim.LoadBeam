@@ -1,4 +1,4 @@
-// Writes the release version into the already tested build, so the files that
+// Writes the release version into the already tested pages, so the files that
 // ship are the files CI checked apart from this one value.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -20,8 +20,10 @@ export function stampVersion(html, version) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const file = new URL("../dist/index.html", import.meta.url);
   const version = process.argv[2] ?? "";
-  writeFileSync(file, stampVersion(readFileSync(file, "utf8"), version));
+  for (const page of ["index.html", "app/index.html"]) {
+    const file = new URL(`../dist/${page}`, import.meta.url);
+    writeFileSync(file, stampVersion(readFileSync(file, "utf8"), version));
+  }
   console.log(`Stamped ${version}`);
 }

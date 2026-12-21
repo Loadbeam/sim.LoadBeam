@@ -1,6 +1,6 @@
 import { type Dispatch, useEffect, useRef } from "react";
 import type { Setup } from "../../scenarios/setup.ts";
-import { display, type Field, tuning } from "./fields.ts";
+import { display, type Field, rangeOf, tuning } from "./fields.ts";
 import { Control } from "./StackPanel.tsx";
 import type { Action } from "./state.ts";
 
@@ -67,7 +67,7 @@ function Slider({ field: one, setup, dispatch }: SliderProps) {
         type="range"
         aria-label={`${one.label}, tune Proposed`}
         aria-valuetext={display(one, setup)}
-        {...one.range}
+        {...(one.range && rangeOf(one.range, one, setup))}
         value={Number(setup[one.key])}
         onChange={(event) =>
           dispatch({

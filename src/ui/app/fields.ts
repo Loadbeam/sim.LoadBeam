@@ -1,6 +1,5 @@
-import { REGION_IDS } from "../../scenarios/places.ts";
-import { RANGES, type Setup } from "../../scenarios/setup.ts";
-import { AWS_PRICES } from "../../vendors/aws-prices.ts";
+import { REGION_IDS, zonesIn } from "../../scenarios/places.ts";
+import { offeredTypes, RANGES, type Setup } from "../../scenarios/setup.ts";
 
 type Value = Setup[keyof Setup];
 
@@ -15,10 +14,19 @@ export interface Field {
   unit?: string;
   /** Numbers have a range, and everything else a list. */
   range?: { min: number; max: number; step: number };
+  /** A lower maximum for this stack than the range's. */
+  most?: (setup: Setup) => number;
   options?: (setup: Setup) => { value: Value; label: string }[];
   /** Left out when the setting does nothing for this stack. */
   applies?: (setup: Setup) => boolean;
 }
+
+/** The field's range, with the maximum this stack allows. */
+export const rangeOf = (
+  range: NonNullable<Field["range"]>,
+  field: Field,
+  setup: Setup,
+) => ({ ...range, max: Math.min(range.max, field.most?.(setup) ?? range.max) });
 
 const AWS = "https://docs.aws.amazon.com";
 const ALB = `${AWS}/elasticloadbalancing/latest/application`;
@@ -51,8 +59,10 @@ const FIELDS = {
   },
   zones: {
     label: "Zones per region",
-    help: "Availability zones with targets and a load balancer node.",
+    help: "Availability zones with targets and a load balancer node. Regions have 3 to 6, and a stack can use as many as its regions have.",
     range: RANGES.zones,
+    most: ({ region, second }: Setup) =>
+      second === "" ? zonesIn(region) : zonesIn(region, second),
   },
   targetsPerZone: {
     label: "Targets per zone",
@@ -66,12 +76,9 @@ const FIELDS = {
   },
   instanceType: {
     label: "Instance type",
-    help: "Changes the cost, and scales the requests per target with the vCPUs. That holds when the CPU is the limit and the app uses every core. If not, set the requests yourself.",
-    options: ({ region }: Setup) =>
-      Object.keys(AWS_PRICES.regions[region]?.instances ?? {}).map((type) => ({
-        value: type,
-        label: type,
-      })),
+    help: "M, C and R types of the latest two Graviton, Intel and AMD generations that every region of the stack offers. Changes the cost, and scales the requests per target with the vCPUs. That holds when the CPU is the limit and the app uses every core. If not, set the requests yourself.",
+    options: (setup: Setup) =>
+      offeredTypes(setup).map((type) => ({ value: type, label: type })),
   },
   scaling: {
     label: "Auto scaling",

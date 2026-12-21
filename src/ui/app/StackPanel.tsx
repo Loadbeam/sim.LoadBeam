@@ -6,7 +6,7 @@ import {
   type LocationId,
 } from "../../scenarios/places.ts";
 import type { Load, Setup } from "../../scenarios/setup.ts";
-import { type Field, field, SECTIONS } from "./fields.ts";
+import { type Field, field, rangeOf, SECTIONS } from "./fields.ts";
 import { NumberField } from "./NumberField.tsx";
 import type { Action, Plan } from "./state.ts";
 
@@ -132,7 +132,7 @@ export function Control({ id, label, setup, field: one, set }: ControlProps) {
         id={id}
         label={label}
         value={value}
-        {...one.range}
+        {...(one.range && rangeOf(one.range, one, setup))}
         // The step suits a slider. Typing may be more exact.
         step={1}
         onCommit={set}

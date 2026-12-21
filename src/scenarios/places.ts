@@ -1,39 +1,41 @@
-/** Latitude and longitude. */
-type Point = readonly [number, number];
+import { AWS_REGIONS, type Point } from "../vendors/aws-regions.ts";
 
 /** Where customers can be. `edge` is the area in Global Accelerator's prices. */
 export const LOCATIONS = {
   "us-east": { name: "US East", at: [40.7, -74], edge: "NA" },
   "us-west": { name: "US West", at: [37.4, -122], edge: "NA" },
   canada: { name: "Canada", at: [43.6, -79.4], edge: "NA" },
+  "west-canada": { name: "Western Canada", at: [49.3, -123.1], edge: "NA" },
+  mexico: { name: "Mexico", at: [19.4, -99.1], edge: "NA" },
   brazil: { name: "Brazil", at: [-23.5, -46.6], edge: "SA" },
   "west-europe": { name: "Western Europe", at: [50.1, 8.7], edge: "EU" },
   uk: { name: "UK and Ireland", at: [51.5, -0.1], edge: "EU" },
+  "north-europe": { name: "Northern Europe", at: [59.3, 18.1], edge: "EU" },
+  "south-europe": { name: "Southern Europe", at: [41.9, 12.5], edge: "EU" },
+  israel: { name: "Israel", at: [32.1, 34.8], edge: "EU" },
+  "middle-east": { name: "Middle East", at: [25.2, 55.3], edge: "ME" },
+  "south-africa": { name: "South Africa", at: [-26.2, 28], edge: "ZA" },
   india: { name: "India", at: [19, 72.8], edge: "IN" },
+  thailand: { name: "Thailand", at: [13.75, 100.5], edge: "IN" },
   "southeast-asia": { name: "Southeast Asia", at: [1.35, 103.8], edge: "AP" },
+  indonesia: { name: "Indonesia", at: [-6.2, 106.8], edge: "AP" },
+  "hong-kong": { name: "Hong Kong", at: [22.3, 114.2], edge: "AP" },
+  taiwan: { name: "Taiwan", at: [25, 121.5], edge: "AP" },
+  korea: { name: "South Korea", at: [37.6, 127], edge: "KR" },
   japan: { name: "Japan", at: [35.7, 139.7], edge: "AP" },
   australia: { name: "Australia", at: [-33.9, 151.2], edge: "AU" },
+  "new-zealand": { name: "New Zealand", at: [-36.85, 174.8], edge: "AU" },
 } as const satisfies Record<string, { name: string; at: Point; edge: string }>;
 export type LocationId = keyof typeof LOCATIONS;
 export const LOCATION_IDS = Object.keys(LOCATIONS) as LocationId[];
 
-export const REGIONS = {
-  "us-east-1": [38.9, -77.4],
-  "us-east-2": [40, -83],
-  "us-west-2": [45.8, -119.7],
-  "ca-central-1": [45.5, -73.6],
-  "sa-east-1": [-23.5, -46.6],
-  "eu-west-1": [53.3, -6.3],
-  "eu-central-1": [50.1, 8.7],
-  "ap-south-1": [19, 72.8],
-  "ap-southeast-1": [1.35, 103.8],
-  "ap-northeast-1": [35.7, 139.7],
-  "ap-southeast-2": [-33.9, 151.2],
-} as const satisfies Record<string, Point>;
-export type RegionId = keyof typeof REGIONS;
-/** Added to a region's name for each of its zones. */
-export const ZONE_LETTERS = "abc";
-export const REGION_IDS = Object.keys(REGIONS) as RegionId[];
+export type RegionId = keyof typeof AWS_REGIONS;
+export const REGION_IDS = Object.keys(AWS_REGIONS) as RegionId[];
+/** Added to a region's name for each of its zones, up to the most any has. */
+export const ZONE_LETTERS = "abcdef";
+/** How many zones a stack can have in each of its regions. */
+export const zonesIn = (...regions: RegionId[]): number =>
+  Math.min(...regions.map((id) => AWS_REGIONS[id].zones));
 
 const EARTH_KM = 6371;
 /** Far enough that one disaster is unlikely to reach both regions. */
@@ -55,16 +57,20 @@ function distance(a: Point, b: Point): number {
  * The rounding also hides that browsers may compute a sine slightly differently.
  */
 export function roundTripMs(from: LocationId, to: RegionId): number {
-  const km = distance(LOCATIONS[from].at, REGIONS[to]);
+  const km = distance(LOCATIONS[from].at, AWS_REGIONS[to].at);
   return Math.max(5, Math.round(((km / 100) * 1.5 + 4) / 5) * 5);
 }
 
-/** The nearest region that is a safe distance away. */
+/**
+ * The nearest region that is a safe distance away. Regions an account must opt
+ * into are never suggested, since most accounts cannot use them yet.
+ */
 export function spareRegion(main: RegionId): RegionId {
-  const far = REGION_IDS.map((id) => ({
-    id,
-    km: distance(REGIONS[main], REGIONS[id]),
-  }))
+  const far = REGION_IDS.filter((id) => !("optIn" in AWS_REGIONS[id]))
+    .map((id) => ({
+      id,
+      km: distance(AWS_REGIONS[main].at, AWS_REGIONS[id].at),
+    }))
     .filter(({ km }) => km > SAFE_DISTANCE_KM)
     .sort((a, b) => a.km - b.km);
   return far[0]?.id ?? "us-west-2";

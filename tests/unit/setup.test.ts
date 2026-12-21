@@ -17,6 +17,7 @@ import {
   change,
   changeFor,
   DEFAULT_SETUP,
+  offeredTypes,
   type Setup,
 } from "../../src/scenarios/setup.ts";
 import { VCPUS } from "../../src/vendors/aws-instances.ts";
@@ -91,9 +92,13 @@ test("two large serve what four medium do, but lose more with one", () => {
   expect(play(medium, "target").timeToRecovery).toBeLessThan(60);
 });
 
-test("every instance type with a price has a size", () => {
+test("every region has prices, and every priced type has a size", () => {
+  expect(Object.keys(AWS_PRICES.regions).sort()).toEqual(
+    [...REGION_IDS].sort(),
+  );
   for (const { instances } of Object.values(AWS_PRICES.regions)) {
-    expect(Object.keys(instances)).toEqual(Object.keys(VCPUS));
+    for (const type of Object.keys(instances))
+      expect(VCPUS[type]).toBeGreaterThan(0);
   }
 });
 
@@ -109,9 +114,7 @@ test("every region and instance type on offer has a price", () => {
       const total = (instanceType: string) =>
         bill(buildStack(setup), instanceType, buildUsage(load), AWS_PRICES)
           .total;
-      for (const type of Object.keys(
-        AWS_PRICES.regions[region]?.instances ?? {},
-      )) {
+      for (const type of offeredTypes(setup)) {
         expect(total(type)).toBeGreaterThan(0);
       }
     }
@@ -162,5 +165,34 @@ test.each(EXAMPLES)("the example teaches its lesson: $label", (example) => {
         .errorRate;
     });
     expect(lesson?.(today ?? 0, proposed ?? 0)).toBe(true);
+  }
+});
+
+test("a stack has at most as many zones as its regions", () => {
+  const big = change(DEFAULT_SETUP, {
+    region: "us-east-1",
+    second: "",
+    zones: 6,
+  });
+  expect(big.zones).toBe(6);
+  expect(change(big, { second: "us-west-2" }).zones).toBe(4);
+  expect(change(big, { region: "eu-west-1" }).zones).toBe(3);
+});
+
+test("a region without the instance type gets the closest one it offers", () => {
+  const setup = change(DEFAULT_SETUP, { region: "us-east-1", second: "" });
+  for (const region of REGION_IDS) {
+    const moved = change(setup, { region });
+    if (offeredTypes(moved).length === 0) continue;
+    expect(offeredTypes(moved)).toContain(moved.instanceType);
+  }
+});
+
+test("the suggested second region never needs an opt-in", () => {
+  expect(spareRegion("us-east-1")).toBe("us-west-2");
+  for (const region of REGION_IDS) {
+    expect(spareRegion(region)).not.toMatch(
+      /^(af|il|me|mx)-|ca-west|eu-south|eu-central-2/,
+    );
   }
 });

@@ -23,6 +23,7 @@ import { BadLink, decodeLink } from "../../scenarios/share.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, setTheme, type Theme } from "../theme.ts";
+import { readVersion } from "../version.ts";
 import { Deck } from "./Deck.tsx";
 import { LAST } from "./draw-track.ts";
 import { FailurePanel } from "./FailurePanel.tsx";
@@ -53,6 +54,8 @@ const PANELS: { id: Panel; label: string }[] = [
   { id: "live", label: "Live" },
   { id: "failures", label: "Simulations" },
 ];
+/** Read once: the page never changes version while open. */
+const VERSION = `v${readVersion()}`;
 const AVAILABILITY = [0.99, 0.999, 0.9995, 0.9999];
 
 const prefersStill = () =>
@@ -281,6 +284,7 @@ export function App() {
           {/* The run's own arcs turn beside it, so it waits for them. */}
           <Logo quiet={() => playback.playing} />
           Loadbeam
+          <span className="version">{VERSION}</span>
         </a>
         <h1 className="hidden">Loadbeam cockpit</h1>
         <label className="goal" htmlFor="goal">

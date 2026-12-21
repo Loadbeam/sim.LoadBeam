@@ -11,6 +11,7 @@ import { AUTO_SCALING_DEFAULTS } from "../vendors/aws-autoscaling.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
 import { VCPUS } from "../vendors/aws-instances.ts";
 import { NLB_DEFAULTS } from "../vendors/aws-nlb.ts";
+import { AWS_PRICES } from "../vendors/aws-prices.ts";
 import { ROUTE53_DEFAULTS } from "../vendors/aws-route53.ts";
 import type { Change } from "./fixes.ts";
 import {
@@ -20,6 +21,7 @@ import {
   type RegionId,
   roundTripMs,
   ZONE_LETTERS,
+  zonesIn,
 } from "./places.ts";
 
 /** What people fill in for one stack. */
@@ -102,10 +104,11 @@ export const MOST_TARGETS = 10_000;
 
 /** What the form accepts. The step suits a slider. */
 export const RANGES = {
-  zones: { min: 1, max: 3, step: 1 },
+  // The most zones any region has. A stack can use as many as its regions have.
+  zones: { min: 1, max: 6, step: 1 },
   targetsPerZone: { min: 1, max: MOST_TARGETS / 2, step: 1 },
-  // Room for 5,000 on the smallest instance type, on the largest one.
-  capacity: { min: 10, max: 40_000, step: 10 },
+  // Room for the default on the largest instance type, which has 384 vCPUs.
+  capacity: { min: 10, max: 100_000, step: 10 },
   maxPerZone: { min: 1, max: MOST_TARGETS / 2, step: 1 },
   cpuTarget: { min: 10, max: 90, step: 5 },
   boot: { min: 10, max: 600, step: 10 },
@@ -119,10 +122,49 @@ export const RANGES = {
 const isMultiRegion = (entry: Setup["entry"]) =>
   entry === "failover" || entry === "latency";
 
+const regionsOf = ({ region, second }: Setup): RegionId[] =>
+  second === "" ? [region] : [region, second];
+
+/** Instance types AWS prices in every region of the stack. */
+export function offeredTypes(setup: Setup): string[] {
+  const [main, ...rest] = regionsOf(setup).map(
+    (id) => AWS_PRICES.regions[id]?.instances ?? {},
+  );
+  return Object.keys(main ?? {}).filter((type) =>
+    rest.every((prices) => type in prices),
+  );
+}
+
+/**
+ * The closest type a region offers: the same vCPUs, then the same kind (M, C
+ * or R), then the same processor, so the requests per target stay the same.
+ */
+function closestType(type: string, offered: string[]): string | undefined {
+  const kind = type[0];
+  const processor = type.split(".")[0]?.at(-1);
+  const score = (other: string) =>
+    (VCPUS[other] === VCPUS[type] ? 4 : 0) +
+    (other[0] === kind ? 2 : 0) +
+    (other.split(".")[0]?.at(-1) === processor ? 1 : 0);
+  return [...offered].sort((a, b) => score(b) - score(a))[0];
+}
+
 /** Keeps settings that depend on each other consistent after a change. */
 function settle(setup: Setup): Setup {
-  const next = { ...setup };
+  let next = { ...setup };
   if (next.second === next.region) next.second = "";
+  next.zones = Math.min(next.zones, zonesIn(...regionsOf(next)));
+  const offered = offeredTypes(next);
+  if (!offered.includes(next.instanceType)) {
+    const closest = closestType(next.instanceType, offered);
+    if (closest) {
+      next = {
+        ...next,
+        instanceType: closest,
+        capacity: resized(next, closest),
+      };
+    }
+  }
   if (next.second !== "" && next.entry === "alias") next.entry = "failover";
   if (next.second === "" && isMultiRegion(next.entry)) next.entry = "alias";
   // An NLB has one algorithm, and an ALB cannot use it.

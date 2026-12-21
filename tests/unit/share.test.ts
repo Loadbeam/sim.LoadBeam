@@ -204,7 +204,7 @@ test.each<[string, string, string]>([
   [
     "a number out of range",
     linkOf(full({ today: { ...today, zones: 99 } })),
-    "the link.today.zones must be a number from 1 to 3.",
+    "the link.today.zones must be a number from 1 to 6.",
   ],
   [
     "a number as text",
