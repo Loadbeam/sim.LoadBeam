@@ -128,7 +128,16 @@ a:hover {
   white-space: nowrap;
 }
 
-.logo img {
+/* Its parts turn and move about the centre of the mark. */
+.ring,
+.ring * {
+  overflow: visible;
+  transform-box: view-box;
+  transform-origin: 32px 32px;
+}
+
+.logo img,
+.logo .ring {
   width: 0.7em;
   height: 0.7em;
   margin-right: 0.22em;

@@ -21,6 +21,7 @@ import {
 } from "../../scenarios/setup.ts";
 import { BadLink, decodeLink } from "../../scenarios/share.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
+import { Logo } from "../Logo.tsx";
 import { currentTheme, setTheme, type Theme } from "../theme.ts";
 import { Deck } from "./Deck.tsx";
 import { LAST } from "./draw-track.ts";
@@ -277,7 +278,8 @@ export function App() {
     <>
       <header className="bar">
         <a className="logo" href="/">
-          <img src="/favicon.svg" alt="" width="28" height="28" />
+          {/* The run's own arcs turn beside it, so it waits for them. */}
+          <Logo quiet={() => playback.playing} />
           Loadbeam
         </a>
         <h1 className="hidden">Loadbeam cockpit</h1>

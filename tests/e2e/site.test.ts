@@ -201,10 +201,14 @@ test("the failure rows follow the scroll", async ({ page }) => {
 for (const path of ["/", "/docs/"]) {
   test(`${path} shows the logo in the header`, async ({ page }) => {
     await page.goto(path);
-    const logo = page.locator(".logo img");
+    const logo = page.locator(".logo img, .logo .ring");
     await expect(logo).toBeVisible();
     expect(
-      await logo.evaluate((img: HTMLImageElement) => img.naturalWidth),
+      await logo.evaluate((mark) =>
+        mark instanceof HTMLImageElement
+          ? mark.naturalWidth
+          : mark.querySelectorAll("path").length,
+      ),
     ).toBeGreaterThan(0);
     // The symbol must not outgrow the name beside it.
     const share = await logo.evaluate(
@@ -352,3 +356,17 @@ for (const path of ["/", "/docs/"]) {
     await expect(link).toHaveAttribute("href", "/app/");
   });
 }
+
+test("the logo has an outage when pointed at, unless motion is reduced", async ({
+  page,
+}) => {
+  const moving = () => page.evaluate(() => document.getAnimations().length);
+  await page.goto("/");
+  await page.locator(".logo .ring").hover();
+  await expect.poll(moving).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.locator(".logo .ring").hover();
+  await page.waitForTimeout(300);
+  expect(await moving()).toBe(0);
+});
