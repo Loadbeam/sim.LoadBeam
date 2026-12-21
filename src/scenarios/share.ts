@@ -3,6 +3,7 @@ import { STAYS_RECOVERED_FOR } from "../engine/measure.ts";
 import { LIMITS } from "../engine/validate.ts";
 import { ENGINE_VERSION } from "../engine/version.ts";
 import { AWS_PRICES } from "../vendors/aws-prices.ts";
+import { COUNTRY_IDS, type CountryId, OLD_LOCATIONS } from "./countries.ts";
 import { FAILS_AT, FAILURES } from "./failures.ts";
 import {
   type Break,
@@ -13,12 +14,7 @@ import {
   type Own,
   type Shift,
 } from "./own.ts";
-import {
-  LOCATION_IDS,
-  type LocationId,
-  REGION_IDS,
-  zonesIn,
-} from "./places.ts";
+import { REGION_IDS, zonesIn } from "./places.ts";
 import {
   change,
   DEFAULT_SETUP,
@@ -26,6 +22,7 @@ import {
   type Load,
   RANGES,
   type Setup,
+  type Share,
 } from "./setup.ts";
 import { DEEDS, type Hit, samePlace } from "./targets.ts";
 
@@ -57,8 +54,10 @@ declare function btoa(text: string): string;
 declare function atob(text: string): string;
 
 const PREFIX = "#v1.";
-const LONGEST = 4096;
-const MOST_CUSTOMERS = 5;
+// Room for a split across every country.
+const LONGEST = 8192;
+/** Links from before countries had at most this many locations. */
+const MOST_OLD_CUSTOMERS = 5;
 
 /** Without names, or a run with many of them would not fit in a link. */
 const packed = ({ side, region, zone, target, deed, at }: Hit) => [
@@ -200,21 +199,80 @@ const setup: Reader<Setup> = (value, name) => {
   return read;
 };
 
-const customers: Reader<Load["customers"]> = (value, name) => {
-  if (
-    !Array.isArray(value) ||
-    value.length < 1 ||
-    value.length > MOST_CUSTOMERS
-  ) {
-    return fail(name, `a list of 1 to ${MOST_CUSTOMERS} locations`);
+const shares: Reader<readonly Share[]> = (value, name) => {
+  if (!Array.isArray(value) || value.length > COUNTRY_IDS.length) {
+    return fail(name, `a list of up to ${COUNTRY_IDS.length} countries`);
   }
-  const customer = object<{ location: LocationId; rate: number }>({
-    location: one(...LOCATION_IDS),
-    rate: number(1, 100_000),
+  const each = object<Share>({
+    country: one(...COUNTRY_IDS),
+    share: number(0, 100, false),
   });
-  const read = value.map((each) => customer(each, name));
-  if (new Set(read.map(({ location }) => location)).size < read.length) {
-    return fail(name, "different locations");
+  const read = value.map((one) => each(one, name));
+  if (new Set(read.map(({ country }) => country)).size < read.length) {
+    return fail(name, "different countries");
+  }
+  return read;
+};
+
+const peak = number(1, 20, false);
+const responseKb = number(1, 10_000);
+
+const newLoad = object<Load>({
+  traffic: number(1, 1_000_000),
+  split: one("worldwide", "own"),
+  shares,
+  peak,
+  responseKb,
+});
+
+interface OldLoad {
+  customers: { location: string; rate: number }[];
+  peak: number;
+  responseKb: number;
+}
+
+/** Links from before countries named up to five places, each with a rate. */
+const oldLoad = object<OldLoad>({
+  customers: (value, name) => {
+    if (
+      !Array.isArray(value) ||
+      value.length < 1 ||
+      value.length > MOST_OLD_CUSTOMERS
+    ) {
+      return fail(name, `a list of 1 to ${MOST_OLD_CUSTOMERS} locations`);
+    }
+    const customer = object<{ location: string; rate: number }>({
+      location: one(...Object.keys(OLD_LOCATIONS)),
+      rate: number(1, 100_000),
+    });
+    const read = value.map((each) => customer(each, name));
+    if (new Set(read.map(({ location }) => location)).size < read.length) {
+      return fail(name, "different locations");
+    }
+    return read;
+  },
+  peak,
+  responseKb,
+});
+
+const load: Reader<Load> = (value, name) => {
+  if (typeof value === "object" && value !== null && "customers" in value) {
+    const old = oldLoad(value, name);
+    const traffic = old.customers.reduce((sum, { rate }) => sum + rate, 0);
+    return {
+      traffic,
+      split: "own",
+      shares: old.customers.map(({ location, rate }) => ({
+        country: OLD_LOCATIONS[location] as CountryId,
+        share: (rate / traffic) * 100,
+      })),
+      peak: old.peak,
+      responseKb: old.responseKb,
+    };
+  }
+  const read = newLoad(value, name);
+  if (read.split === "own" && read.shares.length === 0) {
+    return fail(`${name}.shares`, "at least one country");
   }
   return read;
 };
@@ -328,11 +386,7 @@ const opened = object<Opened>({
   engine: number(1, 1_000_000),
   today: setup,
   proposed: setup,
-  load: object<Load>({
-    customers: (value) => customers(value, "customers"),
-    peak: number(1, 20, false),
-    responseKb: number(1, 10_000),
-  }),
+  load,
   goal: object<Goal>({
     recovery: number(1, 270),
     availability: one(0.99, 0.999, 0.9995, 0.9999),
@@ -366,6 +420,12 @@ export function decodeLink(hash: string): Opened | null {
     throw new BadLink("This link is damaged. Part of it may be missing.");
   }
   const read = opened(value, "the link");
+  // Before countries, places had other points, so the same engine can give a
+  // different result. Saying the link is older shows the note that says so.
+  const load = (value as { load?: object }).load;
+  if (typeof load === "object" && load !== null && "customers" in load) {
+    read.engine = Math.min(read.engine, ENGINE_VERSION - 1);
+  }
   if (!read.tests.includes(read.failure)) {
     throw new BadLink(
       "This link is not valid: the failure on screen was not tested.",

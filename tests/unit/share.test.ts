@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
 import { ENGINE_VERSION } from "../../src/engine/version.ts";
+import { COUNTRY_IDS } from "../../src/scenarios/countries.ts";
 import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import { changes } from "../../src/scenarios/fixes.ts";
 import { MOST_BREAKS, OWN } from "../../src/scenarios/own.ts";
-import { LOCATION_IDS, REGION_IDS } from "../../src/scenarios/places.ts";
+import { REGION_IDS } from "../../src/scenarios/places.ts";
 import { buildStack, change, changeFor } from "../../src/scenarios/setup.ts";
 import {
   BadLink,
@@ -87,17 +88,16 @@ test("a link from before auto scaling opens without it", () => {
 });
 
 test("the longest possible link fits", () => {
-  const customers = (
-    [
-      "southeast-asia",
-      "west-europe",
-      "australia",
-      "us-east",
-      "us-west",
-    ] as const
-  ).map((location) => ({ location, rate: 99_999 }));
-  const load = { customers, peak: 19.9, responseKb: 9999 };
-  expect(encodeLink(shared({ load })).length).toBeLessThan(3000);
+  // Every country, each with a share as long as it gets.
+  const shares = COUNTRY_IDS.map((country) => ({ country, share: 33.3 }));
+  const load = {
+    traffic: 999_999,
+    split: "own" as const,
+    shares,
+    peak: 19.9,
+    responseKb: 9999,
+  };
+  expect(encodeLink(shared({ load })).length).toBeLessThan(6000);
   expect(REGION_IDS.every((id) => id.length < 16)).toBe(true);
 });
 
@@ -165,22 +165,20 @@ test("a link has room for the most that can be done", () => {
     region: "ap-southeast-2",
     second: "ap-northeast-1",
   });
-  const customers = LOCATION_IDS.toSorted((a, b) => b.length - a.length)
-    .slice(0, 5)
-    .map((location) => ({ location, rate: 100_000 }));
+  const shares = COUNTRY_IDS.map((country) => ({ country, share: 33.3 }));
   const link = encodeLink({
     ...shared({ own, tests: [...FAILURES.map(({ id }) => id), OWN] }),
     today: busy,
     proposed: busy,
-    load: { ...DEFAULT_LOAD, customers },
+    load: { ...DEFAULT_LOAD, traffic: 999_999, shares },
   });
-  expect(link.length).toBeLessThan(4096);
+  expect(link.length).toBeLessThan(8192);
   expect(decodeLink(link)?.own).toEqual(own);
 });
 
-const [customer] = DEFAULT_LOAD.customers;
+const [share] = DEFAULT_LOAD.shares;
 test.each<[string, string, string]>([
-  ["too long", `#v1.${"A".repeat(5000)}`, "too long"],
+  ["too long", `#v1.${"A".repeat(9000)}`, "too long"],
   ["another address", "#collaborate", "not made by Loadbeam"],
   ["cut off", encodeLink(shared()).slice(0, 200), "damaged"],
   ["not base64", "#v1.%%%", "damaged"],
@@ -293,15 +291,13 @@ test.each<[string, string, string]>([
   ],
   [
     "the same location twice",
-    linkOf(
-      full({ load: { ...DEFAULT_LOAD, customers: [customer, customer] } }),
-    ),
-    "customers must be different locations",
+    linkOf(full({ load: { ...DEFAULT_LOAD, shares: [share, share] } })),
+    "shares must be different countries",
   ],
   [
     "no customers",
-    linkOf(full({ load: { ...DEFAULT_LOAD, customers: [] } })),
-    "customers must be a list of 1 to 5 locations",
+    linkOf(full({ load: { ...DEFAULT_LOAD, shares: [] } })),
+    "shares must be at least one country",
   ],
   [
     "an inherited field",
@@ -313,4 +309,40 @@ test.each<[string, string, string]>([
   expect(() => decodeLink(link)).toThrow(message);
   // Nothing from the link itself is repeated back.
   expect(() => decodeLink(link)).not.toThrow(/<script>|<img/);
+});
+
+test("a link from before countries opens with the same traffic", () => {
+  const old = {
+    customers: [
+      { location: "us-east", rate: 600 },
+      { location: "west-europe", rate: 200 },
+      { location: "india", rate: 200 },
+    ],
+    peak: 1.3,
+    responseKb: 5,
+  };
+  const opened = decodeLink(linkOf(full({ load: old })));
+  expect(opened?.load).toEqual({
+    traffic: 1000,
+    split: "own",
+    shares: [
+      { country: "us-east", share: 60 },
+      { country: "germany", share: 20 },
+      { country: "india-south", share: 20 },
+    ],
+    peak: 1.3,
+    responseKb: 5,
+  });
+});
+
+test("a link from before countries says its results may differ", () => {
+  const old = {
+    customers: [{ location: "india", rate: 100 }],
+    peak: 1.3,
+    responseKb: 5,
+  };
+  expect(decodeLink(linkOf(full({ load: old })))?.engine).toBeLessThan(
+    ENGINE_VERSION,
+  );
+  expect(decodeLink(encodeLink(shared()))?.engine).toBe(ENGINE_VERSION);
 });

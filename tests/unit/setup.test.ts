@@ -1,11 +1,16 @@
 import { expect, test } from "vitest";
 import { bill } from "../../src/cost/bill.ts";
 import { simulate } from "../../src/engine/simulate.ts";
+import { LIMITS } from "../../src/engine/validate.ts";
+import {
+  COUNTRIES,
+  COUNTRY_IDS,
+  worldwideShares,
+} from "../../src/scenarios/countries.ts";
 import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import { changes } from "../../src/scenarios/fixes.ts";
 import {
-  LOCATION_IDS,
   REGION_IDS,
   roundTripMs,
   spareRegion,
@@ -16,7 +21,9 @@ import {
   buildUsage,
   change,
   changeFor,
+  customerGroups,
   DEFAULT_SETUP,
+  type Load,
   offeredTypes,
   type Setup,
 } from "../../src/scenarios/setup.ts";
@@ -77,8 +84,13 @@ test("two large serve what four medium do, but lose more with one", () => {
     instanceType: "m7g.medium",
     targetsPerZone: 2,
   });
-  const customers = [{ location: "us-east", rate: 300 }] as const;
-  const load = { customers, peak: 1, responseKb: 5 };
+  const load: Load = {
+    traffic: 300,
+    split: "own",
+    shares: [{ country: "us-east", share: 100 }],
+    peak: 1,
+    responseKb: 5,
+  };
   const play = (setup: Setup, id: string) => {
     const on = buildStack(setup);
     const preset = FAILURES.find((one) => one.id === id);
@@ -109,21 +121,27 @@ test("every region and instance type on offer has a price", () => {
       second: spareRegion(region),
       entry: "accelerator",
     });
-    for (const location of LOCATION_IDS) {
-      const load = { ...DEFAULT_LOAD, customers: [{ location, rate: 100 }] };
-      const total = (instanceType: string) =>
-        bill(buildStack(setup), instanceType, buildUsage(load), AWS_PRICES)
-          .total;
-      for (const type of offeredTypes(setup)) {
-        expect(total(type)).toBeGreaterThan(0);
-      }
+    const total = (load: Load, instanceType: string) =>
+      bill(buildStack(setup), instanceType, buildUsage(load), AWS_PRICES).total;
+    // Worldwide has a group for every area Global Accelerator prices.
+    const everywhere: Load = { ...DEFAULT_LOAD, split: "worldwide" };
+    for (const type of offeredTypes(setup)) {
+      expect(total(everywhere, type)).toBeGreaterThan(0);
+    }
+    for (const country of COUNTRY_IDS) {
+      const one: Load = { ...DEFAULT_LOAD, shares: [{ country, share: 100 }] };
+      expect(total(one, setup.instanceType)).toBeGreaterThan(0);
     }
   }
 });
 
 test("round trips are short nearby and long across oceans", () => {
-  expect(roundTripMs("us-east", "us-east-1")).toBeLessThanOrEqual(10);
-  expect(roundTripMs("australia", "us-east-1")).toBeGreaterThan(200);
+  expect(roundTripMs(COUNTRIES["us-east"].at, "us-east-1")).toBeLessThanOrEqual(
+    10,
+  );
+  expect(
+    roundTripMs(COUNTRIES["australia-east"].at, "us-east-1"),
+  ).toBeGreaterThan(200);
   expect(spareRegion("us-east-1")).not.toBe("us-east-2");
 });
 
@@ -215,4 +233,86 @@ test("any two regions share an instance type", () => {
       ).toBeGreaterThan(0);
     }
   }
+});
+
+test("worldwide shares follow internet users and add up to 100%", () => {
+  const shares = worldwideShares();
+  expect(shares).toHaveLength(COUNTRY_IDS.length);
+  const total = shares.reduce((sum, { share }) => sum + share, 0);
+  expect(total).toBeCloseTo(100, 6);
+  expect(shares[0]?.country).toBe("india-north");
+});
+
+test("many countries are simulated in groups that keep their price area", () => {
+  const load: Load = { ...DEFAULT_LOAD, split: "worldwide" };
+  const groups = customerGroups(load);
+  expect(groups.length).toBeLessThanOrEqual(LIMITS.clients);
+  const rate = groups.reduce((sum, group) => sum + group.rate, 0);
+  expect(rate).toBeCloseTo(load.traffic, 6);
+  const edges = new Set(COUNTRY_IDS.map((id) => COUNTRIES[id].edge));
+  expect(new Set(groups.map(({ edge }) => edge))).toEqual(edges);
+  for (const group of groups) {
+    for (const country of group.countries) {
+      expect(COUNTRIES[country].edge).toBe(group.edge);
+    }
+  }
+  expect(groups.flatMap(({ countries }) => countries)).toHaveLength(
+    COUNTRY_IDS.length,
+  );
+});
+
+test("a few countries are simulated one by one, shares in proportion", () => {
+  const load: Load = {
+    ...DEFAULT_LOAD,
+    traffic: 900,
+    shares: [
+      { country: "japan", share: 20 },
+      { country: "brazil", share: 10 },
+      { country: "kenya", share: 0 },
+    ],
+  };
+  expect(
+    customerGroups(load).map(({ name, rate }) => [name, Math.round(rate)]),
+  ).toEqual([
+    ["Japan", 600],
+    ["Brazil", 300],
+  ]);
+});
+
+test("worldwide keeps far-apart parts of a country in their own groups", () => {
+  const groups = customerGroups({ ...DEFAULT_LOAD, split: "worldwide" });
+  const groupOf = (country: string) =>
+    groups.findIndex(({ countries }) => countries.includes(country as never));
+  expect(groupOf("us-east")).not.toBe(groupOf("us-west"));
+  expect(groupOf("india-north")).not.toBe(groupOf("india-south"));
+});
+
+test("every group sends enough for the engine, even with little traffic", () => {
+  for (const load of [
+    { ...DEFAULT_LOAD, traffic: 1, split: "worldwide" as const },
+    {
+      ...DEFAULT_LOAD,
+      traffic: 10,
+      shares: [
+        { country: "japan" as const, share: 100 },
+        { country: "fiji" as const, share: 0.05 },
+      ],
+    },
+  ]) {
+    const groups = customerGroups(load);
+    for (const { rate } of groups) expect(rate).toBeGreaterThanOrEqual(0.1);
+    const rate = groups.reduce((sum, group) => sum + group.rate, 0);
+    expect(rate).toBeCloseTo(load.traffic, 6);
+  }
+});
+
+test("shares that are all 0 are spread evenly", () => {
+  const groups = customerGroups({
+    ...DEFAULT_LOAD,
+    shares: [
+      { country: "japan", share: 0 },
+      { country: "brazil", share: 0 },
+    ],
+  });
+  expect(groups.map(({ rate }) => rate)).toEqual([500, 500]);
 });

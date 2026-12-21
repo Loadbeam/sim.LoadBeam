@@ -481,8 +481,7 @@ function judge(result: Result, { load, today, goal }: Plan): Verdict {
   return assess(result, scenario, goal, normalRate(load));
 }
 
-const normalRate = ({ customers }: Load) =>
-  customers.reduce((sum, { rate }) => sum + rate, 0);
+const normalRate = ({ traffic }: Load) => traffic;
 
 function pick<T>(
   both: Record<Side, Record<string, T>>,

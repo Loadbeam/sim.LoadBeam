@@ -1,16 +1,16 @@
-import type { Dispatch } from "react";
-import { EXAMPLES } from "../../scenarios/examples.ts";
+import { type Dispatch, useRef } from "react";
 import {
-  LOCATION_IDS,
-  LOCATIONS,
-  type LocationId,
-} from "../../scenarios/places.ts";
-import type { Load, Setup } from "../../scenarios/setup.ts";
+  COUNTRIES,
+  COUNTRY_IDS,
+  type CountryId,
+  WORLDWIDE_SOURCE,
+  worldwideShares,
+} from "../../scenarios/countries.ts";
+import { EXAMPLES } from "../../scenarios/examples.ts";
+import type { Load, Setup, Share } from "../../scenarios/setup.ts";
 import { type Field, field, rangeOf, SECTIONS } from "./fields.ts";
 import { NumberField } from "./NumberField.tsx";
 import type { Action, Plan } from "./state.ts";
-
-const MOST_CUSTOMERS = 5;
 
 export const STACK_NAMES = { today: "Today", proposed: "Proposed" } as const;
 
@@ -166,77 +166,55 @@ function Customers({
   load: Load;
   dispatch: Dispatch<Action>;
 }) {
-  const { customers } = load;
   const update = (part: Partial<Load>) =>
     dispatch({ do: "load", load: { ...load, ...part } });
-  const replace = (index: number, part: Partial<Load["customers"][number]>) =>
-    update({
-      customers: customers.map((one, i) =>
-        i === index ? { ...one, ...part } : one,
-      ),
-    });
-  const unused = (current?: LocationId) =>
-    LOCATION_IDS.filter(
-      (id) => id === current || !customers.some((one) => one.location === id),
-    );
-  const [spare] = unused();
+  const worldwide = load.split === "worldwide";
 
   return (
     <fieldset>
       <legend>Customers</legend>
-      {customers.map(({ location, rate }, i) => (
-        <div className="customer" key={location}>
-          <select
-            aria-label={`Location ${i + 1}`}
-            value={location}
-            onChange={(event) =>
-              replace(i, { location: event.target.value as LocationId })
-            }
-          >
-            {unused(location).map((id) => (
-              <option key={id} value={id}>
-                {LOCATIONS[id].name}
-              </option>
-            ))}
-          </select>
-          <NumberField
-            id={`rate-${location}`}
-            label={`Requests a second from ${LOCATIONS[location].name}`}
-            value={rate}
-            min={1}
-            max={100_000}
-            onCommit={(next) => replace(i, { rate: next })}
-          />
-          <span>/s</span>
-          {customers.length > 1 && (
-            <button
-              type="button"
-              aria-label={`Remove ${LOCATIONS[location].name}`}
-              onClick={() =>
-                update({
-                  customers: customers.filter((_, other) => other !== i),
-                })
-              }
-            >
-              ✕
-            </button>
-          )}
-        </div>
-      ))}
       <div className="customer">
-        {spare && customers.length < MOST_CUSTOMERS && (
-          <button
-            type="button"
-            className="link"
-            onClick={() =>
-              update({
-                customers: [...customers, { location: spare, rate: 100 }],
-              })
-            }
-          >
-            Add a location
-          </button>
-        )}
+        <label htmlFor="traffic">Normal traffic</label>
+        <NumberField
+          id="traffic"
+          label="Normal traffic, requests a second"
+          value={load.traffic}
+          min={1}
+          max={1_000_000}
+          onCommit={(traffic) => update({ traffic })}
+        />
+        <span>/s</span>
+      </div>
+      <fieldset className="split">
+        <legend className="hidden">Where it comes from</legend>
+        <button
+          type="button"
+          aria-pressed={worldwide}
+          onClick={() => update({ split: "worldwide" })}
+        >
+          Worldwide
+        </button>
+        <button
+          type="button"
+          aria-pressed={!worldwide}
+          onClick={() =>
+            update({
+              split: "own",
+              shares: load.shares.length > 0 ? load.shares : startingShares(),
+            })
+          }
+        >
+          Your own split
+        </button>
+      </fieldset>
+      {worldwide ? (
+        <Worldwide
+          onEdit={() => update({ split: "own", shares: startingShares() })}
+        />
+      ) : (
+        <OwnSplit load={load} update={update} />
+      )}
+      <div className="customer">
         <label htmlFor="peak">Peak, times normal</label>
         <NumberField
           id="peak"
@@ -260,5 +238,166 @@ function Customers({
         />
       </div>
     </fieldset>
+  );
+}
+
+/** Shown first in Worldwide, the rest as a count. */
+const LARGEST = 8;
+
+function Worldwide({ onEdit }: { onEdit: () => void }) {
+  const shares = worldwideShares();
+  return (
+    <div className="countries">
+      <p className="quiet">Each country's share follows its internet users.</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Country</th>
+            <th scope="col" className="num">
+              Share
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {shares.slice(0, LARGEST).map(({ country, share }) => (
+            <tr key={country}>
+              <th scope="row">{COUNTRIES[country].name}</th>
+              <td className="num">{percentOf(share)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="customer">
+        <span>and {shares.length - LARGEST} more countries</span>
+        <button type="button" className="link" onClick={onEdit}>
+          Edit shares
+        </button>
+      </div>
+      <p className="quiet">
+        {WORLDWIDE_SOURCE}. China and Russia are left out.
+      </p>
+    </div>
+  );
+}
+
+const percentOf = (share: number) =>
+  `${share.toLocaleString("en", { maximumFractionDigits: 1 })}%`;
+
+/**
+ * Worldwide's shares as a start for editing: countries with 1% or more,
+ * rounded, with the rounding given to the largest so they add up to 100.
+ */
+function startingShares(): Share[] {
+  const kept = worldwideShares().filter(({ share }) => share >= 1);
+  const total = kept.reduce((sum, { share }) => sum + share, 0);
+  const rounded = kept.map(({ country, share }) => ({
+    country,
+    share: Math.round((share / total) * 1000) / 10,
+  }));
+  const sum = rounded.reduce((all, { share }) => all + share, 0);
+  const [first] = rounded;
+  if (first) first.share = Math.round((first.share + 100 - sum) * 10) / 10;
+  return rounded;
+}
+
+function OwnSplit({
+  load,
+  update,
+}: {
+  load: Load;
+  update: (part: Partial<Load>) => void;
+}) {
+  const { shares } = load;
+  const add = useRef<HTMLSelectElement>(null);
+  const total = shares.reduce((sum, { share }) => sum + share, 0);
+  const replace = (index: number, part: Partial<Share>) =>
+    update({
+      shares: shares.map((one, i) => (i === index ? { ...one, ...part } : one)),
+    });
+  const unused = (current?: CountryId) =>
+    COUNTRY_IDS.filter(
+      (id) => id === current || !shares.some((one) => one.country === id),
+    );
+  const left = Math.round((100 - total) * 10) / 10;
+
+  return (
+    <div className="countries">
+      {shares.map(({ country, share }, i) => (
+        // By place, not country, so changing the country keeps focus here.
+        <div className="customer" key={i}>
+          <select
+            aria-label={`Country ${i + 1}`}
+            value={country}
+            onChange={(event) =>
+              replace(i, { country: event.target.value as CountryId })
+            }
+          >
+            {unused(country).map((id) => (
+              <option key={id} value={id}>
+                {COUNTRIES[id].name}
+              </option>
+            ))}
+          </select>
+          <NumberField
+            id={`share-${country}`}
+            label={`Share from ${COUNTRIES[country].name}, percent`}
+            value={share}
+            min={0}
+            max={100}
+            step={0.1}
+            onCommit={(next) => replace(i, { share: next })}
+          />
+          <span>%</span>
+          {shares.length > 1 && (
+            <button
+              type="button"
+              aria-label={`Remove ${COUNTRIES[country].name}`}
+              onClick={() => {
+                update({ shares: shares.filter((_, other) => other !== i) });
+                // The button goes with its row, so focus moves to the list's end.
+                add.current?.focus();
+              }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="customer total">
+        <select
+          ref={add}
+          aria-label="Add a country"
+          value=""
+          onChange={(event) =>
+            update({
+              shares: [
+                ...shares,
+                { country: event.target.value as CountryId, share: 0 },
+              ],
+            })
+          }
+        >
+          <option value="" disabled>
+            Add a country
+          </option>
+          {unused().map((id) => (
+            <option key={id} value={id}>
+              {COUNTRIES[id].name}
+            </option>
+          ))}
+        </select>
+        <span className={left === 0 ? "sum" : "sum short"} aria-live="polite">
+          {left === 0
+            ? "100%"
+            : `${percentOf(total)}, ${percentOf(Math.abs(left))} ${left > 0 ? "to place" : "too much"}`}
+        </span>
+      </div>
+      {left !== 0 && (
+        <p className="quiet">
+          A run spreads the shares in proportion, so they count as if they added
+          up to 100%.
+        </p>
+      )}
+    </div>
   );
 }

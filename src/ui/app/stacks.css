@@ -57,6 +57,46 @@
   color: var(--quiet);
 }
 
+.stacks .split {
+  display: flex;
+  margin: 6px 0;
+  border: 2px solid var(--ink);
+}
+
+.stacks .split button {
+  flex: 1;
+  min-height: 36px;
+}
+
+.stacks .split button + button {
+  border-left: 2px solid var(--ink);
+}
+
+.stacks .split button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+.countries .quiet {
+  margin: 4px 0;
+}
+
+.customer.total {
+  border-top: 2px solid var(--ink);
+}
+
+.customer.total .sum {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+/* Orange, not red: the run still works, spreading the shares in proportion. */
+.customer.total .sum.short {
+  color: light-dark(#a34700, #f0a35c);
+}
+
 .stacks table {
   width: 100%;
   margin-top: 10px;

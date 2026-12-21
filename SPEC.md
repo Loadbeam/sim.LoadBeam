@@ -185,8 +185,10 @@ dependencies. It runs in a Web Worker.
 
 | Element | Model |
 |---|---|
-| Arrivals | Poisson, with a configurable rate per client region |
-| Clients | A fixed population per region, each with its own DNS cache expiry |
+| Customers | One normal traffic total, split by country: Worldwide, in proportion to each country's internet users (DataReportal, Digital 2025), or the visitor's own percentages, spread in proportion when they do not add up to 100. 59 entries: countries, with the United States, Canada, India and Australia split into parts. China and Russia are left out |
+| Client groups | One per country, at its biggest city. Above 12, groups that Global Accelerator prices the same and that are within 1,500 km merge, moving the least traffic the least distance first, and sit at their traffic-weighted centre. Farther ones merge only to stay within the engine's 20. A group under 0.1 requests a second joins its nearest. Shares that are all 0 count as equal |
+| Arrivals | Poisson, with a rate per client group |
+| Clients | A fixed population per group, each with its own DNS cache expiry |
 | Target | Fixed concurrent slots plus a bounded queue |
 | Instance type | M, C and R types of the two latest Graviton, Intel and AMD generations, where every region of the stack offers them. Choosing another one scales requests per second per target with its vCPUs, and leaves the time per request alone. This assumes that the CPU is the limit. The number can still be set by hand |
 | Service time | Log-normal, set by median and p99 |
@@ -407,9 +409,11 @@ Examples fill in both stacks and select a failure. Each one teaches one thing.
 ### 5.2 Share links
 
 Both stacks, customers, goal, the failures tested and the one on screen live in the URL fragment as `#v1.<payload>`, so it is never sent
-to the server. Links are untrusted input: maximum 4 KB, parsed against a strict
+to the server. Links are untrusted input: maximum 8 KB, room for a split across every country, parsed against a strict
 schema, range-checked, unknown fields rejected, never rendered as HTML. An
-invalid link shows what is wrong and loads the default scenario.
+invalid link shows what is wrong and loads the default scenario. A link from
+before countries opens with each old place mapped to the nearest country, and
+says that its results may differ.
 
 Links record the engine version. When it differs, the UI says results may vary.
 

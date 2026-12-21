@@ -55,4 +55,16 @@ export const GLOBAL_ACCELERATOR_BEHAVIOUR: readonly Behaviour[] = [
     source: `${DOCS}/introduction-how-it-works.html`,
     checkedOn,
   },
+  {
+    rule: "Customers in a country pay the data transfer premium of the destination group AWS names for it: the United States, Mexico and Canada; Europe, Israel and Türkiye; India, the Philippines, Thailand and Vietnam; Australia and New Zealand; South Africa, Kenya and Nigeria; and the others by name.",
+    label: "documented",
+    source: "https://aws.amazon.com/global-accelerator/pricing/",
+    checkedOn: "2026-12-21",
+  },
+  {
+    rule: "AWS does not name every country. We put Morocco with Europe, Egypt with the Middle East, Pakistan and Bangladesh with India, and Fiji with Australia, by geography.",
+    label: "approximated",
+    source: "https://aws.amazon.com/global-accelerator/pricing/",
+    checkedOn: "2026-12-21",
+  },
 ];

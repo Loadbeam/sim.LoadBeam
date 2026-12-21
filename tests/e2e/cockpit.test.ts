@@ -126,14 +126,14 @@ test("a slider let go where it began still finishes every result", async ({
 test("a stack that cannot run says why, until it can", async ({ page }) => {
   await run(page);
   await show(page, "Stacks");
-  const rate = page.getByLabel("Requests a second from US East");
-  await rate.fill("100000");
+  const rate = page.getByLabel("Normal traffic, requests a second");
+  await rate.fill("1000000");
   await rate.press("Enter");
   const peak = page.getByLabel("Peak, times normal", { exact: true });
   await peak.fill("11");
   await peak.press("Enter");
   await expect(page.locator(".finding")).toContainText(
-    "Requests per second from US East must be a number from 0.1 to 1000000",
+    "Requests per second from United States (East) must be a number from 0.1 to 1000000",
   );
   await page.getByRole("button", { name: /^First run/ }).click();
   await expect(page.locator(".finding")).toContainText("Proposed recovers");
@@ -694,4 +694,30 @@ test("a big fleet is drawn in groups, with real counts and costs", async ({
     page.getByText(/1,600 targets, drawn in groups of about 27/),
   ).toBeVisible();
   await rerun(page);
+});
+
+test("customers come from countries, worldwide or in your own split", async ({
+  page,
+}) => {
+  await open(page);
+  await show(page, "Stacks");
+  const customers = page.getByRole("group", { name: "Customers" });
+  await customers.getByRole("button", { name: "Worldwide" }).click();
+  await expect(customers.getByRole("rowheader").first()).toHaveText(
+    "India (North)",
+  );
+  await customers.getByRole("button", { name: "Edit shares" }).click();
+  await expect(customers.locator(".sum")).toHaveText("100%");
+  await customers.getByLabel("Add a country").selectOption("Fiji");
+  await expect(customers.locator(".sum")).toHaveText("100%");
+  const fiji = customers.getByLabel("Share from Fiji, percent");
+  await fiji.fill("10");
+  await fiji.press("Enter");
+  await expect(customers.locator(".sum")).toHaveText("110%, 10% too much");
+  await expect(page.getByText("A run spreads the shares")).toBeVisible();
+  await customers.getByRole("button", { name: "Remove Fiji" }).click();
+  await expect(customers.getByLabel("Add a country")).toBeFocused();
+  await customers.getByRole("button", { name: "Worldwide" }).click();
+  await customers.getByRole("button", { name: "Your own split" }).click();
+  await expect(customers.locator(".sum")).toHaveText("100%");
 });
