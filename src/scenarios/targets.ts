@@ -170,19 +170,23 @@ export function failuresOf(
     return found;
   };
   const targets = [index];
-  // A process that died refuses connections. A machine that is off is silent.
+  // A process that died refuses connections. A machine that is off or
+  // rebooting is silent, and EC2 sees one that is off.
   const down = merge(({ machine }) =>
     machine === "ok" || machine === "slow"
       ? null
       : machine === "crashed"
         ? "refuse"
-        : "hang",
-  ).flatMap(({ what: mode, ...span }) =>
+        : machine === "booting"
+          ? "hang"
+          : "off",
+  ).flatMap(({ what, ...span }) =>
     outside(span, losses).map(
       ({ at, until }): Failure => ({
         kind: "crash",
         targets,
-        mode,
+        mode: what === "refuse" ? "refuse" : "hang",
+        ...(what === "off" ? { off: true } : {}),
         at,
         ...ended(until),
       }),

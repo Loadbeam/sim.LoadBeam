@@ -17,7 +17,35 @@ export interface Traffic {
   toRegion: Flow[][];
   /** From each region's load balancer to each target, zone by zone. */
   toTarget: Flow[][][];
+  /** The engine's number for each of those. */
+  ids: number[][][];
   total: Flow;
+}
+
+/**
+ * The targets each zone has at a moment, by the engine's numbers: those it
+ * started with, then those auto scaling launched so far. A replaced one stays
+ * in view, so that the picture does not jump.
+ */
+export function targetIds(
+  stack: Stack,
+  result: Result,
+  time: number,
+): number[][][] {
+  let next = 0;
+  const ids = stack.regions.map(({ zones }) =>
+    zones.map((zone) => Array.from({ length: zone.targets }, () => next++)),
+  );
+  const zoneOf = stack.regions.flatMap(({ zones }, region) =>
+    zones.map((_, zone) => [region, zone] as const),
+  );
+  for (const { kind, at, node, target } of result.events) {
+    if (at > time) break;
+    if (kind !== "targetLaunched" || node === null || target === null) continue;
+    const [region, zone] = zoneOf[node] ?? [0, 0];
+    ids[region]?.[zone]?.push(target);
+  }
+  return ids;
 }
 
 /**
@@ -93,11 +121,14 @@ export function trafficAt(
   const toRegion = Array.from({ length: clients.from }, () =>
     stack.regions.map(empty),
   );
-  const toTarget = stack.regions.map(({ zones }) =>
-    zones.map((zone) => Array.from({ length: zone.targets }, empty)),
-  );
-  // In the order the engine numbers them.
-  const eachTarget = toTarget.flat(2);
+  const ids = targetIds(stack, result, now);
+  const toTarget = ids.map((zones) => zones.map((zone) => zone.map(empty)));
+  // By the engine's numbers.
+  const eachTarget: Flow[] = [];
+  const flows = toTarget.flat(2);
+  ids.flat(2).forEach((id, i) => {
+    eachTarget[id] = flows[i] as Flow;
+  });
   const add = (
     flow: Flow | undefined,
     link: typeof clients,
@@ -154,7 +185,7 @@ export function trafficAt(
     }),
     empty(),
   );
-  return { toRegion, toTarget, total };
+  return { toRegion, toTarget, ids, total };
 }
 
 /**

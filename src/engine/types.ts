@@ -27,7 +27,8 @@ export type Failure =
   | ZonalShift
   | RegionLoss
   | Surge
-  | CertificateExpiry;
+  | CertificateExpiry
+  | NoCapacity;
 
 interface Outage {
   at: number;
@@ -40,6 +41,8 @@ export interface Crash extends Outage {
   targets: readonly number[];
   /** A dead process refuses connections. A dead host never answers. */
   mode: "refuse" | "hang";
+  /** The instance is stopped or terminated, not just rebooting or stuck. */
+  off?: boolean;
 }
 
 /** The targets still answer, but each request takes `factor` times longer. */
@@ -106,6 +109,13 @@ export interface CertificateExpiry extends Outage {
   kind: "certificateExpiry";
 }
 
+/** EC2 cannot start instances in the zone. What runs there carries on. */
+export interface NoCapacity extends Outage {
+  kind: "noCapacity";
+  region: number;
+  zone: number;
+}
+
 /** Every region has the same load balancer settings and target size. */
 export interface Stack {
   /** Needed when there is more than one region. */
@@ -115,6 +125,23 @@ export interface Stack {
   regions: readonly Region[];
   target: TargetSize;
   certificate: "acm" | "imported";
+  /** One group per region. Left out, the targets are fixed. */
+  autoScaling?: AutoScaling;
+}
+
+/**
+ * An EC2 Auto Scaling group with a target tracking policy on average CPU. Each
+ * zone's targets are its minimum, and what it runs at the start.
+ */
+export interface AutoScaling {
+  /** The most targets it runs in one zone. */
+  maxPerZone: number;
+  /** Average CPU utilisation to keep, in percent. */
+  TargetValue: number;
+  /** From launch until the app answers, in seconds. */
+  boot: number;
+  /** ELB also replaces what the load balancer finds unhealthy. */
+  HealthCheckType: "EC2" | "ELB";
 }
 
 export interface Region {
@@ -212,7 +239,9 @@ export interface TimelineEvent {
     | "recordRestored"
     | "endpointUnhealthy"
     | "endpointHealthy"
-    | "capacityExceeded";
+    | "capacityExceeded"
+    | "targetLaunched"
+    | "targetTerminated";
   region: number;
   /**
    * The load balancer node it is about, numbered across regions. Null when it

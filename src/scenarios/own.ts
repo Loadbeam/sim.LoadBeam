@@ -400,8 +400,9 @@ export function failuresFor(
           },
         ];
       default:
-        // It only matters to targets that start.
-        return [];
+        // No room: it only matters to targets that start, by hand or by
+        // auto scaling.
+        return [{ kind: "noCapacity", region, zone, ...when(one) }];
     }
   });
   const shifts = own.shifts.filter(hasZones(stack)).map(

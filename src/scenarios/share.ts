@@ -13,7 +13,14 @@ import {
   type Shift,
 } from "./own.ts";
 import { LOCATION_IDS, type LocationId, REGION_IDS } from "./places.ts";
-import { change, DURATION, type Load, RANGES, type Setup } from "./setup.ts";
+import {
+  change,
+  DEFAULT_SETUP,
+  DURATION,
+  type Load,
+  RANGES,
+  type Setup,
+} from "./setup.ts";
 import { DEEDS, type Hit, samePlace } from "./targets.ts";
 
 /** Everything a link has to carry to give the same result. */
@@ -128,13 +135,18 @@ const object =
   };
 
 const percentage = one<number | "off">("off", 25, 50, 75);
+/** For a setting that links made before it existed do not have. */
+const since =
+  <T>(read: Reader<T>, before: T): Reader<T> =>
+  (value, name) =>
+    value === undefined ? before : read(value, name);
 const ranged = (key: keyof typeof RANGES) => {
   const { min, max } = RANGES[key];
   return number(min, max);
 };
 
 const setup: Reader<Setup> = (value, name) => {
-  const read = object<Setup>({
+  const given = object<Setup>({
     region: one(...REGION_IDS),
     second: one("", ...REGION_IDS),
     zones: ranged("zones"),
@@ -143,6 +155,11 @@ const setup: Reader<Setup> = (value, name) => {
     instanceType: one(
       ...Object.keys(AWS_PRICES.regions["us-east-1"]?.instances ?? {}),
     ),
+    scaling: since(one(true, false), DEFAULT_SETUP.scaling),
+    maxPerZone: since(ranged("maxPerZone"), DEFAULT_SETUP.maxPerZone),
+    cpuTarget: since(ranged("cpuTarget"), DEFAULT_SETUP.cpuTarget),
+    boot: since(ranged("boot"), DEFAULT_SETUP.boot),
+    healthCheckType: since(one("EC2", "ELB"), DEFAULT_SETUP.healthCheckType),
     certificate: one("acm", "imported"),
     entry: one("alias", "failover", "latency", "accelerator"),
     balancer: one("ALB", "NLB"),
@@ -157,6 +174,9 @@ const setup: Reader<Setup> = (value, name) => {
     recordFailures: ranged("recordFailures"),
     ttl: ranged("ttl"),
   })(value, name);
+  // A link from before auto scaling gets a maximum that fits its targets.
+  const old = !Object.hasOwn(value as object, "maxPerZone");
+  const read = old ? change(given, {}) : given;
   // The form never makes a stack whose settings contradict each other.
   if (JSON.stringify(change(read, {})) !== JSON.stringify(read)) {
     throw new BadLink(

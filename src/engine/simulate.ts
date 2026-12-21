@@ -16,6 +16,7 @@ import {
 } from "./load-balancer.ts";
 import { Latencies, longestRecovery } from "./measure.ts";
 import { ln, logNormal, type Stream, stream } from "./random.ts";
+import { startScaling } from "./scaling.ts";
 import { Target, type Window } from "./target.ts";
 import { Traffic } from "./traffic.ts";
 import {
@@ -33,7 +34,8 @@ import {
 import { validate } from "./validate.ts";
 import { ENGINE_VERSION } from "./version.ts";
 
-export const SAMPLE_LIMIT = 300_000;
+/** Twice the 300,000 of five-minute runs, so ten keep the same detail. */
+export const SAMPLE_LIMIT = 600_000;
 /** Round trips take up to this much longer than the table says. */
 const JITTER = 0.1;
 /** A target that stays full is reported once, not for every request. */
@@ -92,7 +94,13 @@ export function simulate(
 
   const agenda = new Agenda<Action>();
   const events: TimelineEvent[] = [];
-  const regions = createRegions(stack.regions, loadBalancer, routing);
+  const { autoScaling } = stack;
+  const regions = createRegions(
+    stack.regions,
+    loadBalancer,
+    routing,
+    autoScaling?.maxPerZone ?? 0,
+  );
   const nodes = regions.flatMap((region) => region.nodes);
   const regionOfNode = regions.flatMap((r) => r.nodes.map(() => r.id));
   const targetCount = regions.reduce((sum, r) => sum + r.targets.length, 0);
@@ -117,6 +125,7 @@ export function simulate(
       case "surge":
         return true;
       case "certificateExpiry":
+      case "noCapacity":
         return false;
     }
   };
@@ -151,6 +160,7 @@ export function simulate(
           at: failure.at,
           until: failure.until,
           mode: failure.kind === "crash" ? failure.mode : "hang",
+          off: failure.kind === "crash" && failure.off === true,
         }),
       );
     const target = new Target(keptSlots, keptQueue, [...own]);
@@ -232,6 +242,21 @@ export function simulate(
         }
       }
     }
+  }
+
+  if (autoScaling) {
+    startScaling(regions, {
+      settings: autoScaling,
+      targets,
+      failures,
+      events,
+      later: (at, act) => agenda.add(at, act),
+      register: (region, index, active, now) => {
+        const before = region.healthy;
+        drain(region, index, !active, loadBalancer, now, events);
+        if (region.healthy !== before) updateAccelerator(now, region);
+      },
+    });
   }
 
   for (const failure of failures) {
@@ -536,6 +561,8 @@ export function simulate(
     (event) =>
       event.kind !== "probeFailed" &&
       event.kind !== "capacityExceeded" &&
+      event.kind !== "targetLaunched" &&
+      event.kind !== "targetTerminated" &&
       event.setting !== SHIFTED.setting &&
       trouble.some(
         (failure) =>

@@ -236,7 +236,9 @@ function Costs({ bills, pricesFrom }: Pick<Props, "bills" | "pricesFrom">) {
         <strong>An estimate for comparing designs</strong>
         <p>
           Not counted: storage, NAT, cross-zone traffic, public IPv4 addresses,
-          taxes and your discounts. A month is 730 hours at normal traffic.
+          taxes and your discounts. A month is 730 hours at normal traffic. With
+          auto scaling, the targets per zone are counted, not what it adds at
+          peak.
         </p>
         <a href="https://calculator.aws/" target="_blank" rel="noreferrer">
           Open the AWS Pricing Calculator

@@ -115,6 +115,8 @@ test("a slider let go where it began still finishes every result", async ({
   await slider.focus();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
+  // The run carries on, so it is paused before it is run again.
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
   await rerun(page);
   await show(page, "Simulations");
   await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
@@ -564,7 +566,7 @@ test("a lone result plays again when it is chosen", async ({ page }) => {
   await run(page);
   await show(page, "Simulations");
   const time = page.getByRole("slider", { name: "Time since the failure" });
-  await expect(time).toHaveAttribute("aria-valuetext", "+300s");
+  await expect(time).toHaveAttribute("aria-valuetext", "+600s");
   await page.getByRole("button", { name: /^Watch Lose the main/ }).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect
@@ -655,4 +657,26 @@ test("a fresh page tests every built-in simulation, and Custom runs alone", asyn
   await expect(custom).not.toBeChecked();
   await all.check();
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(8);
+});
+
+test("auto scaling adds targets in one stack, and the events say so", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Simulations");
+  await page.getByLabel("Test all 7").uncheck();
+  await page.getByLabel("Traffic doubles").check();
+  await show(page, "Stacks");
+  const today = page.getByLabel("Most per zone, Today");
+  await expect(today).toHaveCount(0);
+  await page.getByLabel("Auto scaling, Proposed").selectOption({ label: "On" });
+  await expect(page.getByLabel("Most per zone, Proposed")).toHaveValue("8");
+  // Today has no group, so it has nothing to set.
+  await expect(today).toHaveCount(0);
+  await show(page, "Live");
+  await rerun(page);
+  await page.getByRole("tab", { name: "Events" }).click();
+  const events = page.getByRole("tabpanel");
+  await expect(events).toContainText("Auto scaling launches");
+  await expect(events).toContainText("DesiredCapacity");
 });

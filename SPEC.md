@@ -42,6 +42,7 @@ An engineer who has never seen the site can, without reading docs:
 | Topologies | Single-AZ, multi-AZ, multi-region, global anycast |
 | Global routing | Route 53, AWS Global Accelerator |
 | Regional load balancers | AWS ALB, AWS NLB |
+| Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default |
 | Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, the main region is lost, traffic doubles, an imported certificate expires |
 | Regions | One or two per stack in the interface; the engine supports four |
 | Main view | One-screen cockpit comparing two stacks, Today and Proposed |
@@ -49,7 +50,7 @@ An engineer who has never seen the site can, without reading docs:
 | Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
 | Output | Metrics, traffic flow, outage plot, cause timeline, share link, downloadable HTML report |
 
-**Not in v0.1:** compute and storage behaviour, anything outside AWS, security groups, attacks, WAF, retries,
+**Not in v0.1:** compute and storage behaviour beyond that one Auto Scaling group, anything outside AWS, security groups, attacks, WAF, retries,
 multi-cloud, hybrid, drag-and-drop topologies, Terraform export,
 discounts and savings plans, deregistration delay, saved accounts. Section 11 says when most of these arrive.
 
@@ -176,7 +177,7 @@ dependencies. It runs in a Web Worker.
 - **Fair comparison.** A and B receive the same arrivals, clients and failure
   times. Arrivals, service times and routing use separate random streams, so a
   routing change cannot alter the traffic.
-- **Sampling.** Up to 300,000 requests per side are simulated individually.
+- **Sampling.** Up to 600,000 requests per side are simulated individually.
   Above that, traffic and capacity scale down together and the UI shows the
   ratio.
 
@@ -197,12 +198,18 @@ dependencies. It runs in a Web Worker.
 | Partial zone outage | Every other target in the zone stops responding. Its load balancer node stays up |
 | Network impairment | 15% of requests and health checks to, from or through the zone get no answer, and the rest take 200 ms longer. Nothing goes down, so health checks mostly pass |
 | No capacity | A target that was shut down cannot start in that zone. With auto scaling, no new one can either |
+| Auto scaling | One group per region. Targets per zone is its minimum and its start. After three minutes in a row above the CPU target, it raises the desired capacity to the current one times CPU over the target, up to its maximum. It launches in the zone with the fewest, skipping zones it cannot start in. A new target joins after its boot time and serves once it passes one health check. It never scales in, because that takes fifteen minutes below the target. EC2 health checks replace targets that stop running; ELB checks also replace those the load balancer finds unhealthy, after a 300 s grace period |
+| CPU | The share of a target's slots in use over a minute. A new target counts once the load balancer first uses it. One that is off, hung or out of reach sends nothing; one whose process died still reports its near-idle CPU, so CPU tracking can miss it |
 | Zonal shift | The load balancer's address in the zone leaves DNS at once. With cross-zone on, its targets get nothing new. One zone per region at a time, and only if the region has another |
 | Failure window | Every failure has a start and an optional end, so recovery is simulated too |
 | Health probe | Occupies the same queue as real traffic, so overload can fail probes |
 | Network | Fixed round-trip table between regions, plus small jitter |
 
 Probes sharing the queue is deliberate: it lets overload cascade.
+
+**Run length.** Each run lasts ten minutes after the failure, plus one minute of
+normal traffic before it. Auto scaling needs about six of those minutes to add a
+target that serves.
 
 A request passes through an ordered list of stages, and traffic comes from a list
 of client groups. v0.1 has only the stages and groups AWS needs. Section 11 adds
@@ -217,7 +224,7 @@ hidden until Run is pressed (section 5).
 - **While dragging,** only the selected failure on the changed stack reruns, with
   fewer sampled requests. Before the first run, the diagram follows within 100 ms.
 - **On release,** every ticked failure reruns at full size, selected one first. The
-  results of all seven are ready within 2 s on the CI runner.
+  results of all seven are ready within 4 s on the CI runner.
 - **A newer change cancels older work.** Results never arrive out of order.
 - The unchanged stack is never rerun.
 
@@ -504,8 +511,8 @@ labelled approximated. Contents may change; the order should not.
 
 | Milestone | Version | Adds | New to the engine |
 |---|---|---|---|
-| 1. AWS, end to end | v0.1 | Network: Route 53, Global Accelerator, ALB, NLB, certificates | This specification |
-| 1. AWS, end to end | v0.2 | Compute: EC2, ECS, EKS, Fargate and Lambda, with scaling, startup time and queues | Capacity that changes during a run |
+| 1. AWS, end to end | v0.1 | Network: Route 53, Global Accelerator, ALB, NLB, certificates, and an EC2 Auto Scaling group | This specification, with capacity that changes during a run |
+| 1. AWS, end to end | v0.2 | Compute: EC2, ECS, EKS, Fargate and Lambda, with more scaling policies, startup time and queues | Scaling for each compute service, building on v0.1's Auto Scaling group |
 | 1. AWS, end to end | v0.3 | Storage: RDS, Aurora, DynamoDB and ElastiCache, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
 | 2. Edge and appliances | v0.4 | CloudFront, AWS WAF, firewalls and load balancer appliances, then hybrid | Filtering and stateful inspection stages, appliance pairs, links to a data centre |
 | 3. The worst days | v0.5 | DDoS and other attacks, retry storms, security groups, several failures at once | A hostile client group, combined failures |

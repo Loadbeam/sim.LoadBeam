@@ -8,6 +8,8 @@ export interface Window {
   at: number;
   until?: number | undefined;
   mode: "refuse" | "hang";
+  /** Stopped or terminated, which EC2 health checks see. */
+  off?: boolean;
 }
 
 /**
@@ -28,12 +30,18 @@ export class Target {
   down: Window | null = null;
   /** Above 1, every new request takes this many times longer. */
   pace = 1;
+  /** Slot-seconds of work accepted since this was last reset. */
+  busy = 0;
 
   constructor(slots: number, queue: number, failures: Window[]) {
     this.free = new Float64Array(slots);
     this.starts = new Float64Array(queue);
     this.queue = queue;
     this.failures = failures;
+  }
+
+  get slots(): number {
+    return this.free.length;
   }
 
   fail(): void {
@@ -66,6 +74,7 @@ export class Target {
       this.waiting++;
     }
     replaceSmallest(this.free, this.free.length, start + hold);
+    this.busy += hold;
     return start + serviceTime;
   }
 

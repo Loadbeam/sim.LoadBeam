@@ -4,12 +4,13 @@ import type { Scenario, Stack } from "../../src/engine/types.ts";
 import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { all, CRASH, region, scenario, stack } from "../unit/fixtures.ts";
 
-// Section 4.3: seven failures on two stacks, each at the full 300,000 requests,
-// within 2 s. One thread here; the interface will share the work between several.
+// Section 4.3: seven failures on two stacks, each at the full 600,000 requests,
+// within 4 s. One thread here; the interface will share the work between several.
 // These run after the other tests, because a busy machine would fail them. The
 // best of three tries is the engine's speed without other interruptions.
 const target = { slots: 20, queue: 100, medianMs: 50, p99Ms: 400 };
-const clients = all(1000);
+// 2,000 a second for the fixtures' 300 s is the full 600,000.
+const clients = all(2000);
 
 test.each<[string, Scenario, Stack]>([
   [
@@ -33,7 +34,7 @@ test.each<[string, Scenario, Stack]>([
     ),
   ],
 ])(
-  "14 full runs finish within 2 s, %s",
+  "14 full runs finish within 4 s, %s",
   { timeout: 30_000 },
   (_, given, on) => {
     simulate(given, on);
@@ -42,6 +43,6 @@ test.each<[string, Scenario, Stack]>([
       for (let i = 0; i < 14; i++) simulate(given, on);
       return performance.now() - started;
     });
-    expect(Math.min(...tries)).toBeLessThan(2000);
+    expect(Math.min(...tries)).toBeLessThan(4000);
   },
 );

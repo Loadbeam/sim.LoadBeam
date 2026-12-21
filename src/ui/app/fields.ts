@@ -29,6 +29,8 @@ const list =
 const percentages = list(["off", "Off"], [25, "25%"], [50, "50%"], [75, "75%"]);
 const usesRoute53 = ({ entry }: Setup) =>
   entry === "failover" || entry === "latency";
+const scales = ({ scaling }: Setup) => scaling;
+const SCALING = `${AWS}/autoscaling/ec2/userguide`;
 
 const FIELDS = {
   region: {
@@ -70,6 +72,45 @@ const FIELDS = {
         value: type,
         label: type,
       })),
+  },
+  scaling: {
+    label: "Auto scaling",
+    help: "An Auto Scaling group in each region that tracks average CPU. Targets per zone is where it starts and its minimum.",
+    docs: `${SCALING}/as-scaling-target-tracking.html`,
+    options: list([false, "Off"], [true, "On"]),
+  },
+  maxPerZone: {
+    label: "Most per zone",
+    vendor: "MaxSize",
+    help: "The most targets it runs in one zone. AWS sets the maximum for the whole group, which is this times the zones.",
+    docs: `${SCALING}/asg-capacity-limits.html`,
+    range: RANGES.maxPerZone,
+    applies: scales,
+  },
+  cpuTarget: {
+    label: "CPU target",
+    vendor: "TargetValue",
+    unit: "%",
+    help: "Average CPU to keep. After three minutes above it, the group adds targets. It removes them only after fifteen minutes below, longer than a run.",
+    docs: `${SCALING}/as-scaling-target-tracking.html`,
+    range: RANGES.cpuTarget,
+    applies: scales,
+  },
+  boot: {
+    label: "Boot time",
+    unit: "s",
+    help: "From launch until a new target answers its first health check. Measure yours: it includes starting the app.",
+    docs: `${SCALING}/ec2-auto-scaling-default-instance-warmup.html`,
+    range: RANGES.boot,
+    applies: scales,
+  },
+  healthCheckType: {
+    label: "Replaces",
+    vendor: "HealthCheckType",
+    help: "EC2 replaces instances that stop running. ELB also replaces those the load balancer finds unhealthy, after a 300 s grace period.",
+    docs: `${SCALING}/ec2-auto-scaling-health-checks.html`,
+    options: list(["EC2", "Stopped (EC2)"], ["ELB", "Unhealthy (ELB)"]),
+    applies: scales,
   },
   certificate: {
     label: "Certificate",
@@ -195,6 +236,10 @@ export const SECTIONS: { title: string; keys: (keyof Setup)[] }[] = [
     ],
   },
   {
+    title: "Auto scaling",
+    keys: ["scaling", "maxPerZone", "cpuTarget", "boot", "healthCheckType"],
+  },
+  {
     title: "Health and routing",
     keys: [
       "interval",
@@ -218,7 +263,7 @@ const TUNING: Record<string, (keyof Setup)[]> = {
   most: ["routingPercent", "targetsPerZone", "interval"],
   zone: ["zones", "targetsPerZone", "interval"],
   region: ["second", "entry", "interval", "recordInterval", "ttl"],
-  surge: ["targetsPerZone", "instanceType", "zones"],
+  surge: ["targetsPerZone", "instanceType", "scaling", "cpuTarget"],
   certificate: ["certificate"],
   own: ["zones", "second", "entry", "interval"],
 };

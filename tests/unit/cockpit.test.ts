@@ -4,6 +4,7 @@ import { simulate } from "../../src/engine/simulate.ts";
 import { EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
+import { LAST } from "../../src/ui/app/draw-track.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { Playback } from "../../src/ui/app/playback.ts";
 import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
@@ -253,7 +254,7 @@ test("the clock reveals a run only as far as it has played", () => {
   clock.seek(20);
   expect(clock).toMatchObject({ time: 20, reached: 100, finished: false });
   clock.skip();
-  expect(clock).toMatchObject({ reached: 300, finished: true });
+  expect(clock).toMatchObject({ reached: LAST, finished: true });
   clock.reset();
   expect(clock).toMatchObject({ reached: -30, finished: false });
   clock.begin(true);

@@ -5,6 +5,10 @@ import { type Palette, startDrawing } from "../canvas.ts";
 
 export const FIRST = -30;
 export const LAST = DURATION - FAILS_AT;
+/** Seconds after the failure that the timeline names. */
+export const TICKS = [180, 300, 420, 540];
+/** Labels closer than this many seconds would overlap. */
+export const NEAR = 70;
 const FONT = "Barlow, system-ui, sans-serif";
 const AXIS = 22;
 const LANE_GAP = 8;
@@ -158,9 +162,9 @@ export function drawTrack(
     if (second <= reached) pen.fillRect(at(second) - 1, 0, 2, bottom);
   }
   // A goal close to the failure leaves no room for both names.
-  if (goal > 35) label(0, "Failure", false);
-  for (const second of [120, 180, 240]) {
-    if (Math.abs(second - goal) > 35) label(second, `+${second}s`, false);
+  if (goal > NEAR) label(0, "Failure", false);
+  for (const second of TICKS) {
+    if (Math.abs(second - goal) > NEAR) label(second, `+${second}s`, false);
   }
   if (goal < LAST) {
     pen.strokeStyle = palette.ink;
