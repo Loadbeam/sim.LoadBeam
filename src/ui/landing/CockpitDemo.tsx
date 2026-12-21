@@ -1,66 +1,51 @@
 import { useEffect, useRef, useState } from "react";
+import darkEvents from "./demo-video/dark.json";
+import darkVideo from "./demo-video/dark.mp4";
+import darkWebm from "./demo-video/dark.webm";
+import darkEnd from "./demo-video/dark-end.webp";
+import lightEvents from "./demo-video/light.json";
+import lightVideo from "./demo-video/light.mp4";
+import lightWebm from "./demo-video/light.webm";
+import lightEnd from "./demo-video/light-end.webp";
 import { useMotion } from "./motion.ts";
 
-const FRAMES = import.meta.glob<string>("./demo/*.webp", {
-  eager: true,
-  import: "default",
-});
-const frame = (theme: "dark" | "light", n: number) =>
-  FRAMES[`./demo/${theme}-${n}.webp`] ?? "";
-
-/** Where the screenshots were taken, in pixels of the page. */
-const SHOT = { wide: 1440, tall: 900 };
-
-/** One session, as a visitor would click through it. */
-const SCRIPT: {
+/**
+ * A real run of the simulator, recorded in each theme, with what the cursor
+ * clicked and when. The cursor is drawn here, because recordings leave it out.
+ */
+interface Moment {
+  /** Seconds into the recording. */
+  t: number;
+  x: number | null;
+  y: number | null;
   caption: string;
-  /** What the cursor clicks next, if anything. */
-  click: [number, number] | null;
-  hold: number;
   step: number;
-}[] = [
-  { caption: "Untick Test all", click: [1150, 173], hold: 1400, step: 1 },
-  {
-    caption: "Pick an outage: lose the main region",
-    click: [1150, 334],
-    hold: 900,
-    step: 1,
+}
+const RECORDINGS = {
+  dark: {
+    webm: darkWebm,
+    mp4: darkVideo,
+    end: darkEnd,
+    moments: darkEvents as Moment[],
   },
-  { caption: "Press Run", click: [40, 755], hold: 900, step: 1 },
-  {
-    caption: "us-east-1 is down, and Today fails completely",
-    click: null,
-    hold: 1900,
-    step: 1,
+  light: {
+    webm: lightWebm,
+    mp4: lightVideo,
+    end: lightEnd,
+    moments: lightEvents as Moment[],
   },
-  {
-    caption: "Proposed fails over to us-west-2",
-    click: null,
-    hold: 1700,
-    step: 1,
-  },
-  {
-    caption: "63 s, 3 s over the goal. Try the fix it found",
-    click: [1150, 404],
-    hold: 2300,
-    step: 2,
-  },
-  {
-    caption: "Check interval 15 s, at no extra cost. Run again",
-    click: [40, 755],
-    hold: 1000,
-    step: 2,
-  },
-  {
-    caption: "34 s, inside the goal, for free",
-    click: null,
-    hold: 3400,
-    step: 3,
-  },
-];
-const LAST = SCRIPT.length - 1;
-/** How long the cursor takes to get somewhere, in milliseconds. */
-const MOVE = 950;
+};
+/** Where the recording was made, in pixels of the page. */
+const SHOT = { wide: 1440, tall: 900 };
+/** Seconds the cursor takes to reach what it clicks. */
+const TRAVEL = 0.95;
+const START: Moment = {
+  t: 0,
+  x: null,
+  y: null,
+  caption: "Two stacks, ready to test",
+  step: 0,
+};
 
 const STEPS = [
   [
@@ -82,107 +67,107 @@ const STEPS = [
 ] as const;
 
 export function CockpitDemo({ theme }: { theme: "dark" | "light" }) {
+  const { webm, mp4, end, moments } = RECORDINGS[theme];
   const { place, paused, moving, toggle } = useMotion<HTMLDivElement>();
-  const [at, setAt] = useState(moving ? 0 : LAST);
-  const [aim, setAim] = useState<[number, number] | null>(null);
-  const [tap, setTap] = useState(0);
+  const player = useRef<HTMLVideoElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
-  const started = useRef(false);
-
-  // It rests on the result until it first comes into view.
-  useEffect(() => {
-    if (!moving || started.current) return;
-    started.current = true;
-    setAt(0);
-  }, [moving]);
+  const [now, setNow] = useState<Moment>(moments.at(-1) ?? START);
+  const [taps, setTaps] = useState(0);
+  const [pointing, setPointing] = useState(false);
 
   useEffect(() => {
-    if (!moving) return;
-    const now = SCRIPT[at] ?? SCRIPT[0];
-    if (!now) return;
-    const timers: number[] = [];
-    const next = () => setAt((value) => (value + 1) % SCRIPT.length);
-    if (now.click) {
-      const target = now.click;
-      timers.push(
-        window.setTimeout(() => setAim(target), now.hold),
-        window.setTimeout(() => setTap((n) => n + 1), now.hold + MOVE),
-        window.setTimeout(next, now.hold + MOVE + 300),
-      );
-    } else {
-      timers.push(window.setTimeout(next, now.hold));
+    const element = player.current;
+    if (!element) return;
+    if (!moving) {
+      element.pause();
+      return;
     }
-    return () => {
-      for (const timer of timers) window.clearTimeout(timer);
+    element.play().catch(() => {});
+    let frame = 0;
+    const follow = () => {
+      const time = element.currentTime;
+      const passed = moments.filter((moment) => moment.t <= time);
+      setNow(passed.at(-1) ?? START);
+      setTaps(passed.filter((moment) => moment.x !== null).length);
+      // The cursor heads for the next click shortly before it happens.
+      const next = moments.find(
+        (moment) =>
+          moment.x !== null &&
+          moment.t > time &&
+          moment.t - time < TRAVEL + 0.4,
+      );
+      const last = passed.findLast((moment) => moment.x !== null);
+      const aim = next ?? last;
+      const pointer = cursor.current;
+      if (pointer && aim?.x != null && aim.y != null) {
+        // Through the CSS object model, which the content security policy allows.
+        pointer.style.setProperty("--x", `${(aim.x / SHOT.wide) * 100}%`);
+        pointer.style.setProperty("--y", `${(aim.y / SHOT.tall) * 100}%`);
+      }
+      setPointing(aim !== undefined && time < (moments.at(-1)?.t ?? 0));
+      frame = requestAnimationFrame(follow);
     };
-  }, [at, moving]);
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  }, [moving, moments]);
 
-  // The cursor is placed through the CSS object model, which the content
-  // security policy allows, unlike style attributes.
-  useEffect(() => {
-    const element = cursor.current;
-    if (!element || !aim) return;
-    element.style.setProperty("--x", `${(aim[0] / SHOT.wide) * 100}%`);
-    element.style.setProperty("--y", `${(aim[1] / SHOT.tall) * 100}%`);
-  }, [aim]);
-
-  const shown = SCRIPT[at] ?? SCRIPT[LAST];
-  const still = !moving && at === LAST;
+  const finished = !moving && now === moments.at(-1);
   return (
-    <>
-      <p className="demo-caption" aria-hidden="true">
-        <span>{still ? "Result" : at + 1}</span>
-        {shown?.caption}
-      </p>
-      <div className="demo" ref={place}>
-        <div
-          className="demo-frame"
-          role="img"
-          aria-label="The cockpit, in use. Lose the main region is ticked and run. Today stays down and Proposed fails over in 63 s, 3 s over the goal. The suggested fix, a 15 s check interval at no extra cost, is taken and run again, and Proposed now recovers in 34 s."
-        >
-          {SCRIPT.map(({ caption }, n) => (
-            <img
-              key={caption}
-              src={frame(theme, n + 1)}
-              alt=""
-              width={1280}
-              height={800}
-              loading="lazy"
-              decoding="async"
-              className={n === at ? "on" : undefined}
-            />
-          ))}
-          <div
-            ref={cursor}
-            className={`demo-cursor${aim && !still ? " shown" : ""}${tap % 2 ? " tap" : tap ? " tap-again" : ""}`}
-            aria-hidden="true"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 2l7.5 19 2.6-7.6L21 11z" />
-            </svg>
-            <i className="demo-ring" />
-          </div>
-        </div>
-      </div>
-      <button
-        type="button"
-        className="outline small"
-        onClick={toggle}
-        aria-label={`${paused ? "Play" : "Pause"} the cockpit demo`}
-      >
-        {paused ? "Play" : "Pause"}
-      </button>
-      <ol className="steps">
+    <div className="cockpit-grid">
+      <ol className="layers steps">
         {STEPS.map(([title, text], i) => (
           <li
             key={title}
-            className={!still && shown?.step === i ? "on" : undefined}
+            className={!finished && now.step === i ? "layer on" : "layer"}
           >
             <h3>{title}</h3>
             <p>{text}</p>
           </li>
         ))}
       </ol>
-    </>
+      <div className="cockpit-show" ref={place}>
+        <div className="demo">
+          <div className="demo-frame">
+            <video
+              ref={player}
+              key={theme}
+              poster={end}
+              muted
+              loop
+              playsInline
+              preload="none"
+              width={1280}
+              height={800}
+              aria-label="A real run in the cockpit. Lose the main region is ticked and run at four times speed. Today stays down. Proposed fails over to us-west-2 in 63 s, 3 s over the goal. The suggested fix, a 15 s health check interval at no extra cost, is taken and run again, and Proposed recovers in 34 s."
+            >
+              <source src={webm} type="video/webm" />
+              <source src={mp4} type="video/mp4" />
+            </video>
+            <div
+              ref={cursor}
+              className={`demo-cursor${pointing ? " shown" : ""}${taps % 2 ? " tap" : taps ? " tap-again" : ""}`}
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 2l7.5 19 2.6-7.6L21 11z" />
+              </svg>
+              <i className="demo-ring" />
+            </div>
+          </div>
+        </div>
+        <p className="demo-caption" aria-hidden="true">
+          <span>{finished ? "Result" : moments.indexOf(now) + 1 || "·"}</span>
+          {now.caption}
+        </p>
+        <button
+          type="button"
+          className="outline small"
+          onClick={toggle}
+          aria-label={`${paused ? "Play" : "Pause"} the cockpit demo`}
+        >
+          {paused ? "Play" : "Pause"}
+        </button>
+      </div>
+    </div>
   );
 }

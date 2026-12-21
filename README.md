@@ -50,29 +50,6 @@ Merging to `main` runs every check again and deploys. Versions come from
 [Conventional Commits](https://www.conventionalcommits.org): `fix` is a patch,
 `feat` is a minor version, and a breaking change is a major one.
 
-<details>
-<summary>One-time deployment setup</summary>
-
-1. In Cloudflare, `loadbeam.io` must be an active zone. The first deploy creates
-   the `sim` record and its certificate.
-2. In **Workers & Pages**, create an empty Worker named `sim-loadbeam`. Wrangler
-   cannot make the first one with a limited token: Cloudflare answers "No access"
-   for a Worker that does not exist.
-3. Under **Account API tokens**, create a token with two policies: Workers
-   **Editor** on the entire account, and **Workers Routes** write on the
-   `loadbeam.io` zone. "No access to the specified service" during a deploy means
-   the first policy is missing, read-only or limited to one Worker.
-4. In GitHub, create an environment called `production`, restricted to `main`.
-   Add the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to it.
-5. Add the repository variable `DEPLOY_ENABLED` with the value `true`. The next
-   merge to `main` deploys, then checks that the live site serves that version.
-6. When v0.1.0 is ready, add `RELEASES_ENABLED` with the value `true`.
-
-To roll back, open the `sim-loadbeam` Worker in Cloudflare and redeploy an
-earlier version.
-
-</details>
-
 ## Found a wrong vendor default?
 
 Please open an issue with a link to the vendor's documentation.

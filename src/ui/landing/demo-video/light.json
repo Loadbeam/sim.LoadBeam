@@ -1,0 +1,79 @@
+[
+  {
+    "t": 2.3,
+    "x": 1150,
+    "y": 173,
+    "caption": "Untick Test all",
+    "step": 1
+  },
+  {
+    "t": 3.67,
+    "x": 1150,
+    "y": 334,
+    "caption": "Pick an outage: lose the main region",
+    "step": 1
+  },
+  {
+    "t": 4.86,
+    "x": 242,
+    "y": 755,
+    "caption": "Play it at 4\u00d7",
+    "step": 1
+  },
+  {
+    "t": 6.23,
+    "x": 30,
+    "y": 755,
+    "caption": "Press Run",
+    "step": 1
+  },
+  {
+    "t": 7.61,
+    "x": null,
+    "y": null,
+    "caption": "us-east-1 dies. Today fails completely",
+    "step": 1
+  },
+  {
+    "t": 10.21,
+    "x": null,
+    "y": null,
+    "caption": "Proposed fails over to us-west-2",
+    "step": 1
+  },
+  {
+    "t": 16.64,
+    "x": null,
+    "y": null,
+    "caption": "63 s, 3 s over the goal. Loadbeam found a free fix",
+    "step": 2
+  },
+  {
+    "t": 19,
+    "x": 1139,
+    "y": 407,
+    "caption": "Try it: check every 15 s, at no extra cost",
+    "step": 2
+  },
+  {
+    "t": 20.5,
+    "x": 30,
+    "y": 755,
+    "caption": "Run it again",
+    "step": 2
+  },
+  {
+    "t": 24.07,
+    "x": null,
+    "y": null,
+    "caption": "The old run stays as an outline",
+    "step": 2
+  },
+  {
+    "t": 30.87,
+    "x": null,
+    "y": null,
+    "caption": "34 s, inside the goal, for free",
+    "step": 3
+  }
+]

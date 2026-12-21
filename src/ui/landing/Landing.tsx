@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
+import { GITHUB_BLACK, GITHUB_WHITE } from "./brands.ts";
 import { CockpitDemo } from "./CockpitDemo.tsx";
 import { Cost } from "./Cost.tsx";
 import { HeroFlow } from "./HeroFlow.tsx";
@@ -49,6 +50,23 @@ export function Landing({ version }: { version: string }) {
           <nav aria-label="Main">
             <a href={DOCS}>Docs</a>
             <a href="#collaborate">Collaborate</a>
+            <a className="brand" href={REPOSITORY}>
+              <img
+                className="mark-light"
+                src={GITHUB_BLACK}
+                alt=""
+                width={20}
+                height={20}
+              />
+              <img
+                className="mark-dark"
+                src={GITHUB_WHITE}
+                alt=""
+                width={20}
+                height={20}
+              />
+              GitHub
+            </a>
             <a className="solid" href={SIMULATOR} aria-label="Open simulator">
               <span className="wide">Open</span> <span>simulator</span>
             </a>
@@ -138,9 +156,7 @@ export function Landing({ version }: { version: string }) {
         <Layers />
 
         <section className="band cockpit" aria-labelledby="cockpit-title">
-          <h2 id="cockpit-title">
-            Watch the outage. Take the fix. Ship with proof.
-          </h2>
+          <h2 id="cockpit-title">From outage to fix in one run</h2>
           <p className="cockpit-lead">
             Pick an outage and press Run. Both stacks take it at peak load, side
             by side, and every result is scored against your recovery goal. When
@@ -161,7 +177,7 @@ export function Landing({ version }: { version: string }) {
           id="collaborate"
           aria-labelledby="collaborate-title"
         >
-          <div className="band">
+          <div className="band join-body">
             <h2 id="collaborate-title">Help us get the numbers right</h2>
             <p className="lead">
               The network layer runs on real AWS defaults and prices. Break it
@@ -184,13 +200,15 @@ export function Landing({ version }: { version: string }) {
               </a>
             </div>
           </div>
+          {/* The name, set large and cut off by the footer. */}
+          <p className="wordmark" aria-hidden="true">
+            Loadbeam
+          </p>
         </section>
       </main>
 
       <footer className="band">
-        <p>
-          Version {version}. <a href={REPOSITORY}>Source code</a>, Apache-2.0.
-        </p>
+        <p>Version {version}</p>
         <p>
           Product names belong to their owners. Loadbeam is not affiliated with
           any vendor it simulates.

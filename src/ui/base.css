@@ -156,6 +156,35 @@ a:hover {
   font-weight: 600;
 }
 
+.top nav .brand {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+/* GitHub supplies a black and a white mark; show the one for the theme. */
+.mark-dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .mark-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .mark-dark {
+  display: inline;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mark-light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .mark-dark {
+    display: inline;
+  }
+}
+
 .top nav .solid {
   gap: 0.28em;
   min-height: 38px;
