@@ -55,7 +55,7 @@ const PANELS: { id: Panel; label: string }[] = [
   { id: "failures", label: "Simulations" },
 ];
 /** Read once: the page never changes version while open. */
-const VERSION = `v${readVersion()}`;
+const VERSION = readVersion().replace(/^(?=\d)/, "v");
 const AVAILABILITY = [0.99, 0.999, 0.9995, 0.9999];
 
 const prefersStill = () =>

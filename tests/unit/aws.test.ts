@@ -19,6 +19,7 @@ import {
 import { INSTANCE_BEHAVIOUR } from "../../src/vendors/aws-instances.ts";
 import { NLB_BEHAVIOUR, NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
 import { BILLING } from "../../src/vendors/aws-pricing.ts";
+import { REGION_BEHAVIOUR } from "../../src/vendors/aws-regions.ts";
 import {
   ROUTE53_DEFAULTS as ROUTE53,
   ROUTE53_BEHAVIOUR,
@@ -352,6 +353,7 @@ test("every rule has an AWS source and a date", () => {
   const rules = [
     ...BILLING,
     ...INSTANCE_BEHAVIOUR,
+    ...REGION_BEHAVIOUR,
     ...AUTO_SCALING_BEHAVIOUR,
     ...CERTIFICATE_BEHAVIOUR,
     ...ALB_BEHAVIOUR,
