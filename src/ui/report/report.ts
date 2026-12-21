@@ -33,6 +33,7 @@ import {
   stories,
 } from "../app/words.ts";
 import type { Palette } from "../canvas.ts";
+import { RING_SVG } from "../logo.ts";
 import barlow400 from "./fonts/barlow-400.woff2?inline";
 import barlow600 from "./fonts/barlow-600.woff2?inline";
 import condensed700 from "./fonts/barlow-semi-condensed-700.woff2?inline";
@@ -77,8 +78,7 @@ const FONTS = [
   )
   .join("");
 
-const LOGO =
-  '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#4c66c9" d="M0 32A32 32 0 0 1 32 0v20a12 12 0 0 0-12 12v32H0z"/><path fill="#f2b91d" d="M64 32a32 32 0 0 1-32 32h-7V44h7a12 12 0 0 0 12-12z"/><path fill="#e0284f" d="M37 0h27v27H37z"/></svg>';
+const LOGO = RING_SVG;
 
 const number = (n: number, digits = 1) =>
   n.toLocaleString("en", { maximumFractionDigits: digits });

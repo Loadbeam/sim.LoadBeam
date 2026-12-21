@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
 import { Cost } from "./Cost.tsx";
 import cockpitDark from "./cockpit-dark.webp";
@@ -60,7 +61,7 @@ export function Landing({ version }: { version: string }) {
     <>
       <header className="top">
         <strong className="logo">
-          <img src="/favicon.svg" alt="" width="28" height="28" />
+          <Logo />
           Loadbeam
         </strong>
         <div className="top-end">
