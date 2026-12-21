@@ -40,7 +40,7 @@ test("every example value is one the panel can show", () => {
         if (one.applies && !one.applies(setup)) continue;
         const values = one.options?.(setup).map((option) => option.value);
         if (values) expect(values, key).toContain(setup[key]);
-        else expect(one.range, key).toBeDefined();
+        else expect(one.range ?? one.format, key).toBeDefined();
       }
     }
   }
@@ -92,9 +92,10 @@ test("a change to one stack never touches the other", () => {
     );
     expect(after({ do: "proposed", part }).plan.today).toBe(INITIAL.plan.today);
   }
-  const fewer = after({ do: "today", part: { zones: 1 } }).plan;
-  expect(fewer.today.zones).toBe(1);
-  expect(fewer.proposed.zones).toBe(INITIAL.plan.proposed.zones);
+  const regions = [{ id: "us-east-1" as const, zones: 1 }];
+  const fewer = after({ do: "today", part: { regions } }).plan;
+  expect(fewer.today.regions).toEqual(regions);
+  expect(fewer.proposed.regions).toEqual(INITIAL.plan.proposed.regions);
 });
 
 test("only a run adds an attempt, named after what changed", () => {
@@ -116,7 +117,7 @@ test("only a run adds an attempt, named after what changed", () => {
     "First run",
     "Check interval 20 s",
     "Check interval 10 s and 1 more",
-    expect.stringMatching(/^Second region None and \d more$/),
+    expect.stringMatching(/^Regions us-east-1, 2 zones and \d more$/),
     "A slow target and the algorithm",
   ]);
 });
@@ -407,4 +408,21 @@ test("the story names the cause, the setting and its value", () => {
   const texts = stories(simulate(zone, on), on).map(({ text }) => text);
   expect(texts).toContain("us-west-2b leaves DNS");
   expect(CRASH.at).toBe(60);
+});
+
+test("the region to lose is forgotten when no stack runs there", () => {
+  const two = [
+    { id: "us-east-1" as const, zones: 2 },
+    { id: "eu-west-1" as const, zones: 2 },
+  ];
+  const chosen = after(
+    { do: "proposed", part: { regions: two } },
+    { do: "lost", lost: "eu-west-1" },
+  );
+  expect(chosen.plan.lost).toBe("eu-west-1");
+  const gone = reduce(chosen, {
+    do: "proposed",
+    part: { regions: [{ id: "us-east-1", zones: 2 }] },
+  });
+  expect(gone.plan.lost).toBeNull();
 });

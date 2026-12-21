@@ -27,9 +27,7 @@ const custom = async (page: Page, alone = true) => {
   await panel(page, "Simulations");
   await page.getByRole("checkbox", { name: "Custom", exact: true }).check();
   if (alone) {
-    await page
-      .getByRole("checkbox", { name: "Lose the main region" })
-      .uncheck();
+    await page.getByRole("checkbox", { name: "Lose a region" }).uncheck();
   }
   await panel(page, "Live");
 };
@@ -198,7 +196,7 @@ test("a zone breaks only in stacks that run in its region", async ({
   await page.goto("/app/");
   await panel(page, "Stacks");
   await page
-    .getByLabel("Main region, Proposed")
+    .getByLabel("Region 1, Proposed")
     .selectOption({ label: "ca-central-1" });
   await custom(page);
   const zone = zoneOf(page, "Proposed", "ca-central-1b");
@@ -220,8 +218,8 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   await page.goto("/app/");
   await panel(page, "Stacks");
   await page
-    .getByLabel("Second region, Proposed")
-    .selectOption({ label: "None" });
+    .getByRole("button", { name: "Remove us-west-2, Proposed" })
+    .click();
   // Without the zone, the other one has to carry everything.
   const count = page.getByLabel("Targets per zone, Proposed");
   await count.fill("8");

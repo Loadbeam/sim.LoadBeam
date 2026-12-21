@@ -43,8 +43,8 @@ An engineer who has never seen the site can, without reading docs:
 | Global routing | Route 53, AWS Global Accelerator |
 | Regional load balancers | AWS ALB, AWS NLB |
 | Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default |
-| Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, the main region is lost, traffic doubles, an imported certificate expires |
-| Regions | Any of the 34 commercial AWS regions, one or two per stack in the interface; the engine supports four |
+| Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, a region is lost (each stack's main one, or one the visitor picks), traffic doubles, an imported certificate expires |
+| Regions | Any of the 34 commercial AWS regions, 1 to 4 per stack, each with its own number of zones up to what AWS has there. The first is the main region. Route 53 failover routing only with exactly two; latency routing and Global Accelerator with two to four |
 | Main view | One-screen cockpit comparing two stacks, Today and Proposed |
 | Import | Simple Terraform files, read in the browser |
 | Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
@@ -232,9 +232,14 @@ hidden until Run is pressed (section 5).
 
 ### 4.4 Limits
 
-Maximum 4 regions, 6 zones per region, 60 targets, 20 simulated minutes. In the
-interface a stack has at most as many zones as AWS lists for each of its regions. The
-engine rejects anything larger with a specific message.
+Maximum 4 regions, 6 zones per region, 60 targets, 20 client groups, 20 simulated
+minutes. In the interface each region uses at most as many zones as AWS lists for
+it. The engine rejects anything larger with a specific message.
+
+**Lose a region.** By default each stack loses its own main region. The visitor
+can pick any region either stack runs in instead: a stack that runs there loses
+it, and one that does not carries on. The choice is part of the plan and the
+share link, and is forgotten when no stack runs there any more.
 
 **Large fleets.** The interface accepts up to 10,000 targets in a stack,
 counting what auto scaling may add. When a stack has more than fits in 60, each
@@ -401,8 +406,8 @@ Examples fill in both stacks and select a failure. Each one teaches one thing.
 
 | Example | Today | Proposed | Failure | Shows |
 |---|---|---|---|---|
-| First visit | One region | Two regions, Global Accelerator | Lose the main region | What a second region buys |
-| DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose the main region | DNS caching delays recovery |
+| First visit | One region | Two regions, Global Accelerator | Lose a region | What a second region buys |
+| DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose a region | DNS caching delays recovery |
 | Most targets down | ALB, defaults | ALB, routing and DNS failover at 50% | Most targets fail | Using dead targets trades errors for spread |
 | Slow target | ALB, round robin | ALB, least outstanding | One target slows down | Algorithm choice under a slow host |
 

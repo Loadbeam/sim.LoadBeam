@@ -176,7 +176,8 @@ function explain(
     )
     .join(", plus ");
   const where = `Region ${region}.`;
-  const targets = setup.zones * setup.targetsPerZone;
+  const zones = setup.regions.find(({ id }) => id === region)?.zones ?? 0;
+  const targets = zones * setup.targetsPerZone;
   switch (part) {
     case "targets":
       return {

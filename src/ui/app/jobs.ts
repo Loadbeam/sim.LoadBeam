@@ -13,6 +13,8 @@ interface Question {
   failure: string;
   /** What was broken by hand, when that is the failure. */
   own: Own | null;
+  /** The region "Lose a region" takes down, or null for the main one. */
+  lost: string | null;
 }
 
 export interface RunJob extends Question {
@@ -39,7 +41,8 @@ export type Answer =
 
 export function work(job: Job): Answer {
   try {
-    const build = (on: Stack) => failuresFor(job.failure, job.own, on);
+    const build = (on: Stack) =>
+      failuresFor(job.failure, job.own, on, job.lost);
     if (job.kind === "fix") {
       const question = { ...job, build, uniform: true };
       return { kind: "fix", fix: suggestFix(question) };

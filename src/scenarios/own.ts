@@ -223,10 +223,10 @@ function firstOf(base: string | null, stack: Stack, index: number): Machine {
   return failure.kind === "crash" ? "crashed" : "slow";
 }
 
-function build(id: string, stack: Stack): Failure {
+function build(id: string, stack: Stack, lost?: string | null): Failure {
   const preset = FAILURES.find((one) => one.id === id);
   if (!preset) throw new Error(`Unknown failure "${id}".`);
-  return preset.build(stack);
+  return preset.build(stack, lost);
 }
 
 /**
@@ -362,8 +362,10 @@ export function failuresFor(
   id: string,
   own: Own | null,
   stack: Stack,
+  /** The region "Lose a region" takes down, or null for the main one. */
+  chosen: string | null = null,
 ): Failure[] {
-  if (id !== OWN) return [build(id, stack)];
+  if (id !== OWN) return [build(id, stack, chosen)];
   // Nothing broken yet: traffic as usual, so clicks during the run show alone.
   if (!own) return [{ kind: "surge", factor: 1, at: FAILS_AT }];
   const breaks = own.breaks.filter((one) => runsIn(stack, one));

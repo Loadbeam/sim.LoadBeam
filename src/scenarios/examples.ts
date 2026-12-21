@@ -23,7 +23,7 @@ export const DEFAULT_LOAD: Load = {
 
 const one = DEFAULT_SETUP;
 const accelerated = change(one, {
-  second: "us-west-2",
+  regions: [...one.regions, { id: "us-west-2", zones: 2 }],
   entry: "accelerator",
   targetsPerZone: 5,
 });

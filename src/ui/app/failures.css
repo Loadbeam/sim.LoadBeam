@@ -68,6 +68,17 @@
   accent-color: var(--ink);
 }
 
+/* Under its failure's name, in line with it. */
+.failures .lost {
+  display: block;
+  padding: 0 16px 6px 42px;
+}
+
+.failures .lost select {
+  max-width: 100%;
+  font-size: 0.8125rem;
+}
+
 .state {
   margin: 0;
   padding: 0 16px 6px 42px;

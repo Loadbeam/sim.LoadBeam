@@ -14,13 +14,14 @@ import {
   type Own,
   type Shift,
 } from "./own.ts";
-import { REGION_IDS, zonesIn } from "./places.ts";
+import { REGION_IDS, type RegionId, zonesIn } from "./places.ts";
 import {
   change,
   DEFAULT_SETUP,
   DURATION,
   type Load,
   RANGES,
+  type RegionSetup,
   type Setup,
   type Share,
 } from "./setup.ts";
@@ -37,6 +38,8 @@ export interface Shared {
   failure: string;
   /** The failures that were tested. */
   tests: string[];
+  /** The region "Lose a region" takes down, or null for each main region. */
+  lost: RegionId | null;
 }
 
 export interface Opened extends Shared {
@@ -150,11 +153,68 @@ const ranged = (key: keyof typeof RANGES) => {
   return number(min, max);
 };
 
-const setup: Reader<Setup> = (value, name) => {
-  const given = object<Setup>({
-    region: one(...REGION_IDS),
-    second: one("", ...REGION_IDS),
+const regionList: Reader<readonly RegionSetup[]> = (value, name) => {
+  if (
+    !Array.isArray(value) ||
+    value.length < 1 ||
+    value.length > LIMITS.regions
+  ) {
+    return fail(name, `a list of 1 to ${LIMITS.regions} regions`);
+  }
+  const each = object<RegionSetup>({
+    id: one(...REGION_IDS),
     zones: ranged("zones"),
+  });
+  const read = value.map((one) => each(one, name));
+  if (new Set(read.map(({ id }) => id)).size < read.length) {
+    return fail(name, "different regions");
+  }
+  for (const { id, zones } of read) {
+    if (zones > zonesIn(id)) {
+      throw new BadLink(
+        `This link is not valid: ${name} has ${zones} zones in ${id}, which has ${zonesIn(id)}.`,
+      );
+    }
+  }
+  return read;
+};
+
+interface OldWhere {
+  region: RegionId;
+  second: RegionId | "";
+  zones: number;
+}
+
+/** Links from before region lists had a main region, a second, and zones. */
+const oldWhere = object<OldWhere>({
+  region: one(...REGION_IDS),
+  second: one("", ...REGION_IDS),
+  zones: ranged("zones"),
+});
+
+/** A link from before region lists, read as one. */
+function upgrade(value: unknown, name: string): unknown {
+  if (typeof value !== "object" || value === null || !("region" in value)) {
+    return value;
+  }
+  const { region, second, zones, ...rest } = value as Record<string, unknown>;
+  const where = oldWhere({ region, second, zones }, name);
+  const ids =
+    where.second === "" ? [where.region] : [where.region, where.second];
+  // Both regions had the same zones, as many as the smaller one has.
+  const most = zonesIn(...ids);
+  if (where.zones > most) {
+    throw new BadLink(
+      `This link is not valid: ${name}.zones is ${where.zones}, but its regions have ${most}.`,
+    );
+  }
+  return { ...rest, regions: ids.map((id) => ({ id, zones: where.zones })) };
+}
+
+const setup: Reader<Setup> = (raw, name) => {
+  const value = upgrade(raw, name);
+  const given = object<Setup>({
+    regions: (list, field) => regionList(list, field),
     targetsPerZone: ranged("targetsPerZone"),
     capacity: ranged("capacity"),
     instanceType: one(
@@ -182,14 +242,6 @@ const setup: Reader<Setup> = (value, name) => {
   // A link from before auto scaling gets a maximum that fits its targets.
   const old = !Object.hasOwn(value as object, "maxPerZone");
   const read = old ? change(given, {}) : given;
-  const most = zonesIn(
-    ...(read.second === "" ? [read.region] : [read.region, read.second]),
-  );
-  if (read.zones > most) {
-    throw new BadLink(
-      `This link is not valid: ${name}.zones is ${read.zones}, but its regions have ${most}.`,
-    );
-  }
   // The form never makes a stack whose settings contradict each other.
   if (JSON.stringify(change(read, {})) !== JSON.stringify(read)) {
     throw new BadLink(
@@ -394,6 +446,11 @@ const opened = object<Opened>({
   own,
   failure: one(...IDS, OWN),
   tests,
+  // Links from before the choice lost each stack's main region.
+  lost: since(
+    (value, name) => (value === null ? null : one(...REGION_IDS)(value, name)),
+    null,
+  ),
 });
 
 /**

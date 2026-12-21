@@ -5,7 +5,7 @@ import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES } from "../../src/scenarios/failures.ts";
 import { changes } from "../../src/scenarios/fixes.ts";
 import { MOST_BREAKS, OWN } from "../../src/scenarios/own.ts";
-import { REGION_IDS } from "../../src/scenarios/places.ts";
+import { REGION_IDS, type RegionId } from "../../src/scenarios/places.ts";
 import { buildStack, change, changeFor } from "../../src/scenarios/setup.ts";
 import {
   BadLink,
@@ -28,6 +28,7 @@ const shared = (change: Partial<Shared> = {}): Shared => {
     goal,
     own: null,
     load: DEFAULT_LOAD,
+    lost: null,
     ...change,
   };
 };
@@ -55,7 +56,11 @@ test("a link gives back exactly what went in", () => {
 
 test("a setup reached through any suggested fix can be shared", () => {
   const starts = EXAMPLES.flatMap(({ today, proposed }) => [today, proposed]);
-  const crowded = change(today, { zones: 1, targetsPerZone: 30, capacity: 80 });
+  const crowded = change(today, {
+    regions: [{ id: "us-east-1", zones: 1 }],
+    targetsPerZone: 30,
+    capacity: 80,
+  });
   for (const start of [...starts, crowded]) {
     for (const fix of changes(buildStack(start), "us-west-2", true)) {
       const proposed = change(start, changeFor(start, fix));
@@ -77,7 +82,10 @@ test("a link from before auto scaling opens without it", () => {
       setup;
     return old;
   };
-  const big = change(today, { zones: 1, targetsPerZone: 20 });
+  const big = change(today, {
+    regions: [{ id: "us-east-1", zones: 1 }],
+    targetsPerZone: 20,
+  });
   const opened = decodeLink(
     linkOf(full({ today: before(today), proposed: before(big) })),
   );
@@ -161,9 +169,15 @@ test("a link has room for the most that can be done", () => {
     at: 100.1 + i,
   }));
   const own = { base: "surge", breaks: [], hits, shifts: [] };
+  // The longest region names, as many as a stack can have.
   const busy = change(today, {
-    region: "ap-southeast-2",
-    second: "ap-northeast-1",
+    regions: [
+      "ap-southeast-2",
+      "ap-northeast-1",
+      "ap-southeast-7",
+      "eu-central-2",
+    ].map((id) => ({ id: id as RegionId, zones: 3 })),
+    entry: "latency",
   });
   const shares = COUNTRY_IDS.map((country) => ({ country, share: 33.3 }));
   const link = encodeLink({
@@ -201,8 +215,10 @@ test.each<[string, string, string]>([
   ],
   [
     "a number out of range",
-    linkOf(full({ today: { ...today, zones: 99 } })),
-    "the link.today.zones must be a number from 1 to 6.",
+    linkOf(
+      full({ today: { ...today, regions: [{ id: "us-east-1", zones: 99 }] } }),
+    ),
+    "the link.today.regions.zones must be a number from 1 to 6.",
   ],
   [
     "more zones than the region has",
@@ -213,8 +229,10 @@ test.each<[string, string, string]>([
   ],
   [
     "a number as text",
-    linkOf(full({ today: { ...today, zones: "2" } })),
-    "the link.today.zones must be a number",
+    linkOf(
+      full({ today: { ...today, regions: [{ id: "us-east-1", zones: "2" }] } }),
+    ),
+    "the link.today.regions.zones must be a number",
   ],
   [
     "a break that ends first",
@@ -345,4 +363,56 @@ test("a link from before countries says its results may differ", () => {
     ENGINE_VERSION,
   );
   expect(decodeLink(encodeLink(shared()))?.engine).toBe(ENGINE_VERSION);
+});
+
+test("a link from before region lists opens with the same stacks", () => {
+  const old = (setup: typeof today, second: string, zones: number) => {
+    const { regions, ...rest } = setup;
+    return { ...rest, region: regions[0]?.id, second, zones };
+  };
+  const two = change(today, {
+    regions: [
+      { id: "us-east-1", zones: 3 },
+      { id: "us-west-2", zones: 3 },
+    ],
+  });
+  const opened = decodeLink(
+    linkOf(
+      full({
+        today: old(today, "", 2),
+        proposed: old(two, "us-west-2", 3),
+      }),
+    ),
+  );
+  expect(opened?.today).toEqual(today);
+  expect(opened?.proposed).toEqual(two);
+});
+
+test.each<[string, unknown, string]>([
+  ["no regions", [], "a list of 1 to 4 regions"],
+  [
+    "a region twice",
+    [
+      { id: "us-east-1", zones: 2 },
+      { id: "us-east-1", zones: 2 },
+    ],
+    "different regions",
+  ],
+  [
+    "more zones than the region has",
+    [{ id: "eu-west-1", zones: 6 }],
+    "has 6 zones in eu-west-1, which has 3",
+  ],
+])("rejects a region list with %s", (_, regions, message) => {
+  expect(() =>
+    decodeLink(linkOf(full({ today: { ...today, regions } }))),
+  ).toThrow(message);
+});
+
+test("a link carries the region to lose", () => {
+  const opened = decodeLink(encodeLink(shared({ lost: "us-west-2" })));
+  expect(opened?.lost).toBe("us-west-2");
+  const { lost, ...old } = full();
+  expect(lost).toBeNull();
+  expect(decodeLink(linkOf(old))?.lost).toBeNull();
 });

@@ -279,7 +279,10 @@ test("an example or an attempt without breaks has none to test", () => {
 });
 
 test("every zone the form can make can be broken", () => {
-  const on = buildStack({ ...DEFAULT_SETUP, zones: 3 });
+  const on = buildStack({
+    ...DEFAULT_SETUP,
+    regions: [{ id: "us-east-1", zones: 3 }],
+  });
   for (let zone = 0; zone < 3; zone++) {
     expect(
       failuresFor(OWN, toggle(NOTHING, "us-east-1", zone, 60), on),

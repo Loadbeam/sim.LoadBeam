@@ -17,6 +17,7 @@ import {
   shift,
   strike,
 } from "../../scenarios/own.ts";
+import type { RegionId } from "../../scenarios/places.ts";
 import {
   change,
   DURATION,
@@ -35,6 +36,8 @@ export interface Plan {
   goal: Goal;
   /** What was broken by clicking on it, or null. */
   own: Own | null;
+  /** The region "Lose a region" takes down, or null for each main region. */
+  lost: RegionId | null;
 }
 
 export interface Attempt {
@@ -90,6 +93,7 @@ export type Action =
   | { do: "drop" }
   | { do: "load"; load: Load }
   | { do: "goal"; goal: Goal }
+  | { do: "lost"; lost: RegionId | null }
   | { do: "tick"; failure: string }
   | { do: "tickAll" }
   | { do: "watch"; failure: string }
@@ -131,6 +135,7 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
   load,
   goal,
   own: null,
+  lost: null,
 });
 
 const [first] = EXAMPLES as [Example];
@@ -152,7 +157,13 @@ export const INITIAL: State = {
 const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A changed plan has no result until it runs. The last run stays on screen. */
-function edit(state: State, plan: Plan): State {
+function edit(state: State, given: Plan): State {
+  // A region neither stack runs in any more cannot be lost.
+  const runs = [...given.today.regions, ...given.proposed.regions];
+  const plan =
+    given.lost && !runs.some(({ id }) => id === given.lost)
+      ? { ...given, lost: null }
+      : given;
   if (same(state.plan, plan)) return { ...state, dragFrom: null };
   // Changed back to what is on screen, there is nothing new to run.
   const { shown } = state;
@@ -215,15 +226,21 @@ const isEmpty = ({ base, breaks, hits, shifts }: Own) =>
 /** The failure on screen, as something to click on. */
 export const ownOnScreen = (
   failure: string,
-  { own, today, proposed }: Plan,
+  { own, today, proposed, lost }: Plan,
   /** Only as one stack feels it. Each loses its own main region. */
   side?: "today" | "proposed",
 ): Own => {
   if (failure === OWN) return own ?? NOTHING;
   const setups = side ? [{ today, proposed }[side]] : [today, proposed];
+  const lostIn = (setup: Setup) =>
+    lost && setup.regions.some(({ id }) => id === lost)
+      ? lost
+      : lost
+        ? null
+        : (setup.regions[0]?.id ?? null);
   return ownFrom(
     failure,
-    setups.map(({ region }) => region),
+    setups.flatMap((setup) => lostIn(setup) ?? []),
   );
 };
 
@@ -343,6 +360,8 @@ export function reduce(state: State, action: Action): State {
       return edit(state, { ...plan, load: action.load });
     case "goal":
       return edit(state, { ...plan, goal: action.goal });
+    case "lost":
+      return edit(state, { ...plan, lost: action.lost });
     case "tick": {
       const { failure } = action;
       const on = !state.ticked.includes(failure);
