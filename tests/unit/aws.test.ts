@@ -11,6 +11,7 @@ import type {
 } from "../../src/engine/types.ts";
 import { CERTIFICATE_BEHAVIOUR } from "../../src/vendors/aws-acm.ts";
 import { ALB_BEHAVIOUR } from "../../src/vendors/aws-alb.ts";
+import { AUTO_SCALING_BEHAVIOUR } from "../../src/vendors/aws-autoscaling.ts";
 import {
   GLOBAL_ACCELERATOR_DEFAULTS as ACCELERATOR,
   GLOBAL_ACCELERATOR_BEHAVIOUR,
@@ -351,6 +352,7 @@ test("every rule has an AWS source and a date", () => {
   const rules = [
     ...BILLING,
     ...INSTANCE_BEHAVIOUR,
+    ...AUTO_SCALING_BEHAVIOUR,
     ...CERTIFICATE_BEHAVIOUR,
     ...ALB_BEHAVIOUR,
     ...NLB_BEHAVIOUR,

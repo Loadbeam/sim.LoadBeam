@@ -7,7 +7,7 @@ const RELEASES = [
     name: "Network",
     band: "Network",
     question: "A region dies. How long until everyone is served again?",
-    adds: "Route 53, Global Accelerator, ALB, NLB, certificates and monthly cost",
+    adds: "Route 53, Global Accelerator, ALB, NLB, certificates, EC2 auto scaling and monthly cost",
   },
   {
     version: "v0.2",
@@ -15,7 +15,7 @@ const RELEASES = [
     name: "Compute",
     band: "Compute",
     question: "One region takes all the traffic. Does it scale in time?",
-    adds: "EC2, ECS, EKS, Fargate and Lambda: scaling, startup time and queues",
+    adds: "EC2, ECS, EKS, Fargate and Lambda: more scaling, startup time and queues",
   },
   {
     version: "v0.3",

@@ -70,6 +70,22 @@ test("a link from before failures could be chosen had tested them all", () => {
   expect(decodeLink(linkOf(old))?.tests).toHaveLength(7);
 });
 
+test("a link from before auto scaling opens without it", () => {
+  const before = (setup: typeof today) => {
+    const { scaling, maxPerZone, cpuTarget, boot, healthCheckType, ...old } =
+      setup;
+    return old;
+  };
+  const big = change(today, { zones: 1, targetsPerZone: 20 });
+  const opened = decodeLink(
+    linkOf(full({ today: before(today), proposed: before(big) })),
+  );
+  expect(opened?.today).toEqual(today);
+  expect(opened?.proposed.scaling).toBe(false);
+  // Its maximum is never below what it starts with.
+  expect(opened?.proposed.maxPerZone).toBe(20);
+});
+
 test("the longest possible link fits", () => {
   const customers = (
     [
@@ -200,7 +216,7 @@ test.each<[string, string, string]>([
     ownLink({ until: 60 }),
     "happen one after another",
   ],
-  ["a break before the run", ownLink({ at: -1 }), "a number from 60 to 330"],
+  ["a break before the run", ownLink({ at: -1 }), "a number from 60 to 630"],
   [
     "a break of nowhere",
     ownLink({ region: "nowhere" }),
@@ -225,7 +241,7 @@ test.each<[string, string, string]>([
   ],
   ["an unknown action", odd(4, "<script>"), "must be one of restart"],
   ["an action on no target", odd(3, 99), "must be a number from 0 to"],
-  ["an action too late to recover", odd(5, 331), "a number from 60 to 330"],
+  ["an action too late to recover", odd(5, 631), "a number from 60 to 630"],
   ["an action with more to it", hitsLink([...ACTION, 1]), "a list of actions"],
   [
     "actions out of order",

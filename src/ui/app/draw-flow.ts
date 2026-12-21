@@ -236,10 +236,15 @@ export function renderFlow(
   const places: Spot[] = [];
   const spots: Spot[] = [];
   const words: { text: string; x: number; y: number; colour: string }[] = [];
-  const roomy = stack.regions.every(({ zones }) => {
+  const roomy = traffic.toTarget.every((zones) => {
     const tall = zoneHeight(room, zones.length);
-    return zones.every(({ targets }) => tall / Math.max(1, targets) >= TARGET);
+    return zones.every((flows) => tall / Math.max(1, flows.length) >= TARGET);
   });
+  /** Targets auto scaling launched are numbered after these, and not clicked. */
+  const started = stack.regions.reduce(
+    (sum, { zones }) => zones.reduce((all, zone) => all + zone.targets, sum),
+    0,
+  );
   traffic.toTarget.forEach((zones, region) => {
     const door = doors[region];
     const place = stack.regions[region];
@@ -264,7 +269,10 @@ export function renderFlow(
         const y = top + i * pitch;
         const row = pitch - space;
         const note = notes[region]?.[zone]?.[i] ?? null;
-        spots.push({ left, top: y, width: end - left, height: pitch });
+        const id = traffic.ids[region]?.[zone]?.[i] ?? 0;
+        if (id < started) {
+          spots.push({ left, top: y, width: end - left, height: pitch });
+        }
         // A target that gets less than the others has a narrower ribbon.
         const height = busiest > 0 ? (row * flow.sent) / busiest : 0;
         const to = { x: left, top: y + (row - height) / 2, height };
@@ -394,10 +402,15 @@ const zoneHeight = (room: number, zones: number) =>
  * The least height in which every region and zone can be clicked. An expanded
  * stack also gets room to click its targets, unless that takes long scrolling.
  */
-export const heightFor = ({ regions }: Stack, large: boolean): number => {
+export const heightFor = (
+  { regions, autoScaling }: Stack,
+  large: boolean,
+): number => {
   const zones = Math.max(...regions.map((region) => region.zones.length));
   const most = Math.max(
     ...regions.flatMap((region) => region.zones.map(({ targets }) => targets)),
+    // Room for what auto scaling may launch, so the diagram need not grow.
+    autoScaling?.maxPerZone ?? 0,
   );
   const tall = (zone: number) =>
     regions.length * (LABEL + 4 + zones * zone + (zones - 1) * ZONE_GAP);

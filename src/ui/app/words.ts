@@ -157,6 +157,10 @@ function sentence(event: TimelineEvent, count: number, stack: Stack): string {
       return `${router} sends clients to ${place} again`;
     case "capacityExceeded":
       return `${targets} full in ${place}, turning requests away`;
+    case "targetLaunched":
+      return `Auto scaling launches ${targets} in ${place}`;
+    case "targetTerminated":
+      return `Auto scaling replaces ${targets} in ${place}`;
   }
 }
 

@@ -43,7 +43,7 @@ test("1: the output is the same on every machine", () => {
     removedAt: kinds({ events } as Result, "targetRemoved").map((e) => e.at),
   }).toMatchInlineSnapshot(`
     {
-      "engineVersion": 3,
+      "engineVersion": 4,
       "failed": 1333,
       "removedAt": [
         92.9636677808594,
@@ -258,7 +258,7 @@ test("a sampled run agrees with a full one", () => {
 
 test("2: sampling gives stacks of different sizes the same arrivals", () => {
   const busy = scenario({
-    clients: all(2000),
+    clients: all(4000),
   });
   const run = (slots: number) =>
     simulate(

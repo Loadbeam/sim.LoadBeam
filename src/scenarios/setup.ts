@@ -7,6 +7,7 @@ import type {
 } from "../engine/types.ts";
 import { LIMITS } from "../engine/validate.ts";
 import { ALB_DEFAULTS } from "../vendors/aws-alb.ts";
+import { AUTO_SCALING_DEFAULTS } from "../vendors/aws-autoscaling.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
 import { VCPUS } from "../vendors/aws-instances.ts";
 import { NLB_DEFAULTS } from "../vendors/aws-nlb.ts";
@@ -31,6 +32,14 @@ export interface Setup {
   /** Requests a second one target can serve. */
   capacity: number;
   instanceType: string;
+  /** An Auto Scaling group per region, with targets per zone as its minimum. */
+  scaling: boolean;
+  maxPerZone: number;
+  /** Average CPU to keep, in percent. */
+  cpuTarget: number;
+  /** Seconds from launch until a new target answers. */
+  boot: number;
+  healthCheckType: "EC2" | "ELB";
   certificate: Stack["certificate"];
   /** "alias" is a plain Route 53 alias, which needs a single region. */
   entry: "alias" | "failover" | "latency" | "accelerator";
@@ -68,6 +77,11 @@ export const DEFAULT_SETUP: Setup = {
   targetsPerZone: 4,
   capacity: 220,
   instanceType: "m7g.large",
+  scaling: false,
+  maxPerZone: 8,
+  cpuTarget: AUTO_SCALING_DEFAULTS.TargetValue,
+  boot: AUTO_SCALING_DEFAULTS.boot,
+  healthCheckType: AUTO_SCALING_DEFAULTS.HealthCheckType,
   certificate: "imported",
   entry: "alias",
   balancer: "ALB",
@@ -89,6 +103,9 @@ export const RANGES = {
   targetsPerZone: { min: 1, max: LIMITS.targets, step: 1 },
   // Room for 5,000 on the smallest instance type, on the largest one.
   capacity: { min: 10, max: 40_000, step: 10 },
+  maxPerZone: { min: 1, max: LIMITS.targets, step: 1 },
+  cpuTarget: { min: 10, max: 90, step: 5 },
+  boot: { min: 10, max: 600, step: 10 },
   interval: { min: 5, max: 60, step: 5 },
   timeout: { min: 2, max: 30, step: 1 },
   unhealthy: { min: 2, max: 10, step: 1 },
@@ -120,9 +137,11 @@ function settle(setup: Setup): Setup {
     next.dnsPercent = next.routingPercent;
   }
   const zones = next.zones * (next.second === "" ? 1 : 2);
-  next.targetsPerZone = Math.min(
-    next.targetsPerZone,
-    Math.floor(LIMITS.targets / zones),
+  const most = Math.floor(LIMITS.targets / zones);
+  next.targetsPerZone = Math.min(next.targetsPerZone, most);
+  next.maxPerZone = Math.min(
+    most,
+    Math.max(next.maxPerZone, next.targetsPerZone),
   );
   return next;
 }
@@ -214,11 +233,24 @@ export function buildStack(setup: Setup): Stack {
       })),
     })),
     target: targetSize(setup.capacity),
+    ...(setup.scaling
+      ? {
+          autoScaling: {
+            maxPerZone: setup.maxPerZone,
+            TargetValue: setup.cpuTarget,
+            boot: setup.boot,
+            HealthCheckType: setup.healthCheckType,
+          },
+        }
+      : {}),
   };
 }
 
-/** Failures are tested at peak, starting a minute in. */
-export const DURATION = 360;
+/**
+ * Failures are tested at peak, starting a minute in. Ten minutes after that is
+ * long enough for auto scaling to add a target that serves.
+ */
+export const DURATION = 660;
 
 const clients = (load: Load, times: number) =>
   load.customers.map(({ location, rate }) => ({

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { simulate } from "../../src/engine/simulate.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
+import { FAILS_AT, FAILURES } from "../../src/scenarios/failures.ts";
 import {
   act,
   FAULTS,
@@ -16,6 +16,7 @@ import {
   strike,
   targetsOf,
 } from "../../src/scenarios/own.ts";
+import { DURATION } from "../../src/scenarios/setup.ts";
 import { decodeLink, encodeLink } from "../../src/scenarios/share.ts";
 import {
   BOOT,
@@ -54,7 +55,7 @@ const at = (own: Own, time: number, place = FIRST) => {
 };
 const play = (own: Own, on = ON) =>
   simulate(
-    scenario({ duration: 360, failures: failuresFor(OWN, own, on) }),
+    scenario({ duration: DURATION, failures: failuresFor(OWN, own, on) }),
     on,
     60_000,
   );
@@ -93,7 +94,7 @@ test("an action reaches one target of one stack", () => {
   const own = act(NOTHING, hit("stop"), 80);
   const failures = failuresFor(OWN, ownOf(own, "today"), ON);
   expect(failures).toEqual([
-    { kind: "crash", targets: [1], mode: "hang", at: 80 },
+    { kind: "crash", targets: [1], mode: "hang", off: true, at: 80 },
   ]);
   const other = simulate(
     scenario({ failures: failuresFor(OWN, ownOf(own, "proposed"), ON) }),
@@ -109,8 +110,15 @@ test("a target comes back with its zone, unless it was shut down", () => {
   const zone = toggle(act(NOTHING, hit("stop"), 70), EAST, 0, 100);
   const back = toggle(zone, EAST, 0, 150);
   expect(failuresFor(OWN, back, ON)).toEqual([
-    { kind: "crash", targets: [1], mode: "hang", at: 70, until: 99.9 },
-    { kind: "crash", targets: [1], mode: "hang", at: 150.1 },
+    {
+      kind: "crash",
+      targets: [1],
+      mode: "hang",
+      off: true,
+      at: 70,
+      until: 99.9,
+    },
+    { kind: "crash", targets: [1], mode: "hang", off: true, at: 150.1 },
     { kind: "zoneLoss", region: 0, zone: 0, at: 100, until: 150 },
   ]);
 });
@@ -146,7 +154,7 @@ test("whatever is done to targets and zones, the simulation can run it", () => {
       let own = base === null ? NOTHING : ownFrom(base, [EAST]);
       let time = 60;
       for (let click = 0; click < 24; click++) {
-        time = Math.max(60, Math.min(330, time + roll(40) / 2 - 2));
+        time = Math.max(60, Math.min(DURATION - 30, time + roll(40) / 2 - 2));
         const place = { region: EAST, zone: roll(2), target: roll(3) };
         const kind = roll(8);
         if (kind === 0) own = toggle(own, EAST, null, time);
@@ -189,7 +197,7 @@ test("draining and a shutdown at one moment both count", () => {
 
 test("a target shut down before its zone returns at the very end stays away", () => {
   const breaks = [
-    { region: EAST, zone: 0, what: "out" as const, at: 100, until: 360 },
+    { region: EAST, zone: 0, what: "out" as const, at: 100, until: DURATION },
   ];
   const own = { ...act(NOTHING, hit("stop"), 70), breaks };
   expect(() => play(own)).not.toThrow();
@@ -241,9 +249,10 @@ test("during a run, an action carries on from that moment", () => {
 
 test("the last 30 s and the lead-in are closed", () => {
   const ran = after(...ALONE, RUN);
-  expect(reduce(ran, click("stop", 271))).toBe(ran);
+  const last = DURATION - FAILS_AT - 30;
+  expect(reduce(ran, click("stop", last + 1))).toBe(ran);
   expect(reduce(ran, click("stop", -5))).toBe(ran);
-  expect(reduce(ran, click("stop", 270))).not.toBe(ran);
+  expect(reduce(ran, click("stop", last))).not.toBe(ran);
 });
 
 const textsAt = (own: Own, time: number, on = ON) => {

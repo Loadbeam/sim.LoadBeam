@@ -68,6 +68,8 @@ export interface Node {
 export interface RegionState {
   id: number;
   targets: number[];
+  /** Each zone's targets that auto scaling has not launched yet, in order. */
+  spares: number[][];
   nodes: Node[];
   checkers: Checker[];
   /** The nodes DNS gives out. Replaced, never changed, so clients can keep it. */
@@ -78,31 +80,47 @@ export interface RegionState {
   because: Cause;
   /** Targets that left the target group. */
   drained: Set<number>;
+  /** Targets auto scaling terminated, which never return. */
+  terminated: Set<number>;
   /** The zone that traffic was shifted away from. */
   shifted: Node | null;
   /** A change of that which no dead node could pass on to DNS. */
   late: Cause | null;
 }
 
+/**
+ * `spares` is how many targets each zone can launch. They are numbered after
+ * all the others, so a target keeps its number whether or not a stack scales.
+ */
 export function createRegions(
   regions: readonly Region[],
   loadBalancer: LoadBalancer,
   routing: Stream,
+  spares = 0,
 ): RegionState[] {
   let nextTarget = 0;
+  let nextSpare = regions.reduce(
+    (sum, { zones }) => zones.reduce((all, zone) => all + zone.targets, sum),
+    0,
+  );
   let nextNode = 0;
   return regions.map(({ zones }, id) => {
-    const perZone = zones.map((zone) =>
-      Array.from({ length: zone.targets }, () => nextTarget++),
+    const extra = zones.map(() =>
+      Array.from({ length: spares }, () => nextSpare++),
     );
+    const perZone = zones.map((zone, i) => [
+      ...Array.from({ length: zone.targets }, () => nextTarget++),
+      ...(extra[i] as number[]),
+    ]);
     const targets = perZone.flat();
+    const spare = new Set(extra.flat());
     const nodes = perZone.map((own): Node => {
       const scope = loadBalancer.crossZone ? targets : own;
       return {
         id: nextNode++,
         own,
         scope,
-        routable: scope,
+        routable: spare.size === 0 ? scope : scope.filter((i) => !spare.has(i)),
         state: "normal",
         inDns: true,
         down: false,
@@ -118,12 +136,15 @@ export function createRegions(
     const region: RegionState = {
       id,
       targets,
+      spares: extra.map((zone) => [...zone]),
       nodes,
       checkers: [],
       answer: nodes,
       healthy: true,
       because: { setting: INITIAL_CHECK, value: 1 },
-      drained: new Set(),
+      // Until launched, a spare is not in the target group.
+      drained: new Set(extra.flat()),
+      terminated: new Set(),
       shifted: null,
       late: null,
     };
@@ -351,6 +372,7 @@ export function drain(
   now: number,
   events: TimelineEvent[],
 ): void {
+  if (!active && region.terminated.has(target)) return;
   if (active) region.drained.add(target);
   else region.drained.delete(target);
   const cause: Cause = {

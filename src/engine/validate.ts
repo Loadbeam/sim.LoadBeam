@@ -136,8 +136,36 @@ function affected(
       range("Lost zone", failure.zone, 0, zones.length - 1, "whole");
       return zones[failure.zone] ?? [];
     }
+    case "noCapacity": {
+      range("Zone's region", failure.region, 0, targetsOf.length - 1, "whole");
+      const zones = targetsOf[failure.region] ?? [];
+      range("Zone", failure.zone, 0, zones.length - 1, "whole");
+      return [];
+    }
     default:
       return [];
+  }
+}
+
+function validateScaling({ autoScaling, regions }: Stack) {
+  if (!autoScaling) return;
+  const { maxPerZone, TargetValue, boot, HealthCheckType } = autoScaling;
+  const zones = regions.flatMap((region) => region.zones);
+  const most = Math.floor(LIMITS.targets / zones.length);
+  range("Most targets per zone", maxPerZone, 1, most, "whole");
+  for (const zone of zones) {
+    if (zone.targets > maxPerZone) {
+      throw new InvalidScenario(
+        `${zone.name} starts with ${zone.targets} targets, more than the most per zone, ${maxPerZone}.`,
+      );
+    }
+  }
+  range("TargetValue", TargetValue, 1, 100);
+  range("Boot time in seconds", boot, 0, 1800);
+  if (HealthCheckType !== "EC2" && HealthCheckType !== "ELB") {
+    throw new InvalidScenario(
+      `HealthCheckType must be EC2 or ELB, not ${HealthCheckType}.`,
+    );
   }
 }
 
@@ -172,6 +200,7 @@ export function validate(scenario: Scenario, stack: Stack): void {
   range("p99 service time in ms", target.p99Ms, target.medianMs, 600_000);
   validateLoadBalancer(loadBalancer);
   validateGlobal(stack);
+  validateScaling(stack);
 
   range("Number of client groups", scenario.clients.length, 1, 20, "whole");
   for (const { name, requestsPerSecond, roundTripMs } of scenario.clients) {
@@ -208,6 +237,11 @@ export function validate(scenario: Scenario, stack: Stack): void {
       range("Surge factor", failure.factor, 1, 100);
     } else if (failure.kind === "certificateExpiry") {
       occupy("The certificate", failure);
+    } else if (failure.kind === "noCapacity") {
+      occupy(
+        `Capacity in zone ${failure.zone} of region ${failure.region}`,
+        failure,
+      );
     } else if (failure.kind === "slow") {
       range("Slowdown factor", failure.factor, 1, 1000);
     } else if (failure.kind === "impairment") {
