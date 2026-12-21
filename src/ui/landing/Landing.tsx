@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
-import { markOf } from "./brands.ts";
+import { GITHUB_BLACK, GITHUB_WHITE } from "./brands.ts";
 import { CockpitDemo } from "./CockpitDemo.tsx";
 import { Cost } from "./Cost.tsx";
 import { HeroFlow } from "./HeroFlow.tsx";
@@ -14,7 +14,6 @@ const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
 const DOCS = "/docs/";
 const SIMULATOR = "/app/";
 const ISSUES = `${REPOSITORY}/issues/new`;
-const github = markOf("github");
 const CERTIFICATE_SOURCE =
   "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
 
@@ -52,17 +51,20 @@ export function Landing({ version }: { version: string }) {
             <a href={DOCS}>Docs</a>
             <a href="#collaborate">Collaborate</a>
             <a className="brand" href={REPOSITORY}>
-              {github ? (
-                <img src={github} alt="" width={20} height={20} />
-              ) : (
-                <svg
-                  className="code-icon"
-                  viewBox="0 0 20 20"
-                  aria-hidden="true"
-                >
-                  <path d="M7 5 2 10l5 5M13 5l5 5-5 5M11.5 3l-3 14" />
-                </svg>
-              )}
+              <img
+                className="mark-light"
+                src={GITHUB_BLACK}
+                alt=""
+                width={20}
+                height={20}
+              />
+              <img
+                className="mark-dark"
+                src={GITHUB_WHITE}
+                alt=""
+                width={20}
+                height={20}
+              />
               GitHub
             </a>
             <a className="solid" href={SIMULATOR} aria-label="Open simulator">

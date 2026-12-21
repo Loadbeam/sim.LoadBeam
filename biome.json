@@ -6,7 +6,13 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!pnpm-lock.yaml", "!**/*.md", "!prototype"]
+    "includes": [
+      "**",
+      "!pnpm-lock.yaml",
+      "!**/*.md",
+      "!prototype",
+      "!src/ui/landing/brands"
+    ]
   },
   "formatter": {
     "indentStyle": "space"

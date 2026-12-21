@@ -1,9 +1,15 @@
-// Official marks are added by hand, from each company's own brand page. See
-// brands/README.md. Until one is there, its name is shown as text.
-const MARKS = import.meta.glob<string>("./brands/*.svg", {
+// The companies' own files, from their press kits. See brands/README.md.
+const MARKS = import.meta.glob<string>("./brands/*.{svg,png}", {
   eager: true,
   import: "default",
 });
 
-export const markOf = (name: "github" | "cloudflare"): string | undefined =>
-  MARKS[`./brands/${name}.svg`];
+const mark = (file: string): string => {
+  const url = MARKS[`./brands/${file}`];
+  if (!url) throw new Error(`Missing brand file: ${file}`);
+  return url;
+};
+
+export const GITHUB_BLACK = mark("github-black.svg");
+export const GITHUB_WHITE = mark("github-white.svg");
+export const CLOUDFLARE = mark("cloudflare.png");

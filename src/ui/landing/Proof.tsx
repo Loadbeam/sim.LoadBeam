@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { markOf } from "./brands.ts";
+import { CLOUDFLARE } from "./brands.ts";
 import { useMotion } from "./motion.ts";
-
-const cloudflare = markOf("cloudflare");
 
 const POINTS = [
   [
@@ -82,23 +80,19 @@ export function Proof() {
               width="150"
               height="74"
             />
-            {cloudflare ? (
-              <image href={cloudflare} x="16" y="28" width="62" height="21" />
-            ) : (
-              <path
-                className="cloud"
-                d="M20 44h22a7 7 0 0 0 0-14 10 10 0 0 0-19-2 6.5 6.5 0 0 0-3 16z"
-              />
-            )}
-            <text x={cloudflare ? 84 : 54} y={cloudflare ? 42 : 34}>
-              {cloudflare ? "Workers" : "Cloudflare"}
+            <rect
+              className="logo-ground"
+              x="12"
+              y="12"
+              width="88"
+              height="34"
+              rx="4"
+            />
+            <image href={CLOUDFLARE} x="16" y="15" width="80" height="27" />
+            <text x="18" y="62">
+              Workers
             </text>
-            {cloudflare ? null : (
-              <text x="54" y="49">
-                Workers
-              </text>
-            )}
-            <text className="quiet" x="18" y="72">
+            <text className="quiet" x="18" y="76">
               static files, once
             </text>
             <path className="wire" d="M156 45 H204" />

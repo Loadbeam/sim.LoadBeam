@@ -162,20 +162,27 @@ a:hover {
   align-items: center;
 }
 
-.code-icon {
-  width: 1.1em;
-  height: 1.1em;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* GitHub supplies a black and a white mark; show the one for the theme. */
+.mark-dark {
+  display: none;
 }
 
-/* A dark mark needs a light ground in the dark theme. */
-.top nav .brand img {
-  border-radius: 50%;
-  background: #ffffff;
+:root[data-theme="dark"] .mark-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .mark-dark {
+  display: inline;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mark-light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .mark-dark {
+    display: inline;
+  }
 }
 
 .top nav .solid {

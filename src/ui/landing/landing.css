@@ -630,11 +630,9 @@ ul {
   fill: var(--empty);
 }
 
-.device .cloud {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linejoin: round;
+/* The Cloudflare wordmark is black, so it needs a light panel in dark mode. */
+.device .logo-ground {
+  fill: light-dark(transparent, #ffffff);
 }
 
 .device .wire {
