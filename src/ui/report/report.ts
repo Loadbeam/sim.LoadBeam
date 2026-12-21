@@ -275,7 +275,8 @@ export function buildReport(input: ReportInput): string {
     const time = moment + FAILS_AT;
     const traffic = trafficAt(result, stack, time, rates);
     const clients = clientsAt(load, under, time);
-    const { capacity } = shared[side];
+    // A drawn target may stand for several, with their combined capacity.
+    const capacity = shared[side].capacity * (stack.represents ?? 1);
     const scene = {
       traffic,
       stack,
@@ -357,10 +358,16 @@ export function buildReport(input: ReportInput): string {
     ...SIDES.flatMap((side) => PARTS.map(([, parts]) => part(side, parts))),
   );
   const more = Math.round(bills.proposed.total - bills.today.total);
-  const targets = (side: Side) =>
-    stacks[side].regions
+  const targets = (side: Side) => {
+    const stack = stacks[side];
+    const simulated = stack.regions
       .flatMap(({ zones }) => zones)
       .reduce((sum, zone) => sum + zone.targets, 0);
+    const count = Math.round(simulated * (stack.represents ?? 1));
+    return stack.represents
+      ? `${count.toLocaleString("en")} targets, simulated in ${simulated} groups`
+      : `${count} targets`;
+  };
   const invoice = (side: Side) => {
     const rows = bills[side].lines
       .map((line) => {
@@ -388,7 +395,7 @@ export function buildReport(input: ReportInput): string {
 <main class="in"><section><label class="still"><input type="checkbox" id="still"> Pause traffic</label><h2>Where the traffic goes</h2><p>${moment} s after the failure. Width is requests per second, red is failing, and each other colour is the region serving it. One dot is ${dotFor(peak)} requests per second.</p>${both((side) => `<h3>${NAMES[side]}</h3><div class="scroll" tabindex="0" role="region" aria-label="${NAMES[side]}, traffic">${ribbons(side)}</div>`)}<div class="story">${both(story)}</div></section>
 <section><h2>${untested.length === 0 ? "Every failure" : "Failures tested"}, both stacks</h2><p>Each stack, as configured below, simulated through ${untested.length === 0 ? "all " : ""}${tested.length} ${tested.length === 1 ? "failure" : "failures"} at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.${untested.length > 0 ? ` Not tested: ${untested.map(labelOf).join(", ")}.` : ""}</p>${key && `<p class="key">${key}</p>`}<div class="tests">${tested.map(test).join("")}</div></section>
 <section><h2>What to change</h2>${changes.length > 0 ? `<div class="diff" tabindex="0" role="region" aria-label="What to change"><div>Today to Proposed</div>${diff}</div>` : "<p>Nothing. Both stacks are the same.</p>"}<h3>Full configuration</h3><table><thead><tr><th scope="col">Setting</th><th scope="col">Today</th><th scope="col">Proposed</th></tr></thead><tbody>${settings}</tbody></table></section>
-<section><h2>What it costs</h2><div class="money">${both((side) => `<div><b>${NAMES[side]}, a month</b><div class="big">${dollars(bills[side].total)}</div>${dollars(bills[side].total * 12)} a year, ${targets(side)} targets</div>`)}<div><b>Difference, a month</b><div class="big">${more === 0 ? "None" : `${more > 0 ? "+" : "−"}${dollars(Math.abs(more))}`}</div></div></div>
+<section><h2>What it costs</h2><div class="money">${both((side) => `<div><b>${NAMES[side]}, a month</b><div class="big">${dollars(bills[side].total)}</div>${dollars(bills[side].total * 12)} a year, ${targets(side)}</div>`)}<div><b>Difference, a month</b><div class="big">${more === 0 ? "None" : `${more > 0 ? "+" : "−"}${dollars(Math.abs(more))}`}</div></div></div>
 ${PARTS.map(([name, parts]) => `<div class="part"><b>${name}</b>${both((side) => `<div><i style="width:${((part(side, parts) / most) * 80).toFixed(1)}%"></i>${dollars(part(side, parts))}</div>`)}</div>`).join("")}<p class="note">Black is Today, gold is Proposed.</p></section>
 <section><h2>Check the bill with AWS</h2><p>Open a line’s form and enter the values beside it. Save the estimate in the AWS Pricing Calculator to get a link you can share.</p>${both(invoice)}</section></main>
 <footer><div class="in"><h3 style="margin-top:0">Read this before you rely on it</h3><p>Loadbeam models how AWS behaves, not your exact system. Use this to compare designs, not to predict a real outage or a real bill. Every request opens its own connection here, so clients that reuse connections recover later than shown.</p><p>Prices are AWS on-demand list prices from ${AWS_PRICES.checkedOn}. A month is ${usage.hours} hours at normal traffic, with an average response of ${load.responseKb} KB. Not counted: storage, NAT, cross-zone traffic, public IPv4 addresses, taxes and your discounts. With auto scaling, the targets per zone are counted, not what it adds at peak.</p><p>Price sources: <a href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2</a>, <a href="https://aws.amazon.com/elasticloadbalancing/pricing/">Elastic Load Balancing</a>, <a href="https://aws.amazon.com/global-accelerator/pricing/">Global Accelerator</a>, <a href="https://aws.amazon.com/route53/pricing/">Route 53</a>.</p><p>To run this again or keep tuning, <a href="${escapeHtml(link)}">open both stacks in Loadbeam</a>. Made with engine version ${ENGINE_VERSION}.</p></div></footer></body></html>`;

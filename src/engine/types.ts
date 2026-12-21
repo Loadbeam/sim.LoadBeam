@@ -127,6 +127,11 @@ export interface Stack {
   certificate: "acm" | "imported";
   /** One group per region. Left out, the targets are fixed. */
   autoScaling?: AutoScaling;
+  /**
+   * Real targets each simulated one stands for, when a fleet is too big to
+   * simulate one by one. The engine ignores it. Counts and costs use it.
+   */
+  represents?: number;
 }
 
 /**

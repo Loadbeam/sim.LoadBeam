@@ -30,7 +30,7 @@ test("settings that depend on each other stay consistent", () => {
   expect(change(two, { second: "" }).entry).toBe("alias");
   expect(change(two, { second: "us-east-1" }).second).toBe("");
   expect(change(DEFAULT_SETUP, { interval: 5 }).timeout).toBe(4);
-  expect(change(two, { targetsPerZone: 50 }).targetsPerZone).toBe(15);
+  expect(change(two, { targetsPerZone: 5000 }).targetsPerZone).toBe(2500);
   const balanced = change(DEFAULT_SETUP, { balancer: "NLB" });
   expect(balanced).toMatchObject({
     algorithm: "flow_hash",

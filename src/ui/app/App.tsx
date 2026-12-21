@@ -8,7 +8,7 @@ import {
 } from "react";
 import { bill } from "../../cost/bill.ts";
 import { assess, type Verdict } from "../../engine/goal.ts";
-import type { Result } from "../../engine/types.ts";
+import type { Result, Stack } from "../../engine/types.ts";
 import { ENGINE_VERSION } from "../../engine/version.ts";
 import { FAILURES, SURGE } from "../../scenarios/failures.ts";
 import { labelOf, listed, OWN, playsAs } from "../../scenarios/own.ts";
@@ -62,6 +62,12 @@ const billFor = ({ load }: Plan, setup: Setup) =>
 
 const countTargets = ({ second, zones, targetsPerZone }: Setup) =>
   (second === "" ? 1 : 2) * zones * targetsPerZone;
+/** Says when each drawn target stands for several. */
+const grouped = ({ represents }: Stack) => {
+  if (!represents) return "";
+  const size = Math.round(represents);
+  return `, drawn in groups of ${size === represents ? "" : "about "}${size}`;
+};
 
 /** A shared link in the address, or the first example. */
 function openLink(): { state: State; notice: string | null } {
@@ -361,9 +367,9 @@ export function App() {
             <LivePane
               key={side}
               name={STACK_NAMES[side]}
-              summary={`${countTargets(view[side])} targets, ${dollars(billFor(view, view[side]).total)} a month`}
+              summary={`${countTargets(view[side]).toLocaleString("en")} targets${grouped(stacks[side])}, ${dollars(billFor(view, view[side]).total)} a month`}
               stack={stacks[side]}
-              capacity={view[side].capacity}
+              capacity={view[side].capacity * (stacks[side].represents ?? 1)}
               load={load}
               failure={under}
               result={results[side][playing]}

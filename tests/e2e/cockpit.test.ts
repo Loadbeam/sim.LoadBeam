@@ -144,10 +144,10 @@ test("a number that is limited shows what was applied", async ({ page }) => {
   await show(page, "Stacks");
   const targets = page.getByLabel("Targets per zone, Proposed");
   for (let i = 0; i < 2; i++) {
-    await targets.fill("20");
+    await targets.fill("3000");
     await targets.press("Enter");
-    // Two regions with two zones each, and 60 targets at most.
-    await expect(targets).toHaveValue("15");
+    // Two regions with two zones each, and 10,000 targets at most.
+    await expect(targets).toHaveValue("2500");
   }
 });
 
@@ -679,4 +679,19 @@ test("auto scaling adds targets in one stack, and the events say so", async ({
   const events = page.getByRole("tabpanel");
   await expect(events).toContainText("Auto scaling launches");
   await expect(events).toContainText("DesiredCapacity");
+});
+
+test("a big fleet is drawn in groups, with real counts and costs", async ({
+  page,
+}) => {
+  await open(page);
+  await show(page, "Stacks");
+  const targets = page.getByLabel("Targets per zone, Proposed");
+  await targets.fill("400");
+  await targets.press("Enter");
+  await show(page, "Live");
+  await expect(
+    page.getByText(/1,600 targets, drawn in groups of about 27/),
+  ).toBeVisible();
+  await rerun(page);
 });
