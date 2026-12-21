@@ -49,7 +49,15 @@ export function work(job: Job): Answer {
     }
     const { stack, scenario, sampleLimit } = job;
     const failures = build(stack);
-    const result = simulate({ ...scenario, failures }, stack, sampleLimit);
+    const simulated = simulate({ ...scenario, failures }, stack, sampleLimit);
+    // Losing a region a stack does not run in cannot happen to it.
+    const elsewhere =
+      job.failure === "region" &&
+      job.lost !== null &&
+      !stack.regions.some(({ name }) => name === job.lost);
+    const result = elsewhere
+      ? { ...simulated, cannotHappen: `It does not run in ${job.lost}.` }
+      : simulated;
     return { kind: "run", result };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

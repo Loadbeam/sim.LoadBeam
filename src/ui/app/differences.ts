@@ -65,6 +65,9 @@ export function describeChange(before: Plan, after: Plan): string {
     ...(equal(before.own, after.own) ? [] : broke),
     ...(equal(before.load, after.load) ? [] : ["New traffic"]),
     ...(before.goal.recovery === recovery ? [] : [`Goal ${recovery} s`]),
+    ...(before.lost === after.lost
+      ? []
+      : [`Lose ${after.lost ?? "each main region"}`]),
     ...(before.goal.availability === availability
       ? []
       : [`Availability ${Number((availability * 100).toFixed(3))}%`]),

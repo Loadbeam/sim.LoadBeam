@@ -34,14 +34,25 @@ const keyOf = (
   scenario: Scenario,
   failure: string,
   own: Own | null,
-) => JSON.stringify([failure, failure === OWN && own, stack, scenario]);
+  lost: string | null,
+) =>
+  JSON.stringify([
+    failure,
+    failure === OWN && own,
+    failure === "region" && lost,
+    stack,
+    scenario,
+  ]);
 
 export function keysFor(plan: Plan, side: Side): Record<string, string> {
   const stack = buildStack(plan[side]);
   const scenario = buildScenario(plan.load);
   const own = plan.own && ownOf(plan.own, side);
   return Object.fromEntries(
-    listed(plan.own).map((id) => [id, keyOf(stack, scenario, id, own)]),
+    listed(plan.own).map((id) => [
+      id,
+      keyOf(stack, scenario, id, own, plan.lost),
+    ]),
   );
 }
 
@@ -200,8 +211,9 @@ export function useResults(
           prices: pricesFor([...setup.regions.map(({ id }) => id), spare]),
         },
         done: (reply) => {
-          if (reply.kind !== "fix") return;
-          fixes.current.set(fixKey, reply.fix);
+          if (reply.kind === "run") return;
+          // A search that failed found nothing, rather than searching forever.
+          fixes.current.set(fixKey, reply.kind === "fix" ? reply.fix : null);
           refresh((n) => n + 1);
         },
       },

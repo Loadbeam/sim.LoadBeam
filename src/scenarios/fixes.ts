@@ -11,7 +11,7 @@ import type {
   Scenario,
   Stack,
 } from "../engine/types.ts";
-import { LIMITS } from "../engine/validate.ts";
+import { InvalidScenario, LIMITS } from "../engine/validate.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
 import { AWS_REGIONS } from "../vendors/aws-regions.ts";
 import { ZONE_LETTERS } from "./places.ts";
@@ -280,7 +280,14 @@ export function suggestFix(question: Question): Fix | null {
           const failures = build(changed);
           // Seeds are 32-bit, and the last one is followed by the first.
           const given = { ...scenario, seed: seed % 2 ** 32, failures };
-          return assess(simulate(given, changed), given, goal, normalRate).met;
+          try {
+            const result = simulate(given, changed);
+            return assess(result, given, goal, normalRate).met;
+          } catch (error) {
+            // A change the engine cannot simulate is no fix to offer.
+            if (error instanceof InvalidScenario) return false;
+            throw error;
+          }
         },
       ),
     ) ?? null

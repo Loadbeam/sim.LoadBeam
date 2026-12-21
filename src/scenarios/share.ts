@@ -197,6 +197,11 @@ function upgrade(value: unknown, name: string): unknown {
   if (typeof value !== "object" || value === null || !("region" in value)) {
     return value;
   }
+  if ("regions" in value) {
+    throw new BadLink(
+      `This link is not valid: ${name} has both kinds of region.`,
+    );
+  }
   const { region, second, zones, ...rest } = value as Record<string, unknown>;
   const where = oldWhere({ region, second, zones }, name);
   const ids =

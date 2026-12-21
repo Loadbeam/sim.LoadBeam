@@ -7,8 +7,15 @@ import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
 import { LAST } from "../../src/ui/app/draw-track.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { Playback } from "../../src/ui/app/playback.ts";
-import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
+import {
+  INITIAL,
+  openedState,
+  ownOnScreen,
+  reduce,
+  type State,
+} from "../../src/ui/app/state.ts";
 import { clientsAt, ratesAt, trafficAt } from "../../src/ui/app/traffic.ts";
+import { keysFor } from "../../src/ui/app/use-results.ts";
 import {
   clock,
   finding,
@@ -425,4 +432,44 @@ test("the region to lose is forgotten when no stack runs there", () => {
     part: { regions: [{ id: "us-east-1", zones: 2 }] },
   });
   expect(gone.plan.lost).toBeNull();
+});
+
+test("a shared link's region to lose is forgotten when no stack runs there", () => {
+  const { plan } = openedState({
+    ...INITIAL.plan,
+    lost: "sa-east-1",
+    failure: "region",
+    tests: ["region"],
+  });
+  expect(plan.lost).toBeNull();
+});
+
+test("only Lose a region follows the region chosen to lose", () => {
+  const plan = {
+    ...INITIAL.plan,
+    proposed: {
+      ...INITIAL.plan.proposed,
+      regions: [
+        { id: "us-east-1" as const, zones: 2 },
+        { id: "eu-west-1" as const, zones: 2 },
+      ],
+    },
+    lost: "eu-west-1" as const,
+  };
+  const region = ownOnScreen("region", plan, "proposed");
+  expect(region.breaks.map(({ region: id }) => id)).toEqual(["eu-west-1"]);
+  const zone = ownOnScreen("zone", plan, "proposed");
+  expect(zone.breaks.map(({ region: id }) => id)).toEqual(["us-east-1"]);
+});
+
+test("choosing another region to lose asks for a new result", () => {
+  const plan = { ...INITIAL.plan, lost: null };
+  const other = { ...INITIAL.plan, lost: "us-east-1" as const };
+  expect(keysFor(plan, "proposed").region).not.toBe(
+    keysFor(other, "proposed").region,
+  );
+  // Other failures do not depend on it.
+  expect(keysFor(plan, "proposed").target).toBe(
+    keysFor(other, "proposed").target,
+  );
 });

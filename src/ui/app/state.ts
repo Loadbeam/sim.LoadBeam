@@ -124,7 +124,8 @@ export type Action =
   | { do: "panel"; panel: Panel };
 
 /** The state a shared link opens in: already run, so its result shows. */
-export function openedState({ failure, tests, ...plan }: Shared): State {
+export function openedState({ failure, tests, ...given }: Shared): State {
+  const plan = withLost(given);
   const opened = { ...INITIAL, plan, failure, ticked: tests };
   return run(opened, "Shared link", tests);
 }
@@ -157,13 +158,16 @@ export const INITIAL: State = {
 const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A changed plan has no result until it runs. The last run stays on screen. */
-function edit(state: State, given: Plan): State {
-  // A region neither stack runs in any more cannot be lost.
+/** A region neither stack runs in cannot be lost, so the choice is forgotten. */
+function withLost(given: Plan): Plan {
   const runs = [...given.today.regions, ...given.proposed.regions];
-  const plan =
-    given.lost && !runs.some(({ id }) => id === given.lost)
-      ? { ...given, lost: null }
-      : given;
+  return given.lost && !runs.some(({ id }) => id === given.lost)
+    ? { ...given, lost: null }
+    : given;
+}
+
+function edit(state: State, given: Plan): State {
+  const plan = withLost(given);
   if (same(state.plan, plan)) return { ...state, dragFrom: null };
   // Changed back to what is on screen, there is nothing new to run.
   const { shown } = state;
@@ -232,10 +236,11 @@ export const ownOnScreen = (
 ): Own => {
   if (failure === OWN) return own ?? NOTHING;
   const setups = side ? [{ today, proposed }[side]] : [today, proposed];
+  const chosen = failure === "region" ? lost : null;
   const lostIn = (setup: Setup) =>
-    lost && setup.regions.some(({ id }) => id === lost)
-      ? lost
-      : lost
+    chosen && setup.regions.some(({ id }) => id === chosen)
+      ? chosen
+      : chosen
         ? null
         : (setup.regions[0]?.id ?? null);
   return ownFrom(

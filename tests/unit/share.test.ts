@@ -33,6 +33,8 @@ const shared = (change: Partial<Shared> = {}): Shared => {
   };
 };
 const { today } = shared();
+/** Today as a link from before region lists would have it, minus the region. */
+const { regions: _, ...flat } = today;
 const linkOf = (value: unknown) =>
   `#v1.${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
 const full = (change: object = {}) => ({
@@ -223,7 +225,7 @@ test.each<[string, string, string]>([
   [
     "more zones than the region has",
     linkOf(
-      full({ today: { ...today, region: "eu-west-1", second: "", zones: 6 } }),
+      full({ today: { ...flat, region: "eu-west-1", second: "", zones: 6 } }),
     ),
     "the link.today.zones is 6, but its regions have 3.",
   ],
@@ -299,7 +301,9 @@ test.each<[string, string, string]>([
   ],
   [
     "an unknown region",
-    linkOf(full({ today: { ...today, region: "<img src=x>" } })),
+    linkOf(
+      full({ today: { ...flat, region: "<img src=x>", second: "", zones: 2 } }),
+    ),
     "the link.today.region must be one of us-east-1",
   ],
   [
@@ -415,4 +419,31 @@ test("a link carries the region to lose", () => {
   const { lost, ...old } = full();
   expect(lost).toBeNull();
   expect(decodeLink(linkOf(old))?.lost).toBeNull();
+});
+
+test.each<[string, unknown]>([
+  [
+    "five regions",
+    Array.from({ length: 5 }, (_, i) => ({
+      id: ["us-east-1", "us-east-2", "us-west-1", "us-west-2", "eu-west-1"][i],
+      zones: 1,
+    })),
+  ],
+])("rejects a region list with %s", (_, regions) => {
+  expect(() =>
+    decodeLink(linkOf(full({ today: { ...today, regions } }))),
+  ).toThrow("a list of 1 to 4 regions");
+});
+
+test("rejects a setup with both kinds of region, or a strange region to lose", () => {
+  const both = { ...today, region: "us-east-1", second: "", zones: 2 };
+  expect(() => decodeLink(linkOf(full({ today: both })))).toThrow(
+    "both kinds of region",
+  );
+  expect(() => decodeLink(linkOf(full({ lost: "<img>" })))).toThrow(
+    "the link.lost must be one of",
+  );
+  expect(() => decodeLink(linkOf(full({ lost: 3 })))).toThrow(
+    "the link.lost must be one of",
+  );
 });

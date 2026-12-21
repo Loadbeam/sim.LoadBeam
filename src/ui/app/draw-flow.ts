@@ -91,7 +91,7 @@ export function renderFlow(
   { traffic, stack, notes, clients, capacity, peak, perDot }: Scene,
   travel: number,
 ): Layout {
-  const hues = [palette.blue, palette.gold];
+  const hues = [palette.blue, palette.gold, palette.teal, palette.violet];
   const narrow = width < 480;
   const accelerated = stack.global?.type === "GlobalAccelerator";
   const columns = {

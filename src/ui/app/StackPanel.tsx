@@ -462,8 +462,9 @@ function Regions({
                   aria-label={`Remove ${id}, ${stack}`}
                   onClick={() => {
                     set(regions.filter((_, other) => other !== i));
-                    // The button goes with its row.
-                    add.current?.focus();
+                    // The button goes with its row. With four regions, the
+                    // list to add from appears only once the row is gone.
+                    setTimeout(() => add.current?.focus());
                   }}
                 >
                   ✕

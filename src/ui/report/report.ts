@@ -63,6 +63,8 @@ export interface ReportInput {
 const INK: Palette = {
   blue: "#86a1ef",
   gold: "#f2b91d",
+  teal: "#5fbfb2",
+  violet: "#b293e6",
   fail: "#d3123f",
   ink: "#111214",
   ground: "#ffffff",
