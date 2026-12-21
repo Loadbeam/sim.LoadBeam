@@ -113,6 +113,8 @@ export type Action =
   /** The same for one target of one stack. */
   | { do: "act"; hit: Omit<Hit, "at">; time: number | null }
   | { do: "run" }
+  /** Back to the stacks as they are, with nothing ticked, broken or run. */
+  | { do: "reset" }
   | { do: "end" }
   | { do: "restore"; id: number }
   | { do: "panel"; panel: Panel };
@@ -132,10 +134,12 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
 });
 
 const [first] = EXAMPLES as [Example];
+/** Every built-in simulation, which is what a fresh page tests. */
+const BUILT_IN = listed().filter((id) => id !== OWN);
 export const INITIAL: State = {
   plan: planOf(first, DEFAULT_LOAD, { recovery: 60, availability: 0.999 }),
-  ticked: [first.failure],
-  failure: first.failure,
+  ticked: BUILT_IN,
+  failure: BUILT_IN[0] as string,
   ran: false,
   dragFrom: null,
   shown: null,
@@ -215,7 +219,7 @@ export const ownOnScreen = (
   /** Only as one stack feels it. Each loses its own main region. */
   side?: "today" | "proposed",
 ): Own => {
-  if (failure === OWN && own) return own;
+  if (failure === OWN) return own ?? NOTHING;
   const setups = side ? [{ today, proposed }[side]] : [today, proposed];
   return ownFrom(
     failure,
@@ -288,16 +292,17 @@ function breakNow(state: State, click: Click, time: number): State {
 function breakNext(state: State, click: Click): State {
   const next = click(state.plan.own ?? NOTHING, FAILS_AT);
   const own = isEmpty({ ...next, base: null }) ? null : next;
-  const ticked = state.ticked.filter((id) => id !== OWN);
-  const changed = edit(
-    { ...state, ticked: own ? [...ticked, OWN] : ticked },
-    { ...state.plan, own },
-  );
+  const changed = edit(state, { ...state.plan, own });
   if (changed.ran) return changed;
-  return { ...changed, failure: own ? OWN : firstOf(INITIAL.failure, ticked) };
+  return { ...changed, failure: OWN };
 }
 
+/** Only Custom can be changed by clicking in the diagram. */
+export const canClick = (state: State, live: boolean): boolean =>
+  live && state.ran ? state.shown?.failure === OWN : state.ticked.includes(OWN);
+
 function clicked(state: State, time: number | null, click: Click): State {
+  if (!canClick(state, time !== null)) return state;
   if (time === null || !state.ran) return breakNext(state, click);
   // Before the failure, or too late to show a recovery from it.
   const closed = time < 0 || time + FAILS_AT > DURATION - STAYS_RECOVERED_FOR;
@@ -341,18 +346,23 @@ export function reduce(state: State, action: Action): State {
     case "tick": {
       const { failure } = action;
       const on = !state.ticked.includes(failure);
+      // Custom runs alone: ticking it unticks the rest, and the other way round.
+      const alone = (id: string) => (failure === OWN) !== (id === OWN);
       const ticked = listed(plan.own).filter((id) =>
-        id === failure ? on : state.ticked.includes(id),
+        id === failure
+          ? on
+          : on && alone(id)
+            ? false
+            : state.ticked.includes(id),
       );
       if (state.ran) return { ...state, ticked };
       return { ...state, ticked, failure: firstOf(state.failure, ticked) };
     }
     case "tickAll": {
-      const all = listed(plan.own);
-      return {
-        ...state,
-        ticked: state.ticked.length === all.length ? [] : all,
-      };
+      const all = state.ticked.length === BUILT_IN.length;
+      const ticked = all ? [] : BUILT_IN;
+      if (state.ran) return { ...state, ticked };
+      return { ...state, ticked, failure: firstOf(state.failure, ticked) };
     }
     case "watch": {
       const { failure } = action;
@@ -409,6 +419,12 @@ export function reduce(state: State, action: Action): State {
         : (tested[0] ?? firstOf(INITIAL.failure, ticked));
       return run({ ...state, ticked, plan: old, failure }, label, tested);
     }
+    case "reset":
+      return {
+        ...INITIAL,
+        plan: { ...plan, own: null },
+        panel: state.panel,
+      };
     case "panel":
       return { ...state, panel: action.panel };
   }

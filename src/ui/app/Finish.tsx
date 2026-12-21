@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Bill } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
-import { labelOf, listed } from "../../scenarios/own.ts";
+import { labelOf, listed, OWN } from "../../scenarios/own.ts";
 import { encodeLink, type Shared } from "../../scenarios/share.ts";
 import type { ReportInput } from "../report/report.ts";
 import { differences } from "./differences.ts";
@@ -48,7 +48,10 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
   const changes = differences(shared);
   const tested = listed(shared.own).filter((id) => shared.tests.includes(id));
   const missed = tested.filter((id) => !verdicts.proposed[id]?.met);
-  const untested = listed(shared.own).filter((id) => !tested.includes(id));
+  // Custom with nothing broken was never something to test.
+  const untested = listed(shared.own).filter(
+    (id) => !tested.includes(id) && (id !== OWN || shared.own !== null),
+  );
   const more = Math.round(bills.proposed.total - bills.today.total);
 
   return (

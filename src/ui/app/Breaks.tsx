@@ -41,6 +41,8 @@ interface Props extends OnPlace {
   /** What will be wrong when the next run starts. */
   next: Own | null;
   playback: Playback;
+  /** Whether a click can change the run on screen, or the next one. */
+  can: { now: boolean; next: boolean };
 }
 
 const FAULTS: Record<
@@ -79,7 +81,7 @@ const FAULTS: Record<
  * there, except for a zonal shift, which is done to one load balancer.
  */
 export function Breaks(props: Props) {
-  const { list, stack, stackName, side, now, next, playback } = props;
+  const { list, stack, stackName, side, now, next, playback, can } = props;
   const [open, setOpen] = useState<Opened | null>(null);
   const places = stack.regions.flatMap(({ name: region, zones }) => [
     { region, zone: null },
@@ -109,6 +111,8 @@ export function Breaks(props: Props) {
     };
   });
   const later = live ? "" : " in the next run";
+  const locked = !(live ? can.now : can.next);
+  const why = locked ? ". Tick Custom to change it" : "";
 
   const buttons = places.map(({ region, zone }, i) => {
     const name = placeName(region, zone);
@@ -119,11 +123,11 @@ export function Breaks(props: Props) {
           key={name}
           type="button"
           className="region"
-          aria-disabled={when === "shut"}
+          aria-disabled={when === "shut" || locked}
           aria-pressed={fault !== null}
-          aria-label={`Break ${name}${later}`}
+          aria-label={`Break ${name}${later}${why}`}
           onClick={() => {
-            if (when === "shut") return;
+            if (when === "shut" || locked) return;
             const what = fault === null ? "out" : null;
             props.onBreak(region, null, what, time());
           }}
@@ -133,7 +137,7 @@ export function Breaks(props: Props) {
       );
     }
     const under = states[i - zone - 1]?.fault === "out";
-    const isOff = under || when === "shut";
+    const isOff = under || when === "shut" || locked;
     const how = [
       under ? "down with its region" : fault && FAULTS[fault].state,
       shifted && "traffic shifted away",
@@ -150,7 +154,7 @@ export function Breaks(props: Props) {
         aria-haspopup="true"
         aria-expanded={i === open?.button}
         // Includes the words on the button, for people who speak to click it.
-        aria-label={`Zone ${name}${how.length > 0 ? ` ${short}` : ""}, ${said}. Actions`}
+        aria-label={`Zone ${name}${how.length > 0 ? ` ${short}` : ""}, ${said}${why || ". Actions"}`}
         onClick={() => !isOff && setOpen({ button: i })}
       >
         <span>

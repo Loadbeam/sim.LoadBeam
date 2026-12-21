@@ -13,7 +13,7 @@ import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { drawTrack, FIRST, LAST, timeAt } from "./draw-track.ts";
-import { LEAD_IN, type Playback } from "./playback.ts";
+import type { Playback } from "./playback.ts";
 import { STACK_NAMES } from "./StackPanel.tsx";
 import type { Action, Attempt } from "./state.ts";
 import { describeTraffic, ratesAt, TABLE_TIMES } from "./traffic.ts";
@@ -102,8 +102,12 @@ export function Deck(props: Props) {
         )}
         <button
           type="button"
-          aria-label="Back to the start"
-          onClick={() => playback.seek(LEAD_IN)}
+          aria-label="Reset: clear what ran, what is ticked and what was broken"
+          title="Reset"
+          onClick={() => {
+            playback.reset();
+            props.dispatch({ do: "reset" });
+          }}
         >
           ↺
         </button>
@@ -196,7 +200,7 @@ function Finding(props: Props) {
   const { ran, finished, stale, results, verdicts, goal } = props;
   const label = `${props.label}${props.progress}`;
   const { playing, running } = props.playback;
-  if (props.nothing) return "Tick at least one failure, then press Run.";
+  if (props.nothing) return "Tick at least one simulation, then press Run.";
   if (stale) {
     return "This is still the last run. Press Run to see what your changes do.";
   }

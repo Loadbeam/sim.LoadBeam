@@ -323,6 +323,17 @@ test("the landing page leads to the simulator, and shows its numbers", async ({
   const total = page.locator(".costs tfoot");
   await expect(total).toContainText(one ?? "");
   await expect(total).toContainText(accelerated ?? "");
+  // The landing page's numbers are for losing the main region alone.
+  const phone = (page.viewportSize()?.width ?? 0) < 1120;
+  const panel = (name: string) =>
+    page
+      .getByRole("navigation", { name: "Panels" })
+      .getByRole("button", { name })
+      .click();
+  if (phone) await panel("Simulations");
+  await page.getByLabel("Test all 7").uncheck();
+  await page.getByLabel("Lose the main region").check();
+  if (phone) await panel("Live");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await page.getByRole("button", { name: "Skip to the result" }).click();

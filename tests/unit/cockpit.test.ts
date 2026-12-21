@@ -55,8 +55,23 @@ test("every failure offers settings that apply to the stack", () => {
   expect(display(field("crossZone"), DEFAULT_SETUP)).toBe("On");
 });
 
+/** These tests start with one simulation ticked, as the first example has. */
+const ONE: State = { ...INITIAL, ticked: ["region"], failure: "region" };
 const after = (...actions: Parameters<typeof reduce>[1][]): State =>
-  actions.reduce(reduce, INITIAL);
+  actions.reduce(reduce, ONE);
+
+test("a fresh page tests every built-in simulation, and Custom runs alone", () => {
+  const ids = FAILURES.map(({ id }) => id);
+  expect(INITIAL.ticked).toEqual(ids);
+  expect(INITIAL.failure).toBe("target");
+  const custom = reduce(INITIAL, { do: "tick", failure: "own" });
+  expect(custom.ticked).toEqual(["own"]);
+  expect(custom.failure).toBe("own");
+  const back = reduce(custom, { do: "tick", failure: "slow" });
+  expect(back.ticked).toEqual(["slow"]);
+  expect(reduce(custom, { do: "tickAll" }).ticked).toEqual(ids);
+  expect(reduce(INITIAL, { do: "tickAll" }).ticked).toEqual([]);
+});
 
 const set = (interval: number) =>
   ({ do: "proposed", part: { interval } }) as const;
@@ -187,7 +202,7 @@ test("ticked failures play in turn, and each one ends on its own", () => {
 test("the tick boxes choose what runs", () => {
   const everything = after({ do: "tickAll" });
   expect(everything.ticked).toEqual(FAILURES.map(({ id }) => id));
-  expect(everything.failure).toBe("region");
+  expect(everything.failure).toBe("target");
   expect(reduce(everything, { do: "tickAll" }).ticked).toEqual([]);
   const none = after(tick("region"));
   expect(none.ticked).toEqual([]);

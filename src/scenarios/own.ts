@@ -364,7 +364,8 @@ export function failuresFor(
   stack: Stack,
 ): Failure[] {
   if (id !== OWN) return [build(id, stack)];
-  if (!own) throw new Error("Nothing was broken by hand.");
+  // Nothing broken yet: traffic as usual, so clicks during the run show alone.
+  if (!own) return [{ kind: "surge", factor: 1, at: FAILS_AT }];
   const breaks = own.breaks.filter((one) => runsIn(stack, one));
   const regionOf = (name: string) =>
     stack.regions.findIndex((one) => one.name === name);
@@ -472,12 +473,10 @@ export const playsAs = (id: string, own: Own | null): string =>
   id === OWN ? (own?.base ?? "") : id;
 
 export const labelOf = (id: string): string =>
-  id === OWN
-    ? "What you broke"
-    : (FAILURES.find((one) => one.id === id)?.label ?? "");
+  id === OWN ? "Custom" : (FAILURES.find((one) => one.id === id)?.label ?? "");
 
-/** Every failure this run could have, in the order they play. */
-export const listed = (own: Own | null): string[] => [
+/** Every failure there is, in the order they play. Custom is always last. */
+export const listed = (_own?: Own | null): string[] => [
   ...FAILURES.map(({ id }) => id),
-  ...(own ? [OWN] : []),
+  OWN,
 ];

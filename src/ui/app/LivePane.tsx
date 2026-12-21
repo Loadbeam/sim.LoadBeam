@@ -36,6 +36,8 @@ interface Props extends OnPlace {
   shown: Own | null;
   onAct: (place: Place, deed: Deed, time: number | null) => void;
   side: Side;
+  /** Whether clicks can change the run on screen, or the next one. */
+  can: { now: boolean; next: boolean };
   perDot: number;
   /** The other stack may have taken most of the room. */
   size: "half" | "large" | "strip";
@@ -200,6 +202,7 @@ export function LivePane(props: Props) {
           playback={playback}
           onBreak={props.onBreak}
           onShift={props.onShift}
+          can={props.can}
           stackName={name}
           side={side}
         />
@@ -213,6 +216,7 @@ export function LivePane(props: Props) {
             planned={props.next}
             playback={playback}
             onAct={props.onAct}
+            can={props.can}
           />
         )}
       </div>

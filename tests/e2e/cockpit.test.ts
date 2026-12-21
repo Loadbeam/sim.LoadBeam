@@ -13,8 +13,20 @@ async function show(page: Page, panel: "Stacks" | "Live" | "Simulations") {
     .click();
 }
 
-async function run(page: Page) {
+/**
+ * Opens the simulator with only the first example's own simulation ticked, as
+ * these tests were written for. A fresh page ticks every built-in one.
+ */
+async function open(page: Page) {
   await page.goto("/app/");
+  await show(page, "Simulations");
+  await page.getByLabel("Test all 7").uncheck();
+  await page.getByLabel("Lose the main region").check();
+  await show(page, "Live");
+}
+
+async function run(page: Page) {
+  await open(page);
   await rerun(page);
 }
 
@@ -94,7 +106,7 @@ test("tuning updates the result and keeps one attempt", async ({ page }) => {
 test("a slider let go where it began still finishes every result", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Live");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   const slider = page.getByRole("slider", {
@@ -126,7 +138,7 @@ test("a stack that cannot run says why, until it can", async ({ page }) => {
 });
 
 test("a number that is limited shows what was applied", async ({ page }) => {
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Stacks");
   const targets = page.getByLabel("Targets per zone, Proposed");
   for (let i = 0; i < 2; i++) {
@@ -138,7 +150,7 @@ test("a number that is limited shows what was applied", async ({ page }) => {
 });
 
 test("traffic can be stopped before the first run", async ({ page }) => {
-  await page.goto("/app/");
+  await open(page);
   await page.getByRole("button", { name: "Stop the moving dots" }).click();
   await expect(
     page.getByRole("button", { name: "Move the dots" }),
@@ -148,7 +160,7 @@ test("traffic can be stopped before the first run", async ({ page }) => {
 test("19: keyboard alone can run, scrub, tune, go back and finish", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   const press = async (name: string | RegExp) => {
     await page.getByRole("button", { name }).first().focus();
     await page.keyboard.press("Enter");
@@ -197,7 +209,7 @@ test("19: keyboard alone can run, scrub, tune, go back and finish", async ({
 test("each stack changes alone, and what differs is marked", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Stacks");
   const today = page.getByLabel("Check interval, Today");
   const proposed = page.getByLabel("Check interval, Proposed");
@@ -244,7 +256,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 test("with reduced motion nothing plays by itself", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/");
+  await open(page);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator(".finding")).toContainText("Proposed recovers");
   const time = page.getByRole("slider", { name: "Time since the failure" });
@@ -391,7 +403,7 @@ test("Finish still works after many changes", async ({ page }) => {
 test("nothing shows a result until the run has played to its end", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   const finding = page.locator(".finding");
   const status = page.locator(".pane .status").last();
   const time = page.getByRole("slider", { name: "Time since the failure" });
@@ -416,8 +428,9 @@ test("nothing shows a result until the run has played to its end", async ({
   await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
 
   // A change leaves the last run where it stopped, and says that is what it is.
-  await page.getByRole("button", { name: "Back to the start" }).click();
+  await time.press("Home");
   for (let i = 0; i < 2; i++) await time.press("PageUp");
+  for (let i = 0; i < 4; i++) await time.press("ArrowRight");
   await expect(time).toHaveAttribute("aria-valuetext", "+50s");
   const seen = await status.innerText();
   const score = await page.locator(".score").last().textContent();
@@ -444,7 +457,7 @@ test("nothing shows a result until the run has played to its end", async ({
 test("Run carries on after a pause, and starts over after a change", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   const button = page.locator(".transport .run");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   const now = async () => Number(await time.getAttribute("aria-valuenow"));
@@ -477,7 +490,7 @@ test("Run carries on after a pause, and starts over after a change", async ({
 test("ticked failures run one after another and fill in as they end", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Simulations");
   const main = page.getByLabel("Lose the main region", { exact: true });
   await main.uncheck();
@@ -538,7 +551,7 @@ test("with reduced motion every ticked failure shows its result at once", async 
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Simulations");
   await page.getByLabel("Test all 7").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
@@ -562,7 +575,7 @@ test("a lone result plays again when it is chosen", async ({ page }) => {
 test("dragging to the end finishes one failure, not all of them", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Simulations");
   await page.getByLabel("Test all 7").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
@@ -589,7 +602,7 @@ test("dragging to the end finishes one failure, not all of them", async ({
 test("no result shows for a moment as one failure follows another", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Simulations");
   await page.getByLabel("Traffic doubles").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
@@ -615,7 +628,7 @@ test("no result shows for a moment as one failure follows another", async ({
 test("a bigger instance type serves more, in that stack only", async ({
   page,
 }) => {
-  await page.goto("/app/");
+  await open(page);
   await show(page, "Stacks");
   const type = page.getByLabel("Instance type, Proposed");
   const serves = (side: string) =>
@@ -624,4 +637,22 @@ test("a bigger instance type serves more, in that stack only", async ({
   await type.selectOption({ label: "m7g.xlarge" });
   await expect(serves("Proposed")).toHaveValue("440");
   await expect(serves("Today")).toHaveValue("220");
+});
+
+test("a fresh page tests every built-in simulation, and Custom runs alone", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Simulations");
+  const all = page.getByLabel("Test all 7");
+  await expect(all).toBeChecked();
+  const custom = page.getByRole("checkbox", { name: "Custom", exact: true });
+  await expect(custom).not.toBeChecked();
+  await custom.check();
+  await expect(all).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await page.getByLabel("Traffic doubles").check();
+  await expect(custom).not.toBeChecked();
+  await all.check();
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(8);
 });
