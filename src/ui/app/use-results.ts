@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Prices } from "../../cost/prices.ts";
 import type { Goal } from "../../engine/goal.ts";
 import { SAMPLE_LIMIT } from "../../engine/simulate.ts";
 import type { Result, Scenario, Stack } from "../../engine/types.ts";
@@ -10,6 +11,7 @@ import {
   buildStack,
   buildUsage,
 } from "../../scenarios/setup.ts";
+import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import type { Answer, Job } from "./jobs.ts";
 import { Pool } from "./pool.ts";
 import type { Plan } from "./state.ts";
@@ -179,6 +181,7 @@ export function useResults(
       return;
     }
     const setup = plan.proposed;
+    const spare = spareRegion(setup.region);
     pool.submit("fix", [
       {
         job: {
@@ -190,7 +193,8 @@ export function useResults(
           instanceType: setup.instanceType,
           goal: plan.goal,
           usage: buildUsage(plan.load),
-          spareRegion: spareRegion(setup.region),
+          spareRegion: spare,
+          prices: pricesFor([setup.region, setup.second, spare]),
         },
         done: (reply) => {
           if (reply.kind !== "fix") return;
@@ -231,4 +235,14 @@ function remember(
   // A map keeps the order keys were added in, so the first is the oldest.
   const [oldest] = results.keys();
   if (results.size > REMEMBERED && oldest !== undefined) results.delete(oldest);
+}
+
+/** AWS's prices, cut down to some regions. */
+function pricesFor(regions: string[]): Prices {
+  return {
+    ...AWS_PRICES,
+    regions: Object.fromEntries(
+      Object.entries(AWS_PRICES.regions).filter(([id]) => regions.includes(id)),
+    ),
+  };
 }

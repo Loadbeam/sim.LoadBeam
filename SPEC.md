@@ -44,7 +44,7 @@ An engineer who has never seen the site can, without reading docs:
 | Regional load balancers | AWS ALB, AWS NLB |
 | Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default |
 | Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, the main region is lost, traffic doubles, an imported certificate expires |
-| Regions | One or two per stack in the interface; the engine supports four |
+| Regions | Any of the 34 commercial AWS regions, one or two per stack in the interface; the engine supports four |
 | Main view | One-screen cockpit comparing two stacks, Today and Proposed |
 | Import | Simple Terraform files, read in the browser |
 | Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
@@ -188,7 +188,7 @@ dependencies. It runs in a Web Worker.
 | Arrivals | Poisson, with a configurable rate per client region |
 | Clients | A fixed population per region, each with its own DNS cache expiry |
 | Target | Fixed concurrent slots plus a bounded queue |
-| Instance type | Choosing another one scales requests per second per target with its vCPUs, and leaves the time per request alone. This assumes that the CPU is the limit. The number can still be set by hand |
+| Instance type | M, C and R types of the two latest Graviton, Intel and AMD generations, where every region of the stack offers them. Choosing another one scales requests per second per target with its vCPUs, and leaves the time per request alone. This assumes that the CPU is the limit. The number can still be set by hand |
 | Service time | Log-normal, set by median and p99 |
 | Crash | Connections fail immediately or hang until timeout, selectable |
 | Slow target | Service time multiplied by a factor |
@@ -230,7 +230,8 @@ hidden until Run is pressed (section 5).
 
 ### 4.4 Limits
 
-Maximum 4 regions, 3 zones per region, 60 targets, 20 simulated minutes. The
+Maximum 4 regions, 6 zones per region, 60 targets, 20 simulated minutes. In the
+interface a stack has at most as many zones as AWS lists for each of its regions. The
 engine rejects anything larger with a specific message.
 
 **Large fleets.** The interface accepts up to 10,000 targets in a stack,

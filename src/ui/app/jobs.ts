@@ -1,10 +1,10 @@
 import type { Usage } from "../../cost/bill.ts";
+import type { Prices } from "../../cost/prices.ts";
 import type { Goal } from "../../engine/goal.ts";
 import { simulate } from "../../engine/simulate.ts";
 import type { Result, Scenario, Stack } from "../../engine/types.ts";
 import { type Fix, suggestFix } from "../../scenarios/fixes.ts";
 import { failuresFor, type Own } from "../../scenarios/own.ts";
-import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 
 /** Everything here is copied between threads, so it holds no functions. */
 interface Question {
@@ -27,6 +27,8 @@ export interface FixJob extends Question {
   goal: Goal;
   usage: Usage;
   spareRegion: string | null;
+  /** Only the regions the fix can use, so the worker loads no price file. */
+  prices: Prices;
 }
 
 export type Job = RunJob | FixJob;
@@ -39,7 +41,7 @@ export function work(job: Job): Answer {
   try {
     const build = (on: Stack) => failuresFor(job.failure, job.own, on);
     if (job.kind === "fix") {
-      const question = { ...job, build, prices: AWS_PRICES, uniform: true };
+      const question = { ...job, build, uniform: true };
       return { kind: "fix", fix: suggestFix(question) };
     }
     const { stack, scenario, sampleLimit } = job;
