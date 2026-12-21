@@ -271,8 +271,8 @@ const load: Reader<Load> = (value, name) => {
     };
   }
   const read = newLoad(value, name);
-  if (read.split === "own" && !read.shares.some(({ share }) => share > 0)) {
-    return fail(`${name}.shares`, "at least one country with a share");
+  if (read.split === "own" && read.shares.length === 0) {
+    return fail(`${name}.shares`, "at least one country");
   }
   return read;
 };

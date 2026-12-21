@@ -1,4 +1,4 @@
-import type { Dispatch } from "react";
+import { type Dispatch, useRef } from "react";
 import {
   COUNTRIES,
   COUNTRY_IDS,
@@ -197,7 +197,12 @@ function Customers({
         <button
           type="button"
           aria-pressed={!worldwide}
-          onClick={() => update({ split: "own" })}
+          onClick={() =>
+            update({
+              split: "own",
+              shares: load.shares.length > 0 ? load.shares : startingShares(),
+            })
+          }
         >
           Your own split
         </button>
@@ -303,6 +308,7 @@ function OwnSplit({
   update: (part: Partial<Load>) => void;
 }) {
   const { shares } = load;
+  const add = useRef<HTMLSelectElement>(null);
   const total = shares.reduce((sum, { share }) => sum + share, 0);
   const replace = (index: number, part: Partial<Share>) =>
     update({
@@ -317,7 +323,8 @@ function OwnSplit({
   return (
     <div className="countries">
       {shares.map(({ country, share }, i) => (
-        <div className="customer" key={country}>
+        // By place, not country, so changing the country keeps focus here.
+        <div className="customer" key={i}>
           <select
             aria-label={`Country ${i + 1}`}
             value={country}
@@ -345,9 +352,11 @@ function OwnSplit({
             <button
               type="button"
               aria-label={`Remove ${COUNTRIES[country].name}`}
-              onClick={() =>
-                update({ shares: shares.filter((_, other) => other !== i) })
-              }
+              onClick={() => {
+                update({ shares: shares.filter((_, other) => other !== i) });
+                // The button goes with its row, so focus moves to the list's end.
+                add.current?.focus();
+              }}
             >
               ✕
             </button>
@@ -356,6 +365,7 @@ function OwnSplit({
       ))}
       <div className="customer total">
         <select
+          ref={add}
           aria-label="Add a country"
           value=""
           onChange={(event) =>

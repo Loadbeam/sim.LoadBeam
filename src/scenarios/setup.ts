@@ -68,14 +68,17 @@ export interface Share {
 /** What both stacks have to serve. */
 export interface Load {
   /** Requests a second on a normal day, from everywhere. */
-  traffic: number;
+  readonly traffic: number;
   /** Shares by internet users per country, or the visitor's own. */
-  split: "worldwide" | "own";
-  /** The visitor's own split. Kept while Worldwide is chosen. */
-  shares: readonly Share[];
+  readonly split: "worldwide" | "own";
+  /**
+   * The visitor's own split. Kept while Worldwide is chosen, until Edit
+   * shares replaces it with Worldwide's.
+   */
+  readonly shares: readonly Share[];
   /** How many times the normal rate failures are tested at. */
-  peak: number;
-  responseKb: number;
+  readonly peak: number;
+  readonly responseKb: number;
 }
 
 export const DEFAULT_SETUP: Setup = {
@@ -340,8 +343,16 @@ export function buildStack(setup: Setup): Stack {
  */
 export const DURATION = 660;
 
-/** A few groups are easy to follow in the diagram; the engine takes 20. */
+/** A few groups are easy to follow in the diagram. */
 export const MOST_GROUPS = 12;
+/**
+ * Groups this close are served by the same region in almost any stack, so
+ * merging them changes neither who serves them nor the bill. Farther apart,
+ * they merge only when the engine could not take them all otherwise.
+ */
+const NEAR_KM = 1500;
+/** The engine's least, so a share can never be too small to simulate. */
+const LEAST_RATE = 0.1;
 
 /** Customers simulated together: one country, or several near each other. */
 export interface CustomerGroup {
@@ -359,9 +370,9 @@ const sharesOf = (load: Load): readonly Share[] =>
 
 /**
  * Each country is its own group, until there are more than the diagram can
- * show. Then groups merge, two at a time, with one Global Accelerator prices
- * the same, so the bill does not change. Each time the pair is the one whose
- * merge moves the least traffic the least distance, so latency barely moves.
+ * show. Then groups merge, two at a time, with a nearby one that Global
+ * Accelerator prices the same, the pair that moves the least traffic the least
+ * distance first. A group too small for the engine joins its nearest.
  */
 export function customerGroups(load: Load): CustomerGroup[] {
   const known = grouped.get(load);
@@ -375,7 +386,11 @@ export function customerGroups(load: Load): CustomerGroup[] {
 const grouped = new WeakMap<Load, CustomerGroup[]>();
 
 function groupsOf(load: Load): CustomerGroup[] {
-  const shares = sharesOf(load).filter(({ share }) => share > 0);
+  const given = sharesOf(load);
+  // Every share at 0 spreads in proportion too: evenly.
+  const shares = given.some(({ share }) => share > 0)
+    ? given.filter(({ share }) => share > 0)
+    : given.map(({ country }) => ({ country, share: 1 }));
   const total = shares.reduce((sum, { share }) => sum + share, 0);
   type Group = Omit<CustomerGroup, "name">;
   const groups: Group[] = shares.map(({ country, share }) => {
@@ -387,16 +402,31 @@ function groupsOf(load: Load): CustomerGroup[] {
       countries: [country],
     };
   });
-  while (groups.length > MOST_GROUPS) {
+  const pick = (fits: (small: Group, into: Group, km: number) => boolean) => {
     let best: { small: Group; into: Group; cost: number } | null = null;
     for (const small of groups) {
       for (const into of groups) {
-        if (into === small || into.edge !== small.edge) continue;
-        if (small.rate > into.rate) continue;
-        const cost = small.rate * distance(small.at, into.at);
+        if (into === small || small.rate > into.rate) continue;
+        const km = distance(small.at, into.at);
+        if (!fits(small, into, km)) continue;
+        const cost = small.rate * km;
         if (!best || cost < best.cost) best = { small, into, cost };
       }
     }
+    return best;
+  };
+  const same = (small: Group, into: Group) => small.edge === into.edge;
+  for (;;) {
+    const tiny = groups.some(({ rate }) => rate < LEAST_RATE);
+    const best = tiny
+      ? (pick((small, into) => small.rate < LEAST_RATE && same(small, into)) ??
+        pick((small) => small.rate < LEAST_RATE))
+      : groups.length > MOST_GROUPS
+        ? (pick((small, into, km) => same(small, into) && km <= NEAR_KM) ??
+          (groups.length > LIMITS.clients
+            ? pick((small, into) => same(small, into))
+            : null))
+        : null;
     if (!best) break;
     const { small, into } = best;
     const rate = into.rate + small.rate;

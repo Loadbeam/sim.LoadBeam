@@ -715,4 +715,9 @@ test("customers come from countries, worldwide or in your own split", async ({
   await fiji.press("Enter");
   await expect(customers.locator(".sum")).toHaveText("110%, 10% too much");
   await expect(page.getByText("A run spreads the shares")).toBeVisible();
+  await customers.getByRole("button", { name: "Remove Fiji" }).click();
+  await expect(customers.getByLabel("Add a country")).toBeFocused();
+  await customers.getByRole("button", { name: "Worldwide" }).click();
+  await customers.getByRole("button", { name: "Your own split" }).click();
+  await expect(customers.locator(".sum")).toHaveText("100%");
 });

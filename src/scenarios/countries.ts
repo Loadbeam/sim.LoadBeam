@@ -18,10 +18,8 @@ const part = (users: number, share: number) =>
 
 /**
  * Where customers can be: a country, or part of one, at its biggest city.
- * `edge` is its group in Global Accelerator's price table. AWS names Mexico,
- * Israel, Türkiye, the Philippines, Thailand, Vietnam, Kenya, Nigeria and New
- * Zealand; the groups of Morocco, Egypt, Pakistan, Bangladesh and Fiji are our
- * guess from geography. China and Russia are left out: latency through China's
+ * `edge` is its group in Global Accelerator's price table, as
+ * GLOBAL_ACCELERATOR_BEHAVIOUR says, sources and guesses included. China and Russia are left out: latency through China's
  * firewall is nothing like distance, and sanctions keep most services out of
  * Russia.
  */

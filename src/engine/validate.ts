@@ -11,7 +11,13 @@ export class InvalidScenario extends Error {
   override name = "InvalidScenario";
 }
 
-export const LIMITS = { regions: 4, zones: 6, targets: 60, duration: 20 * 60 };
+export const LIMITS = {
+  regions: 4,
+  zones: 6,
+  targets: 60,
+  duration: 20 * 60,
+  clients: 20,
+};
 
 export function range(
   name: string,
@@ -204,7 +210,13 @@ export function validate(scenario: Scenario, stack: Stack): void {
   validateGlobal(stack);
   validateScaling(stack);
 
-  range("Number of client groups", scenario.clients.length, 1, 20, "whole");
+  range(
+    "Number of client groups",
+    scenario.clients.length,
+    1,
+    LIMITS.clients,
+    "whole",
+  );
   for (const { name, requestsPerSecond, roundTripMs } of scenario.clients) {
     range(`Requests per second from ${name}`, requestsPerSecond, 0.1, 1e6);
     for (const region of regions) {

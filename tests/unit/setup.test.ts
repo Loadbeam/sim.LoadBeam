@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { bill } from "../../src/cost/bill.ts";
 import { simulate } from "../../src/engine/simulate.ts";
+import { LIMITS } from "../../src/engine/validate.ts";
 import {
   COUNTRIES,
   COUNTRY_IDS,
@@ -23,7 +24,6 @@ import {
   customerGroups,
   DEFAULT_SETUP,
   type Load,
-  MOST_GROUPS,
   offeredTypes,
   type Setup,
 } from "../../src/scenarios/setup.ts";
@@ -246,7 +246,7 @@ test("worldwide shares follow internet users and add up to 100%", () => {
 test("many countries are simulated in groups that keep their price area", () => {
   const load: Load = { ...DEFAULT_LOAD, split: "worldwide" };
   const groups = customerGroups(load);
-  expect(groups.length).toBeLessThanOrEqual(MOST_GROUPS);
+  expect(groups.length).toBeLessThanOrEqual(LIMITS.clients);
   const rate = groups.reduce((sum, group) => sum + group.rate, 0);
   expect(rate).toBeCloseTo(load.traffic, 6);
   const edges = new Set(COUNTRY_IDS.map((id) => COUNTRIES[id].edge));
@@ -277,4 +277,42 @@ test("a few countries are simulated one by one, shares in proportion", () => {
     ["Japan", 600],
     ["Brazil", 300],
   ]);
+});
+
+test("worldwide keeps far-apart parts of a country in their own groups", () => {
+  const groups = customerGroups({ ...DEFAULT_LOAD, split: "worldwide" });
+  const groupOf = (country: string) =>
+    groups.findIndex(({ countries }) => countries.includes(country as never));
+  expect(groupOf("us-east")).not.toBe(groupOf("us-west"));
+  expect(groupOf("india-north")).not.toBe(groupOf("india-south"));
+});
+
+test("every group sends enough for the engine, even with little traffic", () => {
+  for (const load of [
+    { ...DEFAULT_LOAD, traffic: 1, split: "worldwide" as const },
+    {
+      ...DEFAULT_LOAD,
+      traffic: 10,
+      shares: [
+        { country: "japan" as const, share: 100 },
+        { country: "fiji" as const, share: 0.05 },
+      ],
+    },
+  ]) {
+    const groups = customerGroups(load);
+    for (const { rate } of groups) expect(rate).toBeGreaterThanOrEqual(0.1);
+    const rate = groups.reduce((sum, group) => sum + group.rate, 0);
+    expect(rate).toBeCloseTo(load.traffic, 6);
+  }
+});
+
+test("shares that are all 0 are spread evenly", () => {
+  const groups = customerGroups({
+    ...DEFAULT_LOAD,
+    shares: [
+      { country: "japan", share: 0 },
+      { country: "brazil", share: 0 },
+    ],
+  });
+  expect(groups.map(({ rate }) => rate)).toEqual([500, 500]);
 });

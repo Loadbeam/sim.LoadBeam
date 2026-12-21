@@ -186,7 +186,7 @@ dependencies. It runs in a Web Worker.
 | Element | Model |
 |---|---|
 | Customers | One normal traffic total, split by country: Worldwide, in proportion to each country's internet users (DataReportal, Digital 2025), or the visitor's own percentages, spread in proportion when they do not add up to 100. 59 entries: countries, with the United States, Canada, India and Australia split into parts. China and Russia are left out |
-| Client groups | One per country, at its biggest city. Above 12, groups that Global Accelerator prices the same merge, moving the least traffic the least distance first, and sit at their traffic-weighted centre |
+| Client groups | One per country, at its biggest city. Above 12, groups that Global Accelerator prices the same and that are within 1,500 km merge, moving the least traffic the least distance first, and sit at their traffic-weighted centre. Farther ones merge only to stay within the engine's 20. A group under 0.1 requests a second joins its nearest. Shares that are all 0 count as equal |
 | Arrivals | Poisson, with a rate per client group |
 | Clients | A fixed population per group, each with its own DNS cache expiry |
 | Target | Fixed concurrent slots plus a bounded queue |

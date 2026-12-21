@@ -297,7 +297,7 @@ test.each<[string, string, string]>([
   [
     "no customers",
     linkOf(full({ load: { ...DEFAULT_LOAD, shares: [] } })),
-    "shares must be at least one country with a share",
+    "shares must be at least one country",
   ],
   [
     "an inherited field",
