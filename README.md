@@ -1,9 +1,22 @@
-# Loadbeam
+<p align="center">
+  <a href="https://sim.loadbeam.io/">
+    <img src="public/favicon.svg" width="96" height="96" alt="Loadbeam logo: a ring in blue, gold and red">
+  </a>
+</p>
 
-Break it here, not in production.
+<h1 align="center">Loadbeam</h1>
 
-An outage simulator for your whole infrastructure stack. Kill a region, watch the
-failover, find the bottleneck, and see what the fix costs. It starts with the
+<p align="center"><strong>Break it here, not in production.</strong></p>
+
+<p align="center">
+  <a href="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+  <a href="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/prices.yml"><img src="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/prices.yml/badge.svg" alt="Monthly AWS price update status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mrkandoth/sim.loadbeam?color=4c66c9" alt="Licence: Apache 2.0"></a>
+  <a href="https://sim.loadbeam.io/app/"><img src="https://img.shields.io/badge/try_it-sim.loadbeam.io-e0284f" alt="Try it at sim.loadbeam.io"></a>
+</p>
+
+An open-source outage simulator for your whole infrastructure stack. Kill a
+region, watch the failover, find the bottleneck, and see what the fix costs. It starts with the
 network layer (DNS and load balancers), then adds compute and storage.
 Everything runs in your browser: no backend, no accounts and no tracking.
 
