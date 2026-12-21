@@ -314,7 +314,9 @@ export function renderFlow(
       });
       const letter = ZONE_LETTERS[zone] ?? "";
       const up = flows.filter((_, i) => !notes[region]?.[zone]?.[i]).length;
-      const size = `${up}/${flows.length}`;
+      const real = (count: number) =>
+        Math.round(count * (stack.represents ?? 1)).toLocaleString("en");
+      const size = `${real(up)}/${real(flows.length)}`;
       const centre = top + tall / 2 + (tall >= 40 ? -3 : 4.5);
       const x = width - strip / 2;
       const middle = (text: string, y: number, colour: string) => {

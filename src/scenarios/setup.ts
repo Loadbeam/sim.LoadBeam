@@ -97,13 +97,16 @@ export const DEFAULT_SETUP: Setup = {
   ttl: ROUTE53_DEFAULTS.TTL,
 };
 
+/** Real targets one stack may have, counting what auto scaling may add. */
+export const MOST_TARGETS = 10_000;
+
 /** What the form accepts. The step suits a slider. */
 export const RANGES = {
   zones: { min: 1, max: 3, step: 1 },
-  targetsPerZone: { min: 1, max: LIMITS.targets, step: 1 },
+  targetsPerZone: { min: 1, max: MOST_TARGETS / 2, step: 1 },
   // Room for 5,000 on the smallest instance type, on the largest one.
   capacity: { min: 10, max: 40_000, step: 10 },
-  maxPerZone: { min: 1, max: LIMITS.targets, step: 1 },
+  maxPerZone: { min: 1, max: MOST_TARGETS / 2, step: 1 },
   cpuTarget: { min: 10, max: 90, step: 5 },
   boot: { min: 10, max: 600, step: 10 },
   interval: { min: 5, max: 60, step: 5 },
@@ -137,7 +140,7 @@ function settle(setup: Setup): Setup {
     next.dnsPercent = next.routingPercent;
   }
   const zones = next.zones * (next.second === "" ? 1 : 2);
-  const most = Math.floor(LIMITS.targets / zones);
+  const most = Math.floor(MOST_TARGETS / zones);
   next.targetsPerZone = Math.min(next.targetsPerZone, most);
   next.maxPerZone = Math.min(
     most,
@@ -195,7 +198,43 @@ function targetSize(capacity: number): Stack["target"] {
   };
 }
 
+/**
+ * How a fleet maps onto the targets the engine simulates. Above its limit,
+ * each simulated target stands for a group of identical real ones, with their
+ * combined capacity, as sampling does for traffic.
+ */
+export function grouping(setup: Setup): {
+  perZone: number;
+  maxPerZone: number;
+  represents: number;
+} {
+  const zones = setup.zones * (setup.second === "" ? 1 : 2);
+  const fits = Math.floor(LIMITS.targets / zones);
+  const largest = setup.scaling
+    ? Math.max(setup.maxPerZone, setup.targetsPerZone)
+    : setup.targetsPerZone;
+  if (largest <= fits) {
+    return {
+      perZone: setup.targetsPerZone,
+      maxPerZone: setup.maxPerZone,
+      represents: 1,
+    };
+  }
+  const size = Math.ceil(largest / fits);
+  const perZone = Math.min(fits, Math.ceil(setup.targetsPerZone / size));
+  const represents = setup.targetsPerZone / perZone;
+  return {
+    perZone,
+    maxPerZone: Math.min(
+      fits,
+      Math.max(perZone, Math.floor(setup.maxPerZone / represents)),
+    ),
+    represents,
+  };
+}
+
 export function buildStack(setup: Setup): Stack {
+  const { perZone, maxPerZone, represents } = grouping(setup);
   const base = setup.balancer === "ALB" ? ALB_DEFAULTS : NLB_DEFAULTS;
   const regions = setup.second ? [setup.region, setup.second] : [setup.region];
   return {
@@ -229,14 +268,15 @@ export function buildStack(setup: Setup): Stack {
       name,
       zones: Array.from({ length: setup.zones }, (_, i) => ({
         name: `${name}${ZONE_LETTERS[i]}`,
-        targets: setup.targetsPerZone,
+        targets: perZone,
       })),
     })),
-    target: targetSize(setup.capacity),
+    target: targetSize(setup.capacity * represents),
+    ...(represents > 1 ? { represents } : {}),
     ...(setup.scaling
       ? {
           autoScaling: {
-            maxPerZone: setup.maxPerZone,
+            maxPerZone,
             TargetValue: setup.cpuTarget,
             boot: setup.boot,
             HealthCheckType: setup.healthCheckType,

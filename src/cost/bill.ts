@@ -102,7 +102,8 @@ export function bill(
     if (price === undefined) {
       throw new MissingPrice(`No price for ${instanceType} in ${region.name}.`);
     }
-    const targets = region.zones.reduce((sum, zone) => sum + zone.targets, 0);
+    const simulated = region.zones.reduce((sum, zone) => sum + zone.targets, 0);
+    const targets = Math.round(simulated * (stack.represents ?? 1));
     lines.push(
       line("targets", region.name, [
         { quantity: targets * hours, unit: "instance hours", price },

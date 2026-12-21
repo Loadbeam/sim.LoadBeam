@@ -1,5 +1,6 @@
 import type { Goal } from "../engine/goal.ts";
 import { STAYS_RECOVERED_FOR } from "../engine/measure.ts";
+import { LIMITS } from "../engine/validate.ts";
 import { ENGINE_VERSION } from "../engine/version.ts";
 import { AWS_PRICES } from "../vendors/aws-prices.ts";
 import { FAILS_AT, FAILURES } from "./failures.ts";
@@ -226,7 +227,8 @@ const hitFields = object<Hit>({
   side: one("today", "proposed"),
   region: one(...REGION_IDS),
   zone: number(0, RANGES.zones.max - 1),
-  target: number(0, RANGES.targetsPerZone.max - 1),
+  // A drawn target, which may stand for many.
+  target: number(0, LIMITS.targets - 1),
   deed: one(...DEEDS),
   at: number(FAILS_AT, latest, false),
 });

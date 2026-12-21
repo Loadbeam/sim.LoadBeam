@@ -194,8 +194,10 @@ export function validate(scenario: Scenario, stack: Stack): void {
     .flatMap((region) => region.zones)
     .reduce((sum, zone) => sum + zone.targets, 0);
   range("Number of targets", targets, 1, LIMITS.targets, "whole");
-  range("Slots per target", target.slots, 1, 10_000, "whole");
-  range("Queue per target", target.queue, 0, 100_000, "whole");
+  // A simulated target can stand for many, so these go far beyond one server.
+  // Sampling keeps the memory they take small.
+  range("Slots per target", target.slots, 1, 10_000_000, "whole");
+  range("Queue per target", target.queue, 0, 100_000_000, "whole");
   range("Median service time in ms", target.medianMs, 0.1, 60_000);
   range("p99 service time in ms", target.p99Ms, target.medianMs, 600_000);
   validateLoadBalancer(loadBalancer);

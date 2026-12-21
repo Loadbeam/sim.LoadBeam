@@ -56,7 +56,7 @@ const FIELDS = {
   },
   targetsPerZone: {
     label: "Targets per zone",
-    help: "Instances behind the load balancer in each zone.",
+    help: "Instances behind the load balancer in each zone. A stack can have up to 10,000. Above 60, each one drawn stands for a group of identical targets, and a failure of one target hits its whole group.",
     range: RANGES.targetsPerZone,
   },
   capacity: {
@@ -82,7 +82,7 @@ const FIELDS = {
   maxPerZone: {
     label: "Most per zone",
     vendor: "MaxSize",
-    help: "The most targets it runs in one zone. AWS sets the maximum for the whole group, which is this times the zones.",
+    help: "The most targets it runs in one zone. AWS sets the maximum for the whole group, which is this times the zones. With large fleets it launches in groups.",
     docs: `${SCALING}/asg-capacity-limits.html`,
     range: RANGES.maxPerZone,
     applies: scales,

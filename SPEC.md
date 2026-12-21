@@ -233,6 +233,14 @@ hidden until Run is pressed (section 5).
 Maximum 4 regions, 3 zones per region, 60 targets, 20 simulated minutes. The
 engine rejects anything larger with a specific message.
 
+**Large fleets.** The interface accepts up to 10,000 targets in a stack,
+counting what auto scaling may add. When a stack has more than fits in 60, each
+simulated target stands for a group of identical ones, with their combined
+capacity, as sampling does for traffic. Counts, costs and events show real
+targets, and the stack says how big its groups are. A failure of one target
+then hits one group, and auto scaling launches whole groups. A grouped stack is
+not offered fixes that change its size, which it can only make in groups.
+
 ### 4.5 Results
 
 Per side: total and failed requests, error rate, p50 / p95 / p99, time to

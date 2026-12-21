@@ -123,7 +123,10 @@ function sentence(event: TimelineEvent, count: number, stack: Stack): string {
   const zone =
     event.node === null ? "" : (region?.zones[event.node - before]?.name ?? "");
   const place = region?.name ?? "";
-  const targets = count === 1 ? "1 target" : `${count} targets`;
+  // A drawn target may stand for several.
+  const real = Math.round(count * (stack.represents ?? 1));
+  const targets =
+    real === 1 ? "1 target" : `${real.toLocaleString("en")} targets`;
   const router =
     stack.global?.type === "GlobalAccelerator"
       ? "Global Accelerator"

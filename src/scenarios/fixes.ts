@@ -158,6 +158,8 @@ export function changes(
     next: readonly Region[],
     router = global,
   ) => {
+    // A grouped fleet changes size in groups, which the form cannot express.
+    if ((stack.represents ?? 1) > 1) return;
     if (count(next) > LIMITS.targets) return;
     found.push({
       ...change,
