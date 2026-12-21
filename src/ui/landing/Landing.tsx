@@ -156,9 +156,7 @@ export function Landing({ version }: { version: string }) {
         <Layers />
 
         <section className="band cockpit" aria-labelledby="cockpit-title">
-          <h2 id="cockpit-title">
-            Watch the outage. Take the fix. Ship with proof.
-          </h2>
+          <h2 id="cockpit-title">From outage to fix in one run</h2>
           <p className="cockpit-lead">
             Pick an outage and press Run. Both stacks take it at peak load, side
             by side, and every result is scored against your recovery goal. When
