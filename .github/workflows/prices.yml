@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
   # Shows that a change to the script still works. It proposes nothing.
   pull_request:
-    paths: [scripts/update-prices.mjs, .github/workflows/prices.yml]
+    paths:
+      - scripts/update-prices.mjs
+      - src/vendors/aws-regions.ts
+      - src/vendors/aws-instances.ts
+      - .github/workflows/prices.yml
 
 permissions: {}
 

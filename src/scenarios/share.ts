@@ -13,7 +13,12 @@ import {
   type Own,
   type Shift,
 } from "./own.ts";
-import { LOCATION_IDS, type LocationId, REGION_IDS } from "./places.ts";
+import {
+  LOCATION_IDS,
+  type LocationId,
+  REGION_IDS,
+  zonesIn,
+} from "./places.ts";
 import {
   change,
   DEFAULT_SETUP,
@@ -178,6 +183,14 @@ const setup: Reader<Setup> = (value, name) => {
   // A link from before auto scaling gets a maximum that fits its targets.
   const old = !Object.hasOwn(value as object, "maxPerZone");
   const read = old ? change(given, {}) : given;
+  const most = zonesIn(
+    ...(read.second === "" ? [read.region] : [read.region, read.second]),
+  );
+  if (read.zones > most) {
+    throw new BadLink(
+      `This link is not valid: ${name}.zones is ${read.zones}, but its regions have ${most}.`,
+    );
+  }
   // The form never makes a stack whose settings contradict each other.
   if (JSON.stringify(change(read, {})) !== JSON.stringify(read)) {
     throw new BadLink(

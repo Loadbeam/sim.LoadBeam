@@ -211,9 +211,14 @@ export function changes(
   }
   const [main] = regions;
   if (regions.length === 1 && main && spareRegion !== null) {
+    // As in the form, both regions get as many zones as the smaller one has.
+    const spareZones =
+      AWS_REGIONS[spareRegion as keyof typeof AWS_REGIONS]?.zones ??
+      LIMITS.zones;
+    const kept = { ...main, zones: main.zones.slice(0, spareZones) };
     const second = {
       name: spareRegion,
-      zones: main.zones.map((zone, i) => ({
+      zones: kept.zones.map((zone, i) => ({
         ...zone,
         name: `${spareRegion}${ZONE_LETTERS[i]}`,
       })),
@@ -222,7 +227,7 @@ export function changes(
     const to = global ? 2 : "2, behind Global Accelerator";
     resize(
       { setting: "regions", region: spareRegion, from: 1, to },
-      [main, second],
+      [kept, second],
       global ?? GLOBAL_ACCELERATOR_DEFAULTS,
     );
   }

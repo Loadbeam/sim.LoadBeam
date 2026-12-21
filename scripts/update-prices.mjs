@@ -109,14 +109,25 @@ const usage = (/** @type {Row} */ row) =>
  * @param {string} hint
  */
 async function download(path, hint) {
-  const response = await fetch(`${HOST}/${path}/index.csv`);
-  if (!response.ok || !response.body) {
-    throw new Error(`${path} answered ${response.status}.`);
+  // A hundred large files: one dropped or stalled connection should not end
+  // the run, so each gets a time limit and three tries.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(`${HOST}/${path}/index.csv`, {
+        signal: AbortSignal.timeout(15 * 60_000),
+      });
+      if (!response.ok || !response.body) {
+        throw new Error(`${path} answered ${response.status}.`);
+      }
+      const input = Readable.fromWeb(
+        /** @type {import("node:stream/web").ReadableStream} */ (response.body),
+      );
+      return await readRows(createInterface({ input }), hint);
+    } catch (error) {
+      if (attempt === 3) throw error;
+      console.log(`Retrying ${path}: ${error}`);
+    }
   }
-  const input = Readable.fromWeb(
-    /** @type {import("node:stream/web").ReadableStream} */ (response.body),
-  );
-  return readRows(createInterface({ input }), hint);
 }
 
 /**
@@ -240,6 +251,18 @@ async function currentPrices() {
   const unknown = INSTANCES.filter((type) => !priced.has(type));
   if (unknown.length > 0) {
     throw new Error(`No region prices ${unknown.join(", ")}.`);
+  }
+  // Every region must price Global Accelerator to every place customers are.
+  const edges = new Set(
+    Object.values(regions).flatMap((one) =>
+      Object.keys(one.acceleratorPremium),
+    ),
+  );
+  for (const [region, { acceleratorPremium }] of Object.entries(regions)) {
+    const missing = [...edges].filter((edge) => !(edge in acceleratorPremium));
+    if (missing.length > 0) {
+      throw new Error(`No accelerator premium from ${region} to ${missing}.`);
+    }
   }
   const dnsPrice = (/** @type {string} */ type) =>
     onePrice(dns, type, (row) => row.usageType === type);

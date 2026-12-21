@@ -207,6 +207,13 @@ test.each<[string, string, string]>([
     "the link.today.zones must be a number from 1 to 6.",
   ],
   [
+    "more zones than the region has",
+    linkOf(
+      full({ today: { ...today, region: "eu-west-1", second: "", zones: 6 } }),
+    ),
+    "the link.today.zones is 6, but its regions have 3.",
+  ],
+  [
     "a number as text",
     linkOf(full({ today: { ...today, zones: "2" } })),
     "the link.today.zones must be a number",

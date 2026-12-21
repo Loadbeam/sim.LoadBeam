@@ -134,6 +134,13 @@ test("every suggested change can be made in the form", () => {
     change(DEFAULT_SETUP, { balancer: "NLB" }),
     two,
     change(two, { entry: "accelerator" }),
+    // More zones than the suggested second region has.
+    change(DEFAULT_SETUP, {
+      region: "us-east-1",
+      second: "",
+      zones: 6,
+      targetsPerZone: 3,
+    }),
   ];
   const seen = new Set<string>();
   for (const setup of setups) {
@@ -194,5 +201,18 @@ test("the suggested second region never needs an opt-in", () => {
     expect(spareRegion(region)).not.toMatch(
       /^(af|il|me|mx)-|ca-west|eu-south|eu-central-2/,
     );
+  }
+});
+
+test("any two regions share an instance type", () => {
+  for (const region of REGION_IDS) {
+    for (const second of REGION_IDS) {
+      if (second === region) continue;
+      const setup = { ...DEFAULT_SETUP, region, second };
+      expect(
+        offeredTypes(setup).length,
+        `${region} and ${second}`,
+      ).toBeGreaterThan(0);
+    }
   }
 });

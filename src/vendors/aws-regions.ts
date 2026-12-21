@@ -64,7 +64,7 @@ export const REGION_BEHAVIOUR: readonly Behaviour[] = [
     checkedOn,
   },
   {
-    rule: "Each region has the number of Availability Zones AWS lists, from 3 to 6. Zone letters are ours: AWS maps letters to zones differently in each account.",
+    rule: "Each region has the number of Availability Zones AWS lists, from 3 to 6. Some accounts can use fewer: AWS says newer accounts get two in us-west-1. Zone letters are ours: AWS maps letters to zones differently in each account.",
     label: "documented",
     source: ZONE_LIST,
     checkedOn,

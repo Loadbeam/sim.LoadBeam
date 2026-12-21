@@ -3,9 +3,21 @@
 const [url = "", version = "", minutes = "10"] = process.argv.slice(2);
 const deadline = Date.now() + Number(minutes) * 60_000;
 
+/** Both pages carry the version, and the stamp writes each one. */
+const PAGES = ["", "app/"];
+
 async function problem() {
+  for (const page of PAGES) {
+    const found = await problemWith(new URL(page, url).href);
+    if (found) return `${page || "/"}: ${found}`;
+  }
+  return null;
+}
+
+/** @param {string} address */
+async function problemWith(address) {
   try {
-    const response = await fetch(url, {
+    const response = await fetch(address, {
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
