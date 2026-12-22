@@ -31,6 +31,26 @@ test("side panels fold to rails and stay folded on the next visit", async ({
   ).toBeVisible();
 });
 
+test("the fold buttons stay in view as their panels scroll", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  for (const [panel, name] of [
+    [".stacks > .scroll", "Fold Customers and stacks"],
+    [".failures > .scroll", "Fold Simulations"],
+  ] as const) {
+    const fold = page.getByRole("button", { name });
+    const before = (await fold.boundingBox())?.y;
+    await page.locator(panel).evaluate((element) => {
+      element.scrollTop = 400;
+    });
+    expect(
+      await page.locator(panel).evaluate((e) => e.scrollTop),
+    ).toBeGreaterThan(0);
+    expect((await fold.boundingBox())?.y).toBe(before);
+  }
+});
+
 test("the Simulations rail shows how far a run has got", async ({ page }) => {
   await page.goto("/app/");
   await page.getByRole("button", { name: "Fold Simulations" }).click();

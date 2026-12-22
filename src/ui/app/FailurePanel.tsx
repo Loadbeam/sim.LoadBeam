@@ -66,125 +66,134 @@ export function FailurePanel(props: Props) {
         </h2>
         <FoldButton edge="right" name="Simulations" onFold={props.onFold} />
       </div>
-      <p className="quiet">
-        {stale
-          ? "From the last run. Press Run to test the new settings."
-          : "Tick what to test. They run one after another. To break things yourself, tick Custom, which runs alone, and click a target, zone or region in the diagram."}
-      </p>
-      <label className="tick all">
-        <input
-          type="checkbox"
-          checked={builtIn.every((id) => ticked.includes(id))}
-          onChange={() => dispatch({ do: "tickAll" })}
-        />
-        Test all {builtIn.length}
-      </label>
-      <ul>
-        {listed.map((id) => {
-          const label = labelOf(id);
-          const tested = done.includes(id);
-          const missed = tested && verdicts.proposed[id]?.met === false;
-          const waiting = ran && !tested && ticked.includes(id);
-          return (
-            <li
-              key={id}
-              ref={id === selected ? now : undefined}
-              className={
-                id === selected && (ticked.includes(id) || tested)
-                  ? "now"
-                  : undefined
-              }
-            >
-              <div className="row">
-                <label className={alone && id !== OWN ? "tick idle" : "tick"}>
-                  <input
-                    type="checkbox"
-                    checked={ticked.includes(id)}
-                    onChange={() => dispatch({ do: "tick", failure: id })}
-                  />
-                  {label}
-                </label>
-                {id === "region" && (
-                  <label className="lost">
-                    <span className="hidden">Region to lose</span>
-                    <select
-                      value={props.lost ?? ""}
-                      onChange={(event) =>
-                        dispatch({
-                          do: "lost",
-                          lost: (event.target.value || null) as RegionId | null,
-                        })
-                      }
-                    >
-                      <option value="">Each stack's main region</option>
-                      {props.regions.map((region) => (
-                        <option key={region} value={region}>
-                          {region}
-                        </option>
-                      ))}
-                    </select>
+      <div className="scroll">
+        <p className="quiet intro">
+          {stale
+            ? "From the last run. Press Run to test the new settings."
+            : "Tick what to test. They run one after another. To break things yourself, tick Custom, which runs alone, and click a target, zone or region in the diagram."}
+        </p>
+        <label className="tick all">
+          <input
+            type="checkbox"
+            checked={builtIn.every((id) => ticked.includes(id))}
+            onChange={() => dispatch({ do: "tickAll" })}
+          />
+          Test all {builtIn.length}
+        </label>
+        <ul>
+          {listed.map((id) => {
+            const label = labelOf(id);
+            const tested = done.includes(id);
+            const missed = tested && verdicts.proposed[id]?.met === false;
+            const waiting = ran && !tested && ticked.includes(id);
+            return (
+              <li
+                key={id}
+                ref={id === selected ? now : undefined}
+                className={
+                  id === selected && (ticked.includes(id) || tested)
+                    ? "now"
+                    : undefined
+                }
+              >
+                <div className="row">
+                  <label className={alone && id !== OWN ? "tick idle" : "tick"}>
+                    <input
+                      type="checkbox"
+                      checked={ticked.includes(id)}
+                      onChange={() => dispatch({ do: "tick", failure: id })}
+                    />
+                    {label}
                   </label>
+                  {id === "region" && (
+                    <label className="lost">
+                      <span className="hidden">Region to lose</span>
+                      <select
+                        value={props.lost ?? ""}
+                        onChange={(event) =>
+                          dispatch({
+                            do: "lost",
+                            lost: (event.target.value ||
+                              null) as RegionId | null,
+                          })
+                        }
+                      >
+                        <option value="">Each stack's main region</option>
+                        {props.regions.map((region) => (
+                          <option key={region} value={region}>
+                            {region}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {id === OWN && (
+                    <p className="state quiet">
+                      {props.broken ||
+                        "Nothing broken yet. Tick it, then click the diagram, before or during a run."}
+                    </p>
+                  )}
+                  {waiting && (
+                    <p className="state quiet">
+                      {id === selected ? (
+                        <Progress playback={playback} />
+                      ) : (
+                        "Waiting"
+                      )}
+                    </p>
+                  )}
+                  {tested && (
+                    <button
+                      type="button"
+                      className="scores"
+                      aria-pressed={id === selected}
+                      onClick={() => dispatch({ do: "watch", failure: id })}
+                    >
+                      <span className="hidden">Watch {label}.</span>
+                      {SIDES.map((side) => {
+                        const result = results[side][id];
+                        const met = verdicts[side][id]?.met;
+                        return (
+                          <span key={side} className="score">
+                            <span>{STACK_NAMES[side]}</span>
+                            <i className={met === false ? "bad" : undefined}>
+                              {met === undefined ? "" : met ? "✓" : "✕"}
+                              <span className="hidden">
+                                {met === undefined
+                                  ? ""
+                                  : met
+                                    ? "Goal met."
+                                    : "Goal missed."}
+                              </span>
+                            </i>
+                            <span>{result ? outcome(result) : "Running…"}</span>
+                          </span>
+                        );
+                      })}
+                    </button>
+                  )}
+                  {(tested || waiting) && (
+                    <Mark
+                      state={
+                        tested
+                          ? "done"
+                          : id === selected
+                            ? "playing"
+                            : "waiting"
+                      }
+                      playback={playback}
+                    />
+                  )}
+                </div>
+                {missed && !stale && id === selected && (
+                  <Suggestion {...props} />
                 )}
-                {id === OWN && (
-                  <p className="state quiet">
-                    {props.broken ||
-                      "Nothing broken yet. Tick it, then click the diagram, before or during a run."}
-                  </p>
-                )}
-                {waiting && (
-                  <p className="state quiet">
-                    {id === selected ? (
-                      <Progress playback={playback} />
-                    ) : (
-                      "Waiting"
-                    )}
-                  </p>
-                )}
-                {tested && (
-                  <button
-                    type="button"
-                    className="scores"
-                    aria-pressed={id === selected}
-                    onClick={() => dispatch({ do: "watch", failure: id })}
-                  >
-                    <span className="hidden">Watch {label}.</span>
-                    {SIDES.map((side) => {
-                      const result = results[side][id];
-                      const met = verdicts[side][id]?.met;
-                      return (
-                        <span key={side} className="score">
-                          <span>{STACK_NAMES[side]}</span>
-                          <i className={met === false ? "bad" : undefined}>
-                            {met === undefined ? "" : met ? "✓" : "✕"}
-                            <span className="hidden">
-                              {met === undefined
-                                ? ""
-                                : met
-                                  ? "Goal met."
-                                  : "Goal missed."}
-                            </span>
-                          </i>
-                          <span>{result ? outcome(result) : "Running…"}</span>
-                        </span>
-                      );
-                    })}
-                  </button>
-                )}
-                {(tested || waiting) && (
-                  <Mark
-                    state={
-                      tested ? "done" : id === selected ? "playing" : "waiting"
-                    }
-                    playback={playback}
-                  />
-                )}
-              </div>
-              {missed && !stale && id === selected && <Suggestion {...props} />}
-            </li>
-          );
-        })}
-      </ul>
-      <Costs bills={props.bills} pricesFrom={props.pricesFrom} />
+              </li>
+            );
+          })}
+        </ul>
+        <Costs bills={props.bills} pricesFrom={props.pricesFrom} />
+      </div>
     </section>
   );
 }

@@ -1,14 +1,22 @@
+/* The top row, with the button that folds the panel, stays as the rest scrolls. */
 .stacks {
-  padding: 10px 16px 16px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   border-right: 1px solid var(--line);
+}
+
+.stacks > .scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 16px;
+  overflow-y: auto;
 }
 
 .start {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding-bottom: 8px;
+  padding: 10px 16px 8px;
 }
 
 .start label {

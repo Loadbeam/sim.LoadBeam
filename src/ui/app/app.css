@@ -179,7 +179,7 @@
   }
 
   main[data-panel="stacks"] > .stacks {
-    display: block;
+    display: flex;
   }
 
   main[data-panel="live"] > .live {

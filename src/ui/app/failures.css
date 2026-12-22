@@ -1,15 +1,22 @@
+/* The heading, with the button that folds the panel, stays as the list scrolls. */
 .failures {
   display: flex;
   flex-direction: column;
-  padding: 10px 0 0;
-  overflow-y: auto;
-  /* The costs cover the bottom of the list. */
-  scroll-padding-bottom: 270px;
   border-left: 1px solid var(--line);
 }
 
+.failures > .scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  /* The costs cover the bottom of the list. */
+  scroll-padding-bottom: 270px;
+}
+
 .failures > .head,
-.failures > p {
+.failures .intro {
   margin: 0;
   padding-inline: 16px;
 }
@@ -18,6 +25,7 @@
   display: flex;
   gap: 10px;
   align-items: center;
+  padding-block: 10px 4px;
 }
 
 .failures h2 {

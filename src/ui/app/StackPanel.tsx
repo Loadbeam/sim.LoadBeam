@@ -48,52 +48,54 @@ export function StackPanel({
         </label>
         <FoldButton edge="left" name="Customers and stacks" onFold={onFold} />
       </div>
-      <Customers load={plan.load} dispatch={dispatch} />
-      <table>
-        <thead>
-          <tr>
-            <td />
-            <th scope="col">Today</th>
-            <th scope="col">Proposed</th>
-          </tr>
-        </thead>
-        {SECTIONS.map(({ title, keys }) => (
-          <tbody key={title}>
+      <div className="scroll">
+        <Customers load={plan.load} dispatch={dispatch} />
+        <table>
+          <thead>
             <tr>
-              <th scope="colgroup" colSpan={3}>
-                {title}
-              </th>
+              <td />
+              <th scope="col">Today</th>
+              <th scope="col">Proposed</th>
             </tr>
-            {keys
-              .map(field)
-              .filter(
-                ({ applies }) =>
-                  !applies || applies(plan.today) || applies(plan.proposed),
-              )
-              .map((one) => (
-                <tr key={one.key}>
-                  <th scope="row">{one.label}</th>
-                  {(["today", "proposed"] as const).map((side) => (
-                    <Cell
-                      key={side}
-                      side={side}
-                      field={one}
-                      plan={plan}
-                      dispatch={dispatch}
-                    />
-                  ))}
-                </tr>
-              ))}
-          </tbody>
-        ))}
-      </table>
-      <button
-        type="button"
-        className="link"
-        onClick={() => dispatch({ do: "copyToday" })}
-      >
-        Make Proposed the same as Today
-      </button>
+          </thead>
+          {SECTIONS.map(({ title, keys }) => (
+            <tbody key={title}>
+              <tr>
+                <th scope="colgroup" colSpan={3}>
+                  {title}
+                </th>
+              </tr>
+              {keys
+                .map(field)
+                .filter(
+                  ({ applies }) =>
+                    !applies || applies(plan.today) || applies(plan.proposed),
+                )
+                .map((one) => (
+                  <tr key={one.key}>
+                    <th scope="row">{one.label}</th>
+                    {(["today", "proposed"] as const).map((side) => (
+                      <Cell
+                        key={side}
+                        side={side}
+                        field={one}
+                        plan={plan}
+                        dispatch={dispatch}
+                      />
+                    ))}
+                  </tr>
+                ))}
+            </tbody>
+          ))}
+        </table>
+        <button
+          type="button"
+          className="link"
+          onClick={() => dispatch({ do: "copyToday" })}
+        >
+          Make Proposed the same as Today
+        </button>
+      </div>
     </section>
   );
 }
