@@ -183,3 +183,8 @@
   color: var(--quiet);
   font-size: 0.8125rem;
 }
+
+/* Today's regions line up with Proposed's, however many either has. */
+.stacks td.where {
+  vertical-align: top;
+}

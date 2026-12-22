@@ -428,7 +428,7 @@ function Regions({
     side === "proposed" &&
     JSON.stringify(plan.today.regions) !== JSON.stringify(regions);
   return (
-    <td className={differs ? "differs" : undefined}>
+    <td className={differs ? "where differs" : "where"}>
       <ol className="regions">
         {regions.map(({ id, zones }, i) => (
           // By place, so changing the region keeps focus here.

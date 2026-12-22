@@ -752,3 +752,20 @@ test("each region has its own zones, and Lose a region picks which", async ({
   await show(page, "Simulations");
   await expect(page.getByLabel("Region to lose")).toHaveValue("");
 });
+
+test("adding regions and zones keeps the diagrams the same size", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const flow = page.locator(".pane .flow").first();
+  const before = await flow.boundingBox();
+  await page.getByLabel("Add a region, Today").selectOption("us-east-2");
+  await page.getByLabel("Add a region, Today").selectOption("ca-central-1");
+  const zones = page.getByLabel("Zones in us-east-1, Today");
+  await zones.fill("6");
+  await zones.press("Enter");
+  await expect(zones).toHaveValue("6");
+  expect((await flow.boundingBox())?.height).toBe(before?.height);
+  await expect(page.locator("main .live")).toHaveCSS("overflow-y", "hidden");
+});

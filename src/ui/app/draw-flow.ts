@@ -100,8 +100,10 @@ export function renderFlow(
     balancers: width * (accelerated ? 0.53 : 0.45),
     targets: width * (narrow ? 0.7 : 0.74),
   };
-  const gap = 10;
   const groups = traffic.toRegion.length;
+  // Gaps take at most half the height, so many groups in a short pane still
+  // leave the ribbons room.
+  const gap = Math.min(10, (height - 20) / 2 / (groups + 1));
   const scale = Math.max(0, height - 20 - gap * (groups + 1)) / peak;
   const sum = (flows: Flow[]) => flows.reduce((all, { sent }) => all + sent, 0);
 
@@ -323,7 +325,8 @@ export function renderFlow(
         words.push({ text, x: x - pen.measureText(text).width / 2, y, colour });
       };
       pen.font = `13px ${FONT}`;
-      middle(letter, centre, palette.ink);
+      // Squeezed to fit its pane, a zone may be too thin for its letter.
+      if (tall >= 13) middle(letter, centre, palette.ink);
       if (tall >= 40) middle(size, centre + 16, palette.quiet);
     });
     pen.fillStyle = palette.ink;
@@ -369,6 +372,8 @@ export function renderFlow(
   const tallEnough = sources.every(
     ({ source }) => source.height + spare / (groups + 1) >= 40,
   );
+  // Labels go top to bottom; one that would cover the last is left out.
+  let free = Number.NEGATIVE_INFINITY;
   for (const { source, name, sum } of sources) {
     bar(source);
     const rate = Math.round(source.height / scale).toLocaleString("en");
@@ -376,6 +381,8 @@ export function renderFlow(
     const x = source.x + 13;
     const middle = source.top + source.height / 2 + 4;
     if (narrow || sum === "" || !tallEnough) {
+      if (middle - 13 < free) continue;
+      free = middle + 6;
       tag(text, x, middle);
     } else {
       tag(text, x, middle - 9);

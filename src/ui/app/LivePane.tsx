@@ -191,7 +191,9 @@ export function LivePane(props: Props) {
       <div
         className="flow"
         hidden={size === "strip"}
-        style={{ minHeight: heightFor(stack, size === "large") }}
+        // Side by side, the diagram fits its pane, however many targets it
+        // has. Expanded, it may take the room it needs and scroll.
+        style={size === "large" ? { minHeight: heightFor(stack, true) } : {}}
       >
         <canvas ref={canvas} role="img" aria-label={`${name}, loading`} />
         <Breaks
