@@ -13,6 +13,7 @@ import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { drawTrack, FIRST, LAST, timeAt } from "./draw-track.ts";
+import { FocusIcon } from "./Folding.tsx";
 import type { Playback } from "./playback.ts";
 import { STACK_NAMES } from "./StackPanel.tsx";
 import type { Action, Attempt } from "./state.ts";
@@ -64,6 +65,8 @@ interface Props {
   playback: Playback;
   onRun: () => void;
   dispatch: Dispatch<Action>;
+  /** In Focus, the player is one row with a way out. */
+  onLeaveFocus: (() => void) | null;
 }
 
 const TABS = ["Attempts", "Events", "Numbers", "Table"] as const;
@@ -77,7 +80,7 @@ export function Deck(props: Props) {
   const waiting = ran && !running && error === null;
 
   return (
-    <footer className="deck">
+    <footer className={props.onLeaveFocus ? "deck slim" : "deck"}>
       <div className="transport">
         <button type="button" className="run" onClick={onRun}>
           {waiting ? "Running…" : running && playing ? "Pause" : "Run"}
@@ -180,6 +183,18 @@ export function Deck(props: Props) {
           )}
         </div>
       </div>
+      {props.onLeaveFocus && (
+        <div className="leave">
+          <button
+            type="button"
+            aria-label="Leave focus"
+            onClick={props.onLeaveFocus}
+          >
+            <FocusIcon leave />
+            Leave focus
+          </button>
+        </div>
+      )}
     </footer>
   );
 }

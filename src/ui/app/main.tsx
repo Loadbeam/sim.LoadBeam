@@ -11,6 +11,7 @@ import "./targets.css";
 import "./failures.css";
 import "./deck.css";
 import "./finish.css";
+import "./folding.css";
 // Last, because it changes the others on small screens.
 import "./app.css";
 

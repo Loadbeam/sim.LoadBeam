@@ -149,7 +149,7 @@
   min-height: 0;
 }
 
-@media (max-width: 1120px) {
+@media (width < 1120px) {
   .panels {
     display: flex;
     gap: 22px;
@@ -179,7 +179,7 @@
   }
 
   main[data-panel="stacks"] > .stacks {
-    display: block;
+    display: flex;
   }
 
   main[data-panel="live"] > .live {

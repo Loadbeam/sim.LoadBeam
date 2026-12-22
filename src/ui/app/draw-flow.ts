@@ -10,6 +10,9 @@ const DOOR_GAP = 8;
 /** Type size for target counts beside a squeezed zone. */
 const SMALL = 11;
 
+/** The least pitch, zone and gap together, for one line of small type. */
+const ONE_LINE = 12;
+
 /** Room for a region's name above its zones. Enough to click on. */
 const LABEL = 24;
 /** The smallest height a pointer can hit with ease, from WCAG 2.2. */
@@ -269,6 +272,9 @@ export function renderFlow(
     const start = room * region + (room - block) / 2;
     const busiest = Math.max(...zones.flat().map(({ sent }) => sent));
     places.push({ left, top: start, width: end - left, height: LABEL });
+    let upAll = 0;
+    let allTargets = 0;
+    let tooThin = false;
     zones.forEach((flows, zone) => {
       const top = start + LABEL + zone * (tall + ZONE_GAP);
       const pitch = tall / Math.max(1, flows.length);
@@ -328,65 +334,37 @@ export function renderFlow(
       const real = (count: number) =>
         Math.round(count * (stack.represents ?? 1)).toLocaleString("en");
       const size = `${real(up)}/${real(flows.length)}`;
-      const x = width - strip / 2;
-      pen.font = `13px ${FONT}`;
-      const letterWide = pen.measureText(letter).width;
-      pen.font = `${tall >= 40 ? 13 : SMALL}px ${FONT}`;
-      const sizeWide = pen.measureText(size).width;
-      // Squeezed to fit its pane, a zone keeps its target count in smaller
-      // type: under its letter where there is height, beside it where not.
-      if (tall >= 40) {
-        const centre = top + tall / 2 - 3;
+      upAll += up;
+      allTargets += flows.length;
+      const lines = zoneLabel(tall, letter, size, strip - 4, (text, small) => {
+        pen.font = `${small ? SMALL : 13}px ${FONT}`;
+        return pen.measureText(text).width;
+      });
+      if (lines === null) tooThin = true;
+      for (const line of lines ?? []) {
         words.push({
-          text: letter,
-          x: x - letterWide / 2,
-          y: centre,
-          colour: palette.ink,
+          text: line.text,
+          x: width - strip / 2 + line.x,
+          y: top + line.y,
+          colour: line.tone === "ink" ? palette.ink : palette.quiet,
+          small: line.small,
         });
-        words.push({
-          text: size,
-          x: x - sizeWide / 2,
-          y: centre + 16,
-          colour: palette.quiet,
-        });
-      } else if (tall >= 26) {
-        const centre = top + tall / 2 - 1;
-        words.push({
-          text: letter,
-          x: x - letterWide / 2,
-          y: centre,
-          colour: palette.ink,
-        });
-        words.push({
-          text: size,
-          x: x - sizeWide / 2,
-          y: centre + 12,
-          colour: palette.quiet,
-          small: true,
-        });
-      } else if (tall >= 13) {
-        const y = top + tall / 2 + 4.5;
-        const both = letterWide + 4 + sizeWide;
-        if (both <= strip - 4) {
-          const start = x - both / 2;
-          words.push({ text: letter, x: start, y, colour: palette.ink });
-          words.push({
-            text: size,
-            x: start + letterWide + 4,
-            y,
-            colour: palette.quiet,
-            small: true,
-          });
-        } else {
-          words.push({
-            text: letter,
-            x: x - letterWide / 2,
-            y,
-            colour: palette.ink,
-          });
-        }
       }
     });
+    // Zones too thin for any line still show what is up, for the whole region.
+    if (tooThin) {
+      const total = (count: number) =>
+        Math.round(count * (stack.represents ?? 1)).toLocaleString("en");
+      pen.font = `${SMALL}px ${FONT}`;
+      const text = `${total(upAll)}/${total(allTargets)}`;
+      words.push({
+        text,
+        x: width - strip / 2 - pen.measureText(text).width / 2,
+        y: start + LABEL - 7,
+        colour: palette.quiet,
+        small: true,
+      });
+    }
     pen.fillStyle = palette.ink;
     pen.font = `600 13px ${FONT}`;
     pen.fillText(place.name, left + 8, start + LABEL - 7);
@@ -493,4 +471,56 @@ export function drawFlow(
 ): Layout | null {
   const start = startDrawing(canvas);
   return start ? renderFlow(start.pen, start, palette, scene, travel) : null;
+}
+
+export interface ZoneLine {
+  text: string;
+  /** From the middle of the strip beside the zones. */
+  x: number;
+  /** The baseline, from the top of the zone. */
+  y: number;
+  tone: "ink" | "quiet";
+  small: boolean;
+}
+
+/**
+ * The letter and target count beside a zone, in the room its height leaves.
+ * Squeezed to fit its pane, a zone keeps its count in smaller type: under its
+ * letter where there is height, beside it where not. Null when the zone is too
+ * thin for any line, and its region shows a total instead.
+ */
+export function zoneLabel(
+  tall: number,
+  letter: string,
+  size: string,
+  room: number,
+  measure: (text: string, small: boolean) => number,
+): ZoneLine[] | null {
+  const line = (
+    text: string,
+    y: number,
+    tone: ZoneLine["tone"],
+    small: boolean,
+  ): ZoneLine => ({ text, x: -measure(text, small) / 2, y, tone, small });
+  if (tall >= 40) {
+    const centre = tall / 2 - 3;
+    return [
+      line(letter, centre, "ink", false),
+      line(size, centre + 16, "quiet", false),
+    ];
+  }
+  if (tall >= 26) {
+    const centre = tall / 2 - 1;
+    return [
+      line(letter, centre, "ink", false),
+      line(size, centre + 12, "quiet", true),
+    ];
+  }
+  if (tall + ZONE_GAP < ONE_LINE) return null;
+  // One line may run into the gap between zones, which is blank.
+  const y = tall / 2 + 4;
+  const both = line(`${letter} ${size}`, y, "quiet", true);
+  if (measure(both.text, true) > room) return [line(size, y, "quiet", true)];
+  // The letter goes over the start of the line in the brighter ink.
+  return [both, { ...both, text: letter, tone: "ink" }];
 }
