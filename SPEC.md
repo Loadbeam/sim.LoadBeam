@@ -383,8 +383,12 @@ goal), which the file lists as comments. A copy button stays over the code as it
 scrolls. Fixed targets become instances spread over the zones; auto scaling
 becomes a launch template, an Auto Scaling group and a CPU tracking policy.
 Failover and latency routing use CNAME records, as an alias record cannot keep
-the tuned TTL. Every value is written out, as Terraform's defaults differ from
-AWS's. Security groups, listener rules and tags are left to the user.
+the tuned TTL. Global Accelerator's name is an output, and with an ACM
+certificate a Route 53 record points the domain at it. Every value the simulator
+models is written out, as Terraform's defaults differ from AWS's. A stack AWS
+cannot build, such as an ALB with one zone, is refused with the reason, and the
+report says so in place of the file. Security groups, listener rules and tags
+are left to the user.
 
 **Report.** One HTML file that works offline, fits a phone and prints one topic to a
 page, with no outside files and one script: the copy button of its Terraform

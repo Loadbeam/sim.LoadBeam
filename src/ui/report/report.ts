@@ -265,12 +265,12 @@ const isoDay = (date: Date) =>
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
 
-/** The Terraform for Proposed, or null where the stack cannot be written. */
+/** The Terraform for Proposed, or why the stack cannot be written as it. */
 function terraformOf(
   shared: Shared,
   link: string,
   day: string,
-): Exported | null {
+): Exported | string {
   try {
     return exportStack({
       setup: shared.proposed,
@@ -279,8 +279,10 @@ function terraformOf(
       link,
       day,
     });
-  } catch {
-    return null;
+  } catch (error) {
+    return error instanceof RangeError
+      ? error.message
+      : "Change a setting, or start again from an example.";
   }
 }
 
@@ -433,10 +435,11 @@ export function buildReport(input: ReportInput): string {
     .map(({ name, rate }) => `${name} ${number(rate * load.peak, 0)}/s`)
     .join(", ");
 
-  const exported = terraformOf(shared, link, isoDay(date));
+  const made = terraformOf(shared, link, isoDay(date));
+  const exported = typeof made === "string" ? null : made;
   const deploy = exported
     ? `<section><h2>Deploy Proposed</h2><p>The Proposed stack as Terraform, with every setting from this run. It is the file Export stack downloads in Loadbeam. Fill in the variables at the top for each region, then run <code>terraform plan</code> and read it before you apply. Security groups, listener rules and tags are yours to add.</p><dl class="deploy"><dt>From your tuning</dt><dd>${exported.tuned.map(escapeHtml).join("<br>")}</dd><dt>Not in the file</dt><dd>${exported.notInFile.map(escapeHtml).join("<br>")}</dd></dl><div class="tf"><div class="file">${FILE_NAME}<span>${exported.file.split("\n").length - 1} lines</span></div><div class="code"><button type="button" class="copy" id="copy"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9"/><path d="M11 5V2H2v9h3"/></svg><span id="copied" aria-live="polite">Copy</span></button><pre id="tf" tabindex="0" role="region" aria-label="The Terraform file">${escapeHtml(exported.file)}</pre></div></div></section>`
-    : "";
+    : `<section><h2>Deploy Proposed</h2><p>This stack cannot be exported as Terraform. ${escapeHtml(typeof made === "string" ? made : "")}</p></section>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:${exported ? `; script-src '${COPY_SCRIPT_HASH}'` : ""}"><title>Loadbeam report, ${day}</title><style>${FONTS}${styles}</style></head><body>${PATTERNS}
 <header class="hero"><div class="in"><div class="bar"><div class="logo">${LOGO}Loadbeam</div><span>Outage and cost report</span><span>${day}</span></div>

@@ -44,6 +44,15 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [said, setSaid] = useState("");
   const [exporting, setExporting] = useState(false);
+  // Back from the export, keyboard focus returns to the button that opened it.
+  const exportButton = useRef<HTMLButtonElement>(null);
+  const [returning, setReturning] = useState(false);
+  useEffect(() => {
+    if (!exporting && returning) {
+      exportButton.current?.focus();
+      setReturning(false);
+    }
+  }, [exporting, returning]);
   useEffect(() => dialog.current?.showModal(), []);
 
   const link = linkTo(shared);
@@ -67,7 +76,10 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
         <ExportStack
           shared={shared}
           link={link}
-          onBack={() => setExporting(false)}
+          onBack={() => {
+            setExporting(false);
+            setReturning(true);
+          }}
         />
       ) : (
         <>
@@ -145,6 +157,7 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
               Download report
             </button>
             <button
+              ref={exportButton}
               type="button"
               className="terraform"
               onClick={() => setExporting(true)}

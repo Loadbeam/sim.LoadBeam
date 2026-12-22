@@ -60,8 +60,15 @@ function Highlighted({ file }: { file: string }) {
 }
 
 /** A button over the top corner of the code, which stays as the code scrolls. */
-export function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+export function CopyButton({
+  text,
+  select,
+}: {
+  text: string;
+  /** Where the clipboard is refused, the text is selected for Ctrl+C. */
+  select: () => void;
+}) {
+  const [said, setSaid] = useState("Copy");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
@@ -69,21 +76,29 @@ export function CopyButton({ text }: { text: string }) {
       type="button"
       className="copy"
       onClick={() => {
-        navigator.clipboard.writeText(text).then(
-          () => {
-            setCopied(true);
-            window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => setCopied(false), 2000);
-          },
-          () => setCopied(false),
-        );
+        const show = (words: string) => {
+          setSaid(words);
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => setSaid("Copy"), 2000);
+        };
+        const refused = () => {
+          select();
+          show("Selected: press Ctrl+C");
+        };
+        if (navigator.clipboard) {
+          navigator.clipboard
+            .writeText(text)
+            .then(() => show("Copied"), refused);
+        } else {
+          refused();
+        }
       }}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <rect x="5" y="5" width="9" height="9" />
         <path d="M11 5V2H2v9h3" />
       </svg>
-      <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+      <span aria-live="polite">{said}</span>
     </button>
   );
 }
@@ -105,7 +120,8 @@ interface Props {
 }
 
 export function ExportStack({ shared, link, onBack }: Props) {
-  const [made, setMade] = useState<Exported | "failed" | null>(null);
+  const [made, setMade] = useState<Exported | Error | null>(null);
+  const code = useRef<HTMLPreElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   useEffect(() => {
@@ -123,14 +139,16 @@ export function ExportStack({ shared, link, onBack }: Props) {
       )
       .then(
         (exported) => current && setMade(exported),
-        () => current && setMade("failed"),
+        (error: unknown) =>
+          current &&
+          setMade(error instanceof Error ? error : new Error(String(error))),
       );
     return () => {
       current = false;
     };
   }, [shared, link]);
 
-  const exported = made !== null && made !== "failed" ? made : null;
+  const exported = made instanceof Error ? null : made;
   const lines = exported ? exported.file.split("\n").length - 1 : 0;
   const size = exported
     ? `${(new TextEncoder().encode(exported.file).length / 1024).toFixed(1)} KB`
@@ -150,10 +168,12 @@ export function ExportStack({ shared, link, onBack }: Props) {
         </div>
       </header>
 
-      {made === "failed" && (
+      {made instanceof Error && (
         <p role="alert">
-          This stack could not be exported. Change a setting, or start again
-          from an example.
+          This stack cannot be exported.{" "}
+          {made instanceof RangeError
+            ? made.message
+            : "Change a setting, or start again from an example."}
         </p>
       )}
       {made === null && <p role="status">Writing the file…</p>}
@@ -214,9 +234,18 @@ export function ExportStack({ shared, link, onBack }: Props) {
               </span>
             </div>
             <section className="scroll" aria-label="The Terraform file">
-              <CopyButton text={exported.file} />
+              <CopyButton
+                text={exported.file}
+                select={() => {
+                  const range = document.createRange();
+                  if (!code.current) return;
+                  range.selectNodeContents(code.current);
+                  getSelection()?.removeAllRanges();
+                  getSelection()?.addRange(range);
+                }}
+              />
               {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling box must be reachable by keyboard to scroll. */}
-              <pre tabIndex={0}>
+              <pre tabIndex={0} ref={code}>
                 <Highlighted file={exported.file} />
               </pre>
             </section>

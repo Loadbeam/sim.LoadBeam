@@ -1,9 +1,10 @@
 import type { Goal } from "../engine/goal.ts";
+import { GRACE } from "../engine/scaling.ts";
 import { ALB_DEFAULTS } from "../vendors/aws-alb.ts";
 import { NLB_DEFAULTS } from "../vendors/aws-nlb.ts";
 import { AWS_REGIONS } from "../vendors/aws-regions.ts";
 import { REGION_IDS, ZONE_LETTERS } from "./places.ts";
-import type { Load, Setup } from "./setup.ts";
+import { type Load, RANGES, type Setup } from "./setup.ts";
 
 /**
  * The Proposed stack as one Terraform file for the AWS provider 6. Every value
@@ -111,6 +112,13 @@ export function exportStack(input: ExportInput): Exported {
   const alb = setup.balancer === "ALB";
   if (!alb && setup.balancer !== "NLB")
     throw new RangeError("Unknown load balancer.");
+  // AWS needs subnets in two zones for an ALB, in each region.
+  const lone = regions.find(({ zones }) => zones < 2);
+  if (alb && lone) {
+    throw new RangeError(
+      `An ALB needs at least two zones, and ${lone.id} has one. Give it a second zone, or use an NLB.`,
+    );
+  }
   if (alb && !ALGORITHMS.has(setup.algorithm)) {
     throw new RangeError("Unknown algorithm.");
   }
@@ -118,14 +126,19 @@ export function exportStack(input: ExportInput): Exported {
     throw new RangeError("Unknown health check type.");
   }
   const perZone = Number(
-    whole(setup.targetsPerZone, 1, 1000, "Targets per zone"),
+    whole(
+      setup.targetsPerZone,
+      1,
+      RANGES.targetsPerZone.max,
+      "Targets per zone",
+    ),
   );
   const maxPerZone = setup.scaling
     ? Number(
         whole(
           Math.max(setup.maxPerZone, perZone),
           1,
-          1000,
+          RANGES.maxPerZone.max,
           "Most targets per zone",
         ),
       )
@@ -294,11 +307,13 @@ export function exportStack(input: ExportInput): Exported {
       line();
       line("  target_group_health {");
       line("    dns_failover {");
+      line('      minimum_healthy_targets_count      = "1"');
       line(
         `      minimum_healthy_targets_percentage = ${percentage(setup.dnsPercent)}`,
       );
       line("    }");
       line("    unhealthy_state_routing {");
+      line('      minimum_healthy_targets_count      = "1"');
       line(
         `      minimum_healthy_targets_percentage = ${percentage(setup.routingPercent)}`,
       );
@@ -312,29 +327,28 @@ export function exportStack(input: ExportInput): Exported {
         line("  domain_name       = var.domain.name");
         line('  validation_method = "DNS"');
       });
-      line(comment("Each region asks for the same validation record."));
-      block(
-        `resource "aws_route53_record" ${hclString(`${name}_validation`)}`,
-        () => {
+      // Every region's certificate asks for the same record, so it is made
+      // once, from the main region's request, and each region waits on it.
+      if (name === regions[0]?.name) {
+        block('resource "aws_route53_record" "acm_validation"', () => {
           line(`  provider = ${provider}`);
           line(
             `  for_each = { for o in aws_acm_certificate.${name}.domain_validation_options : o.domain_name => o }`,
           );
-          line("  zone_id         = var.domain.zone_id");
-          line("  name            = each.value.resource_record_name");
-          line("  type            = each.value.resource_record_type");
-          line("  records         = [each.value.resource_record_value]");
-          line("  ttl             = 300");
-          line("  allow_overwrite = true");
-        },
-      );
+          line("  zone_id  = var.domain.zone_id");
+          line("  name     = each.value.resource_record_name");
+          line("  type     = each.value.resource_record_type");
+          line("  records  = [each.value.resource_record_value]");
+          line("  ttl      = 300");
+        });
+      }
       block(
         `resource "aws_acm_certificate_validation" ${hclString(name)}`,
         () => {
           line(`  provider                = ${provider}`);
           line(`  certificate_arn         = aws_acm_certificate.${name}.arn`);
           line(
-            `  validation_record_fqdns = [for r in aws_route53_record.${name}_validation : r.fqdn]`,
+            "  validation_record_fqdns = [for r in aws_route53_record.acm_validation : r.fqdn]",
           );
         },
       );
@@ -376,6 +390,7 @@ export function exportStack(input: ExportInput): Exported {
         line(`  desired_capacity        = ${perZone * zones}`);
         line(`  max_size                = ${maxPerZone * zones}`);
         line(`  health_check_type       = ${hclString(setup.healthCheckType)}`);
+        line(`  health_check_grace_period = ${GRACE}`);
         line(
           `  default_instance_warmup = ${whole(setup.boot, 0, 3600, "Boot time")}`,
         );
@@ -464,6 +479,32 @@ export function exportStack(input: ExportInput): Exported {
         },
       );
     }
+    if (acm) {
+      block('resource "aws_route53_record" "proposed"', () => {
+        line(`  provider = ${ga}`);
+        line("  zone_id  = var.domain.zone_id");
+        line("  name     = var.domain.name");
+        line('  type     = "A"');
+        line();
+        line("  alias {");
+        line(
+          "    name                   = aws_globalaccelerator_accelerator.proposed.dns_name",
+        );
+        line(
+          "    zone_id                = aws_globalaccelerator_accelerator.proposed.hosted_zone_id",
+        );
+        line("    evaluate_target_health = true");
+        line("  }");
+      });
+    }
+    block('output "accelerator_dns_name"', () => {
+      line(
+        `  description = ${hclString(acm ? "The accelerator's own name. Your domain points to it." : "Point your domain here, with a CNAME or your DNS provider's alias.")}`,
+      );
+      line(
+        "  value       = aws_globalaccelerator_accelerator.proposed.dns_name",
+      );
+    });
   } else if (entry === "alias") {
     const name = regions[0]?.name ?? "";
     block('resource "aws_route53_record" "proposed"', () => {
@@ -532,7 +573,9 @@ export function exportStack(input: ExportInput): Exported {
       : `NLB, cross-zone ${setup.crossZone ? "on" : "off"}`,
     `Health check every ${setup.interval} s, ${setup.timeout} s timeout, out after ${setup.unhealthy} fails`,
     entry === "accelerator"
-      ? "Global Accelerator, regions weighted equally"
+      ? acm
+        ? "Global Accelerator, each client to its nearest healthy region"
+        : "Global Accelerator, each client to its nearest healthy region. Point your domain at the name the file outputs"
       : entry === "alias"
         ? "Route 53 alias record"
         : `Route 53 ${entry} routing, TTL ${setup.ttl} s, checks every ${setup.recordInterval} s`,

@@ -159,3 +159,16 @@ test("the report holds the Proposed stack as Terraform, as text", () => {
   expect(page).toContain("resource &#34;aws_lb&#34; &#34;us_west_2&#34;");
   expect(page).not.toContain("<b>bold</b>");
 });
+
+test("a stack that cannot be exported says why in the report", () => {
+  const { input } = make("first");
+  const proposed = {
+    ...input.shared.proposed,
+    regions: [{ id: "us-east-1" as const, zones: 1 }],
+    entry: "alias" as const,
+  };
+  const page = buildReport({ ...input, shared: { ...input.shared, proposed } });
+  expect(page).toContain("This stack cannot be exported as Terraform.");
+  expect(page).toContain("An ALB needs at least two zones");
+  expect(page).not.toMatch(/<script/i);
+});

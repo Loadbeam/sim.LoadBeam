@@ -806,4 +806,8 @@ test("Export stack shows the Proposed stack as Terraform, copies and downloads i
   await expect(
     page.getByRole("dialog", { name: "Finish this run" }),
   ).toBeVisible();
+  // Keyboard focus comes back to the button that opened the export.
+  await expect(
+    page.getByRole("button", { name: "Export stack" }),
+  ).toBeFocused();
 });
