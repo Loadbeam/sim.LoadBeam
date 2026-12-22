@@ -11,7 +11,7 @@ import type {
   Scenario,
   Stack,
 } from "../engine/types.ts";
-import { LIMITS } from "../engine/validate.ts";
+import { InvalidScenario, LIMITS } from "../engine/validate.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
 import { AWS_REGIONS } from "../vendors/aws-regions.ts";
 import { ZONE_LETTERS } from "./places.ts";
@@ -211,14 +211,13 @@ export function changes(
   }
   const [main] = regions;
   if (regions.length === 1 && main && spareRegion !== null) {
-    // As in the form, both regions get as many zones as the smaller one has.
+    // As in the form, the new region copies the main one, up to its zones.
     const spareZones =
       AWS_REGIONS[spareRegion as keyof typeof AWS_REGIONS]?.zones ??
       LIMITS.zones;
-    const kept = { ...main, zones: main.zones.slice(0, spareZones) };
     const second = {
       name: spareRegion,
-      zones: kept.zones.map((zone, i) => ({
+      zones: main.zones.slice(0, spareZones).map((zone, i) => ({
         ...zone,
         name: `${spareRegion}${ZONE_LETTERS[i]}`,
       })),
@@ -227,7 +226,7 @@ export function changes(
     const to = global ? 2 : "2, behind Global Accelerator";
     resize(
       { setting: "regions", region: spareRegion, from: 1, to },
-      [kept, second],
+      [main, second],
       global ?? GLOBAL_ACCELERATOR_DEFAULTS,
     );
   }
@@ -281,7 +280,14 @@ export function suggestFix(question: Question): Fix | null {
           const failures = build(changed);
           // Seeds are 32-bit, and the last one is followed by the first.
           const given = { ...scenario, seed: seed % 2 ** 32, failures };
-          return assess(simulate(given, changed), given, goal, normalRate).met;
+          try {
+            const result = simulate(given, changed);
+            return assess(result, given, goal, normalRate).met;
+          } catch (error) {
+            // A change the engine cannot simulate is no fix to offer.
+            if (error instanceof InvalidScenario) return false;
+            throw error;
+          }
         },
       ),
     ) ?? null

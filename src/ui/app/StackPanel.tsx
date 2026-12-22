@@ -1,4 +1,5 @@
 import { type Dispatch, useRef } from "react";
+import { LIMITS } from "../../engine/validate.ts";
 import {
   COUNTRIES,
   COUNTRY_IDS,
@@ -7,7 +8,8 @@ import {
   worldwideShares,
 } from "../../scenarios/countries.ts";
 import { EXAMPLES } from "../../scenarios/examples.ts";
-import type { Load, Setup, Share } from "../../scenarios/setup.ts";
+import { REGION_IDS, type RegionId, zonesIn } from "../../scenarios/places.ts";
+import type { Load, RegionSetup, Setup, Share } from "../../scenarios/setup.ts";
 import { type Field, field, rangeOf, SECTIONS } from "./fields.ts";
 import { NumberField } from "./NumberField.tsx";
 import type { Action, Plan } from "./state.ts";
@@ -95,6 +97,9 @@ interface CellProps extends Props {
 
 function Cell({ side, field: one, plan, dispatch }: CellProps) {
   const setup = plan[side];
+  if (one.key === "regions") {
+    return <Regions side={side} plan={plan} dispatch={dispatch} />;
+  }
   if (one.applies && !one.applies(setup)) {
     return <td className="unused">Not used</td>;
   }
@@ -399,5 +404,100 @@ function OwnSplit({
         </p>
       )}
     </div>
+  );
+}
+
+/** A stack's regions, each with its zones, and a way to add one. */
+function Regions({
+  side,
+  plan,
+  dispatch,
+}: Props & { side: "today" | "proposed" }) {
+  const { regions } = plan[side];
+  const add = useRef<HTMLSelectElement>(null);
+  const stack = STACK_NAMES[side];
+  const set = (next: RegionSetup[]) =>
+    dispatch({ do: side, part: { regions: next } });
+  const replace = (index: number, part: Partial<RegionSetup>) =>
+    set(regions.map((one, i) => (i === index ? { ...one, ...part } : one)));
+  const unused = (current?: RegionId) =>
+    REGION_IDS.filter(
+      (id) => id === current || !regions.some((one) => one.id === id),
+    );
+  const differs =
+    side === "proposed" &&
+    JSON.stringify(plan.today.regions) !== JSON.stringify(regions);
+  return (
+    <td className={differs ? "where differs" : "where"}>
+      <ol className="regions">
+        {regions.map(({ id, zones }, i) => (
+          // By place, so changing the region keeps focus here.
+          <li key={`${side}-${i}`}>
+            <select
+              aria-label={`Region ${i + 1}, ${stack}`}
+              value={id}
+              onChange={(event) =>
+                replace(i, { id: event.target.value as RegionId })
+              }
+            >
+              {unused(id).map((other) => (
+                <option key={other} value={other}>
+                  {other}
+                </option>
+              ))}
+            </select>
+            <span className="zones">
+              <NumberField
+                id={`${side}-zones-${i}`}
+                label={`Zones in ${id}, ${stack}`}
+                value={zones}
+                min={1}
+                max={zonesIn(id)}
+                onCommit={(next) => replace(i, { zones: next })}
+              />
+              <span>of {zonesIn(id)}</span>
+              {regions.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${id}, ${stack}`}
+                  onClick={() => {
+                    set(regions.filter((_, other) => other !== i));
+                    // The button goes with its row. With four regions, the
+                    // list to add from appears only once the row is gone.
+                    setTimeout(() => add.current?.focus());
+                  }}
+                >
+                  ✕
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {regions.length < LIMITS.regions && (
+        <select
+          ref={add}
+          aria-label={`Add a region, ${stack}`}
+          value=""
+          onChange={(event) => {
+            const id = event.target.value as RegionId;
+            const [main] = regions;
+            set([
+              ...regions,
+              { id, zones: Math.min(main?.zones ?? 2, zonesIn(id)) },
+            ]);
+          }}
+        >
+          <option value="" disabled>
+            Add a region
+          </option>
+          {unused().map((id) => (
+            <option key={id} value={id}>
+              {id}
+            </option>
+          ))}
+        </select>
+      )}
+    </td>
   );
 }

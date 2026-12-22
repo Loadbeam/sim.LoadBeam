@@ -18,6 +18,7 @@ import {
   buildUsage,
   type Load,
   type Setup,
+  zoneCount,
 } from "../../scenarios/setup.ts";
 import { BadLink, decodeLink } from "../../scenarios/share.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
@@ -64,8 +65,7 @@ const prefersStill = () =>
 const billFor = ({ load }: Plan, setup: Setup) =>
   bill(buildStack(setup), setup.instanceType, buildUsage(load), AWS_PRICES);
 
-const countTargets = ({ second, zones, targetsPerZone }: Setup) =>
-  (second === "" ? 1 : 2) * zones * targetsPerZone;
+const countTargets = (setup: Setup) => zoneCount(setup) * setup.targetsPerZone;
 /** Says when each drawn target stands for several. */
 const grouped = ({ represents }: Stack) => {
   if (!represents) return "";
@@ -425,6 +425,14 @@ export function App() {
           verdicts={verdicts}
           fix={fix}
           proposed={plan.proposed}
+          lost={plan.lost}
+          regions={[
+            ...new Set(
+              [...plan.today.regions, ...plan.proposed.regions].map(
+                ({ id }) => id,
+              ),
+            ),
+          ]}
           bills={bills}
           pricesFrom={AWS_PRICES.checkedOn}
           playback={playback}

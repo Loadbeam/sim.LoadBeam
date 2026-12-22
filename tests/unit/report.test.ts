@@ -30,6 +30,7 @@ function make(id: string, link?: string) {
     goal,
     own: null,
     load: DEFAULT_LOAD,
+    lost: null,
   };
   const side = (setup: Setup) => {
     const on = buildStack(setup);

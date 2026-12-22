@@ -1,15 +1,19 @@
+/*
+ * Diagrams fit their panes and never scroll: Expand gives one more room. Overflow is hidden for a break's label on the lowest, thinnest
+ * zone, which would otherwise add a scroll bar.
+ */
 .live {
   display: grid;
-  grid-template-rows: repeat(2, minmax(min-content, 1fr));
-  overflow-y: auto;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
 }
 
 .live[data-large="today"] {
-  grid-template-rows: minmax(min-content, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .live[data-large="proposed"] {
-  grid-template-rows: auto minmax(min-content, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .cockpit .resize {
@@ -26,7 +30,7 @@
 
 .pane {
   display: grid;
-  grid-template-rows: auto minmax(min-content, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   padding: 8px 18px 6px;
 }
 

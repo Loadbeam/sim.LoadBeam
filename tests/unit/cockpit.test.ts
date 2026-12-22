@@ -7,8 +7,15 @@ import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
 import { LAST } from "../../src/ui/app/draw-track.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { Playback } from "../../src/ui/app/playback.ts";
-import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
+import {
+  INITIAL,
+  openedState,
+  ownOnScreen,
+  reduce,
+  type State,
+} from "../../src/ui/app/state.ts";
 import { clientsAt, ratesAt, trafficAt } from "../../src/ui/app/traffic.ts";
+import { keysFor } from "../../src/ui/app/use-results.ts";
 import {
   clock,
   finding,
@@ -40,7 +47,7 @@ test("every example value is one the panel can show", () => {
         if (one.applies && !one.applies(setup)) continue;
         const values = one.options?.(setup).map((option) => option.value);
         if (values) expect(values, key).toContain(setup[key]);
-        else expect(one.range, key).toBeDefined();
+        else expect(one.range ?? one.format, key).toBeDefined();
       }
     }
   }
@@ -92,9 +99,10 @@ test("a change to one stack never touches the other", () => {
     );
     expect(after({ do: "proposed", part }).plan.today).toBe(INITIAL.plan.today);
   }
-  const fewer = after({ do: "today", part: { zones: 1 } }).plan;
-  expect(fewer.today.zones).toBe(1);
-  expect(fewer.proposed.zones).toBe(INITIAL.plan.proposed.zones);
+  const regions = [{ id: "us-east-1" as const, zones: 1 }];
+  const fewer = after({ do: "today", part: { regions } }).plan;
+  expect(fewer.today.regions).toEqual(regions);
+  expect(fewer.proposed.regions).toEqual(INITIAL.plan.proposed.regions);
 });
 
 test("only a run adds an attempt, named after what changed", () => {
@@ -116,7 +124,7 @@ test("only a run adds an attempt, named after what changed", () => {
     "First run",
     "Check interval 20 s",
     "Check interval 10 s and 1 more",
-    expect.stringMatching(/^Second region None and \d more$/),
+    expect.stringMatching(/^Regions us-east-1, 2 zones and \d more$/),
     "A slow target and the algorithm",
   ]);
 });
@@ -407,4 +415,61 @@ test("the story names the cause, the setting and its value", () => {
   const texts = stories(simulate(zone, on), on).map(({ text }) => text);
   expect(texts).toContain("us-west-2b leaves DNS");
   expect(CRASH.at).toBe(60);
+});
+
+test("the region to lose is forgotten when no stack runs there", () => {
+  const two = [
+    { id: "us-east-1" as const, zones: 2 },
+    { id: "eu-west-1" as const, zones: 2 },
+  ];
+  const chosen = after(
+    { do: "proposed", part: { regions: two } },
+    { do: "lost", lost: "eu-west-1" },
+  );
+  expect(chosen.plan.lost).toBe("eu-west-1");
+  const gone = reduce(chosen, {
+    do: "proposed",
+    part: { regions: [{ id: "us-east-1", zones: 2 }] },
+  });
+  expect(gone.plan.lost).toBeNull();
+});
+
+test("a shared link's region to lose is forgotten when no stack runs there", () => {
+  const { plan } = openedState({
+    ...INITIAL.plan,
+    lost: "sa-east-1",
+    failure: "region",
+    tests: ["region"],
+  });
+  expect(plan.lost).toBeNull();
+});
+
+test("only Lose a region follows the region chosen to lose", () => {
+  const plan = {
+    ...INITIAL.plan,
+    proposed: {
+      ...INITIAL.plan.proposed,
+      regions: [
+        { id: "us-east-1" as const, zones: 2 },
+        { id: "eu-west-1" as const, zones: 2 },
+      ],
+    },
+    lost: "eu-west-1" as const,
+  };
+  const region = ownOnScreen("region", plan, "proposed");
+  expect(region.breaks.map(({ region: id }) => id)).toEqual(["eu-west-1"]);
+  const zone = ownOnScreen("zone", plan, "proposed");
+  expect(zone.breaks.map(({ region: id }) => id)).toEqual(["us-east-1"]);
+});
+
+test("choosing another region to lose asks for a new result", () => {
+  const plan = { ...INITIAL.plan, lost: null };
+  const other = { ...INITIAL.plan, lost: "us-east-1" as const };
+  expect(keysFor(plan, "proposed").region).not.toBe(
+    keysFor(other, "proposed").region,
+  );
+  // Other failures do not depend on it.
+  expect(keysFor(plan, "proposed").target).toBe(
+    keysFor(other, "proposed").target,
+  );
 });

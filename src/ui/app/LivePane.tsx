@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
 import { NOTHING, type Own, targetsOf } from "../../scenarios/own.ts";
@@ -188,10 +195,16 @@ export function LivePane(props: Props) {
         </button>
         {size !== "strip" && children}
       </header>
+      {/* On a computer the diagram always fits its pane. A phone's page
+          scrolls anyway, so there an expanded one takes the room it needs. */}
       <div
         className="flow"
         hidden={size === "strip"}
-        style={{ minHeight: heightFor(stack, size === "large") }}
+        style={
+          size === "large"
+            ? ({ "--tall": `${heightFor(stack, true)}px` } as CSSProperties)
+            : {}
+        }
       >
         <canvas ref={canvas} role="img" aria-label={`${name}, loading`} />
         <Breaks

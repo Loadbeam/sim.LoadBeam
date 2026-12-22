@@ -7,13 +7,16 @@ const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
 const ZONE_GAP = 6;
 const DOOR_GAP = 8;
+/** Type size for target counts beside a squeezed zone. */
+const SMALL = 11;
+
 /** Room for a region's name above its zones. Enough to click on. */
 const LABEL = 24;
 /** The smallest height a pointer can hit with ease, from WCAG 2.2. */
 const TARGET = 24;
 /** Targets need not be taller than this, however few there are. */
 const TALLEST = 46;
-/** An expanded diagram may be this tall for the sake of its targets. */
+/** On a phone, an expanded diagram grows to at most this, and the page scrolls. */
 const MOST_HEIGHT = 640;
 
 /** The parts of a canvas it draws with, so that a report can stand in for one. */
@@ -91,7 +94,7 @@ export function renderFlow(
   { traffic, stack, notes, clients, capacity, peak, perDot }: Scene,
   travel: number,
 ): Layout {
-  const hues = [palette.blue, palette.gold];
+  const hues = [palette.blue, palette.gold, palette.teal, palette.violet];
   const narrow = width < 480;
   const accelerated = stack.global?.type === "GlobalAccelerator";
   const columns = {
@@ -100,8 +103,10 @@ export function renderFlow(
     balancers: width * (accelerated ? 0.53 : 0.45),
     targets: width * (narrow ? 0.7 : 0.74),
   };
-  const gap = 10;
   const groups = traffic.toRegion.length;
+  // Gaps take at most half the height, so many groups in a short pane still
+  // leave the ribbons room.
+  const gap = Math.min(10, (height - 20) / 2 / (groups + 1));
   const scale = Math.max(0, height - 20 - gap * (groups + 1)) / peak;
   const sum = (flows: Flow[]) => flows.reduce((all, { sent }) => all + sent, 0);
 
@@ -235,7 +240,13 @@ export function renderFlow(
   const end = width - strip - 4;
   const places: Spot[] = [];
   const spots: Spot[] = [];
-  const words: { text: string; x: number; y: number; colour: string }[] = [];
+  const words: {
+    text: string;
+    x: number;
+    y: number;
+    colour: string;
+    small?: boolean;
+  }[] = [];
   const roomy = traffic.toTarget.every((zones) => {
     const tall = zoneHeight(room, zones.length);
     return zones.every((flows) => tall / Math.max(1, flows.length) >= TARGET);
@@ -317,14 +328,64 @@ export function renderFlow(
       const real = (count: number) =>
         Math.round(count * (stack.represents ?? 1)).toLocaleString("en");
       const size = `${real(up)}/${real(flows.length)}`;
-      const centre = top + tall / 2 + (tall >= 40 ? -3 : 4.5);
       const x = width - strip / 2;
-      const middle = (text: string, y: number, colour: string) => {
-        words.push({ text, x: x - pen.measureText(text).width / 2, y, colour });
-      };
       pen.font = `13px ${FONT}`;
-      middle(letter, centre, palette.ink);
-      if (tall >= 40) middle(size, centre + 16, palette.quiet);
+      const letterWide = pen.measureText(letter).width;
+      pen.font = `${tall >= 40 ? 13 : SMALL}px ${FONT}`;
+      const sizeWide = pen.measureText(size).width;
+      // Squeezed to fit its pane, a zone keeps its target count in smaller
+      // type: under its letter where there is height, beside it where not.
+      if (tall >= 40) {
+        const centre = top + tall / 2 - 3;
+        words.push({
+          text: letter,
+          x: x - letterWide / 2,
+          y: centre,
+          colour: palette.ink,
+        });
+        words.push({
+          text: size,
+          x: x - sizeWide / 2,
+          y: centre + 16,
+          colour: palette.quiet,
+        });
+      } else if (tall >= 26) {
+        const centre = top + tall / 2 - 1;
+        words.push({
+          text: letter,
+          x: x - letterWide / 2,
+          y: centre,
+          colour: palette.ink,
+        });
+        words.push({
+          text: size,
+          x: x - sizeWide / 2,
+          y: centre + 12,
+          colour: palette.quiet,
+          small: true,
+        });
+      } else if (tall >= 13) {
+        const y = top + tall / 2 + 4.5;
+        const both = letterWide + 4 + sizeWide;
+        if (both <= strip - 4) {
+          const start = x - both / 2;
+          words.push({ text: letter, x: start, y, colour: palette.ink });
+          words.push({
+            text: size,
+            x: start + letterWide + 4,
+            y,
+            colour: palette.quiet,
+            small: true,
+          });
+        } else {
+          words.push({
+            text: letter,
+            x: x - letterWide / 2,
+            y,
+            colour: palette.ink,
+          });
+        }
+      }
     });
     pen.fillStyle = palette.ink;
     pen.font = `600 13px ${FONT}`;
@@ -345,8 +406,8 @@ export function renderFlow(
     pen.stroke();
   });
   pen.setLineDash([]);
-  pen.font = `13px ${FONT}`;
-  for (const { text, x, y, colour } of words) {
+  for (const { text, x, y, colour, small } of words) {
+    pen.font = `${small ? SMALL : 13}px ${FONT}`;
     pen.fillStyle = colour;
     pen.fillText(text, x, y);
   }
@@ -369,6 +430,8 @@ export function renderFlow(
   const tallEnough = sources.every(
     ({ source }) => source.height + spare / (groups + 1) >= 40,
   );
+  // Labels go top to bottom; one that would cover the last is left out.
+  let free = Number.NEGATIVE_INFINITY;
   for (const { source, name, sum } of sources) {
     bar(source);
     const rate = Math.round(source.height / scale).toLocaleString("en");
@@ -376,6 +439,8 @@ export function renderFlow(
     const x = source.x + 13;
     const middle = source.top + source.height / 2 + 4;
     if (narrow || sum === "" || !tallEnough) {
+      if (middle - 13 < free) continue;
+      free = middle + 6;
       tag(text, x, middle);
     } else {
       tag(text, x, middle - 9);

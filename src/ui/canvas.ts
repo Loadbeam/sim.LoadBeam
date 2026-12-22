@@ -1,5 +1,14 @@
 export type Palette = Record<
-  "blue" | "gold" | "fail" | "ink" | "ground" | "empty" | "quiet" | "line",
+  | "blue"
+  | "gold"
+  | "teal"
+  | "violet"
+  | "fail"
+  | "ink"
+  | "ground"
+  | "empty"
+  | "quiet"
+  | "line",
   string
 >;
 
@@ -13,6 +22,8 @@ export function readPalette(canvas: HTMLCanvasElement): Palette {
   const palette = {
     blue: read("blue"),
     gold: read("gold"),
+    teal: read("teal"),
+    violet: read("violet"),
     fail: read("fail"),
     ink: read("ink"),
     ground: read("ground"),

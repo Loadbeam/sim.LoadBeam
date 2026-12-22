@@ -34,14 +34,25 @@ const keyOf = (
   scenario: Scenario,
   failure: string,
   own: Own | null,
-) => JSON.stringify([failure, failure === OWN && own, stack, scenario]);
+  lost: string | null,
+) =>
+  JSON.stringify([
+    failure,
+    failure === OWN && own,
+    failure === "region" && lost,
+    stack,
+    scenario,
+  ]);
 
 export function keysFor(plan: Plan, side: Side): Record<string, string> {
   const stack = buildStack(plan[side]);
   const scenario = buildScenario(plan.load);
   const own = plan.own && ownOf(plan.own, side);
   return Object.fromEntries(
-    listed(plan.own).map((id) => [id, keyOf(stack, scenario, id, own)]),
+    listed(plan.own).map((id) => [
+      id,
+      keyOf(stack, scenario, id, own, plan.lost),
+    ]),
   );
 }
 
@@ -134,6 +145,7 @@ export function useResults(
       scenario,
       failure: id,
       own: plan.own && ownOf(plan.own, side),
+      lost: plan.lost,
       sampleLimit,
     });
 
@@ -181,7 +193,8 @@ export function useResults(
       return;
     }
     const setup = plan.proposed;
-    const spare = spareRegion(setup.region);
+    const main = setup.regions[0]?.id ?? "us-east-1";
+    const spare = spareRegion(main);
     pool.submit("fix", [
       {
         job: {
@@ -190,15 +203,17 @@ export function useResults(
           scenario: buildScenario(plan.load),
           failure,
           own: plan.own && ownOf(plan.own, "proposed"),
+          lost: plan.lost,
           instanceType: setup.instanceType,
           goal: plan.goal,
           usage: buildUsage(plan.load),
           spareRegion: spare,
-          prices: pricesFor([setup.region, setup.second, spare]),
+          prices: pricesFor([...setup.regions.map(({ id }) => id), spare]),
         },
         done: (reply) => {
-          if (reply.kind !== "fix") return;
-          fixes.current.set(fixKey, reply.fix);
+          if (reply.kind === "run") return;
+          // A search that failed found nothing, rather than searching forever.
+          fixes.current.set(fixKey, reply.kind === "fix" ? reply.fix : null);
           refresh((n) => n + 1);
         },
       },

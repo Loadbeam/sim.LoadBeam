@@ -25,12 +25,16 @@ import {
   zonesIn,
 } from "./places.ts";
 
+/** One region of a stack and how many of its zones it uses. */
+export interface RegionSetup {
+  id: RegionId;
+  zones: number;
+}
+
 /** What people fill in for one stack. */
 export interface Setup {
-  region: RegionId;
-  /** Empty for a single region. */
-  second: RegionId | "";
-  zones: number;
+  /** The first is the main region: the one the failures hit first. */
+  regions: readonly RegionSetup[];
   targetsPerZone: number;
   /** Requests a second one target can serve. */
   capacity: number;
@@ -82,9 +86,7 @@ export interface Load {
 }
 
 export const DEFAULT_SETUP: Setup = {
-  region: "us-east-1",
-  second: "",
-  zones: 2,
+  regions: [{ id: "us-east-1", zones: 2 }],
   targetsPerZone: 4,
   capacity: 220,
   instanceType: "m7g.large",
@@ -131,8 +133,12 @@ export const RANGES = {
 const isMultiRegion = (entry: Setup["entry"]) =>
   entry === "failover" || entry === "latency";
 
-const regionsOf = ({ region, second }: Setup): RegionId[] =>
-  second === "" ? [region] : [region, second];
+const regionsOf = ({ regions }: Setup): RegionId[] =>
+  regions.map(({ id }) => id);
+
+/** The zones a stack runs in, across all its regions. */
+export const zoneCount = ({ regions }: Setup): number =>
+  regions.reduce((sum, { zones }) => sum + zones, 0);
 
 /** Instance types AWS prices in every region of the stack. */
 export function offeredTypes(setup: Setup): string[] {
@@ -161,8 +167,17 @@ function closestType(type: string, offered: string[]): string | undefined {
 /** Keeps settings that depend on each other consistent after a change. */
 function settle(setup: Setup): Setup {
   let next = { ...setup };
-  if (next.second === next.region) next.second = "";
-  next.zones = Math.min(next.zones, zonesIn(...regionsOf(next)));
+  // Each region once, at most four, each using only the zones AWS has there.
+  const kept = next.regions
+    .filter(
+      ({ id }, i) => next.regions.findIndex((other) => other.id === id) === i,
+    )
+    .slice(0, LIMITS.regions)
+    .map(({ id, zones }) => ({
+      id,
+      zones: Math.max(1, Math.min(zones, zonesIn(id))),
+    }));
+  next.regions = kept.length > 0 ? kept : DEFAULT_SETUP.regions;
   const offered = offeredTypes(next);
   if (!offered.includes(next.instanceType)) {
     const closest = closestType(next.instanceType, offered);
@@ -174,8 +189,13 @@ function settle(setup: Setup): Setup {
       };
     }
   }
-  if (next.second !== "" && next.entry === "alias") next.entry = "failover";
-  if (next.second === "" && isMultiRegion(next.entry)) next.entry = "alias";
+  const count = next.regions.length;
+  if (count > 1 && next.entry === "alias") {
+    next.entry = count === 2 ? "failover" : "latency";
+  }
+  if (count === 1 && isMultiRegion(next.entry)) next.entry = "alias";
+  // Failover has one primary and one secondary record.
+  if (count > 2 && next.entry === "failover") next.entry = "latency";
   // An NLB has one algorithm, and an ALB cannot use it.
   if ((next.balancer === "NLB") !== (next.algorithm === "flow_hash")) {
     next.algorithm = (
@@ -190,8 +210,7 @@ function settle(setup: Setup): Setup {
   ) {
     next.dnsPercent = next.routingPercent;
   }
-  const zones = next.zones * (next.second === "" ? 1 : 2);
-  const most = Math.floor(MOST_TARGETS / zones);
+  const most = Math.floor(MOST_TARGETS / zoneCount(next));
   next.targetsPerZone = Math.min(next.targetsPerZone, most);
   next.maxPerZone = Math.min(
     most,
@@ -259,8 +278,7 @@ export function grouping(setup: Setup): {
   maxPerZone: number;
   represents: number;
 } {
-  const zones = setup.zones * (setup.second === "" ? 1 : 2);
-  const fits = Math.floor(LIMITS.targets / zones);
+  const fits = Math.floor(LIMITS.targets / zoneCount(setup));
   const largest = setup.scaling
     ? Math.max(setup.maxPerZone, setup.targetsPerZone)
     : setup.targetsPerZone;
@@ -287,7 +305,6 @@ export function grouping(setup: Setup): {
 export function buildStack(setup: Setup): Stack {
   const { perZone, maxPerZone, represents } = grouping(setup);
   const base = setup.balancer === "ALB" ? ALB_DEFAULTS : NLB_DEFAULTS;
-  const regions = setup.second ? [setup.region, setup.second] : [setup.region];
   return {
     global:
       setup.entry === "accelerator"
@@ -315,9 +332,9 @@ export function buildStack(setup: Setup): Stack {
       unhealthy_state_routing: minimum(setup.routingPercent),
       dns_failover: minimum(setup.dnsPercent),
     },
-    regions: regions.map((name) => ({
+    regions: setup.regions.map(({ id: name, zones }) => ({
       name,
-      zones: Array.from({ length: setup.zones }, (_, i) => ({
+      zones: Array.from({ length: zones }, (_, i) => ({
         name: `${name}${ZONE_LETTERS[i]}`,
         targets: perZone,
       })),
@@ -514,9 +531,21 @@ export function changeFor(
     case "targetsPerZone":
       return { targetsPerZone: setup.targetsPerZone + Number(to) };
     case "zones":
-      return { zones: setup.zones + 1 };
-    case "regions":
-      return { second: region as RegionId, entry: "accelerator" };
+      return {
+        regions: setup.regions.map((one) =>
+          region === null || one.id === region
+            ? { ...one, zones: one.zones + 1 }
+            : one,
+        ),
+      };
+    case "regions": {
+      const [main] = setup.regions;
+      const zones = Math.min(main?.zones ?? 1, zonesIn(region as RegionId));
+      return {
+        regions: [...setup.regions, { id: region as RegionId, zones }],
+        entry: "accelerator",
+      };
+    }
     default:
       throw new Error(`No setting for the change "${setting}".`);
   }

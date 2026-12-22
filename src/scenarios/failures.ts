@@ -11,8 +11,11 @@ export const SURGE = 2;
 export interface FailurePreset {
   id: string;
   label: string;
-  /** Stacks differ in size, so each gets its own version of the failure. */
-  build: (stack: Stack) => Failure;
+  /**
+   * Stacks differ in size, so each gets its own version of the failure.
+   * `lost` is the region chosen to go down, or null for each stack's main one.
+   */
+  build: (stack: Stack, lost?: string | null) => Failure;
 }
 
 /** Targets in the main region, taking one from each zone in turn. */
@@ -71,8 +74,16 @@ export const FAILURES: readonly FailurePreset[] = [
   },
   {
     id: "region",
-    label: "Lose the main region",
-    build: () => ({ kind: "regionLoss", region: 0, at }),
+    label: "Lose a region",
+    build: (stack, lost) => {
+      const region = lost
+        ? stack.regions.findIndex((one) => one.name === lost)
+        : 0;
+      // A stack that does not run there carries on as usual.
+      return region < 0
+        ? { kind: "surge", factor: 1, at }
+        : { kind: "regionLoss", region, at };
+    },
   },
   {
     id: "surge",

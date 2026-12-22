@@ -63,6 +63,8 @@ export interface ReportInput {
 const INK: Palette = {
   blue: "#86a1ef",
   gold: "#f2b91d",
+  teal: "#5fbfb2",
+  violet: "#b293e6",
   fail: "#d3123f",
   ink: "#111214",
   ground: "#ffffff",
@@ -176,7 +178,8 @@ function explain(
     )
     .join(", plus ");
   const where = `Region ${region}.`;
-  const targets = setup.zones * setup.targetsPerZone;
+  const zones = setup.regions.find(({ id }) => id === region)?.zones ?? 0;
+  const targets = zones * setup.targetsPerZone;
   switch (part) {
     case "targets":
       return {

@@ -3,6 +3,7 @@ import type { Bill, BillLine } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
 import type { Fix } from "../../scenarios/fixes.ts";
 import { labelOf, OWN } from "../../scenarios/own.ts";
+import type { RegionId } from "../../scenarios/places.ts";
 import { change, changeFor, type Setup } from "../../scenarios/setup.ts";
 import { display, field } from "./fields.ts";
 import { Mark, Progress } from "./Mark.tsx";
@@ -29,6 +30,10 @@ interface Props {
   verdicts: Record<Side, Record<string, Verdict>>;
   fix: Fix | null | undefined;
   proposed: Setup;
+  /** The region "Lose a region" takes down, or null for each main region. */
+  lost: RegionId | null;
+  /** Every region either stack runs in. */
+  regions: RegionId[];
   bills: Record<Side, Bill>;
   pricesFrom: string;
   playback: Playback;
@@ -94,6 +99,27 @@ export function FailurePanel(props: Props) {
                   />
                   {label}
                 </label>
+                {id === "region" && (
+                  <label className="lost">
+                    <span className="hidden">Region to lose</span>
+                    <select
+                      value={props.lost ?? ""}
+                      onChange={(event) =>
+                        dispatch({
+                          do: "lost",
+                          lost: (event.target.value || null) as RegionId | null,
+                        })
+                      }
+                    >
+                      <option value="">Each stack's main region</option>
+                      {props.regions.map((region) => (
+                        <option key={region} value={region}>
+                          {region}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {id === OWN && (
                   <p className="state quiet">
                     {props.broken ||

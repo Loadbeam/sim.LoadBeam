@@ -7,6 +7,9 @@
   --empty: light-dark(#f0f0f2, #1c1e22);
   --blue: light-dark(#9db3f4, #4c66c9);
   --gold: light-dark(#ffdc73, #c99c12);
+  /* Third and fourth regions in the diagram. */
+  --teal: light-dark(#8fd6cb, #2b8c80);
+  --violet: light-dark(#d4bdf2, #8a63c9);
   --fail: light-dark(#d3123f, #ff4667);
   --focus: light-dark(#2b50d8, #8fa6ff);
   /* Wide screens keep everything in one centred column. */

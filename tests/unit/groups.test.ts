@@ -16,7 +16,9 @@ import {
 } from "../../src/scenarios/setup.ts";
 import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
 
-const two = change(DEFAULT_SETUP, { second: "us-west-2" });
+const two = change(DEFAULT_SETUP, {
+  regions: [...DEFAULT_SETUP.regions, { id: "us-west-2", zones: 2 }],
+});
 const count = (on: ReturnType<typeof buildStack>) =>
   on.regions.flatMap((r) => r.zones).reduce((sum, z) => sum + z.targets, 0);
 

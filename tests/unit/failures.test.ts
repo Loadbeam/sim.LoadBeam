@@ -383,3 +383,23 @@ test("most targets fail in every zone alike", () => {
     targets: [0, 5, 1, 6, 2, 7],
   });
 });
+
+test("Lose a region takes down the chosen region, where a stack runs", () => {
+  const preset = FAILURES.find(({ id }) => id === "region");
+  const two = stack(
+    {},
+    {
+      regions: [region("us-east-1", 1), region("us-west-2", 1)],
+    },
+  );
+  expect(preset?.build(two)).toMatchObject({ kind: "regionLoss", region: 0 });
+  expect(preset?.build(two, "us-west-2")).toMatchObject({
+    kind: "regionLoss",
+    region: 1,
+  });
+  // A stack that does not run there carries on.
+  expect(preset?.build(two, "eu-west-1")).toMatchObject({
+    kind: "surge",
+    factor: 1,
+  });
+});

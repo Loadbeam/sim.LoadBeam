@@ -13,6 +13,8 @@ interface Question {
   failure: string;
   /** What was broken by hand, when that is the failure. */
   own: Own | null;
+  /** The region "Lose a region" takes down, or null for the main one. */
+  lost: string | null;
 }
 
 export interface RunJob extends Question {
@@ -39,14 +41,23 @@ export type Answer =
 
 export function work(job: Job): Answer {
   try {
-    const build = (on: Stack) => failuresFor(job.failure, job.own, on);
+    const build = (on: Stack) =>
+      failuresFor(job.failure, job.own, on, job.lost);
     if (job.kind === "fix") {
       const question = { ...job, build, uniform: true };
       return { kind: "fix", fix: suggestFix(question) };
     }
     const { stack, scenario, sampleLimit } = job;
     const failures = build(stack);
-    const result = simulate({ ...scenario, failures }, stack, sampleLimit);
+    const simulated = simulate({ ...scenario, failures }, stack, sampleLimit);
+    // Losing a region a stack does not run in cannot happen to it.
+    const elsewhere =
+      job.failure === "region" &&
+      job.lost !== null &&
+      !stack.regions.some(({ name }) => name === job.lost);
+    const result = elsewhere
+      ? { ...simulated, cannotHappen: `It does not run in ${job.lost}.` }
+      : simulated;
     return { kind: "run", result };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

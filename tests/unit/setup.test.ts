@@ -12,6 +12,7 @@ import { FAILURES } from "../../src/scenarios/failures.ts";
 import { changes } from "../../src/scenarios/fixes.ts";
 import {
   REGION_IDS,
+  type RegionId,
   roundTripMs,
   spareRegion,
 } from "../../src/scenarios/places.ts";
@@ -30,13 +31,34 @@ import {
 import { VCPUS } from "../../src/vendors/aws-instances.ts";
 import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
 
-const two = change(DEFAULT_SETUP, { second: "us-west-2", entry: "failover" });
+const at = (...list: [RegionId, number][]) =>
+  list.map(([id, zones]) => ({ id, zones }));
+const two = change(DEFAULT_SETUP, {
+  regions: at(["us-east-1", 2], ["us-west-2", 2]),
+  entry: "failover",
+});
 
 test("settings that depend on each other stay consistent", () => {
   expect(two.entry).toBe("failover");
-  expect(change(DEFAULT_SETUP, { second: "us-west-2" }).entry).toBe("failover");
-  expect(change(two, { second: "" }).entry).toBe("alias");
-  expect(change(two, { second: "us-east-1" }).second).toBe("");
+  expect(change(DEFAULT_SETUP, { regions: two.regions }).entry).toBe(
+    "failover",
+  );
+  expect(change(two, { regions: at(["us-east-1", 2]) }).entry).toBe("alias");
+  const repeated = at(["us-east-1", 2], ["us-east-1", 3]);
+  expect(change(two, { regions: repeated }).regions).toEqual(
+    at(["us-east-1", 2]),
+  );
+  // Failover has one primary and one secondary, so three regions use latency.
+  const three = [...two.regions, { id: "eu-west-1" as const, zones: 2 }];
+  expect(change(two, { regions: three }).entry).toBe("latency");
+  const five = at(
+    ["us-east-1", 1],
+    ["us-west-2", 1],
+    ["eu-west-1", 1],
+    ["ap-south-1", 1],
+    ["sa-east-1", 1],
+  );
+  expect(change(two, { regions: five }).regions).toHaveLength(4);
   expect(change(DEFAULT_SETUP, { interval: 5 }).timeout).toBe(4);
   expect(change(two, { targetsPerZone: 5000 }).targetsPerZone).toBe(2500);
   const balanced = change(DEFAULT_SETUP, { balancer: "NLB" });
@@ -75,11 +97,11 @@ test("another instance type scales what a target serves with its vCPUs", () => {
   expect(change(medium, { instanceType: "m7g.large" })).toEqual(typed);
   const both = { instanceType: "m7g.medium", capacity: 80 };
   expect(change(typed, both).capacity).toBe(80);
-  expect(change(typed, { zones: 3 }).capacity).toBe(300);
+  expect(change(typed, { regions: at(["us-east-1", 3]) }).capacity).toBe(300);
 });
 
 test("two large serve what four medium do, but lose more with one", () => {
-  const large = change(DEFAULT_SETUP, { zones: 2, targetsPerZone: 1 });
+  const large = change(DEFAULT_SETUP, { targetsPerZone: 1 });
   const medium = change(large, {
     instanceType: "m7g.medium",
     targetsPerZone: 2,
@@ -117,8 +139,7 @@ test("every region has prices, and every priced type has a size", () => {
 test("every region and instance type on offer has a price", () => {
   for (const region of REGION_IDS) {
     const setup = change(DEFAULT_SETUP, {
-      region,
-      second: spareRegion(region),
+      regions: at([region, 1], [spareRegion(region), 1]),
       entry: "accelerator",
     });
     const total = (load: Load, instanceType: string) =>
@@ -154,15 +175,18 @@ test("every suggested change can be made in the form", () => {
     change(two, { entry: "accelerator" }),
     // More zones than the suggested second region has.
     change(DEFAULT_SETUP, {
-      region: "us-east-1",
-      second: "",
-      zones: 6,
+      regions: at(["us-east-1", 6]),
       targetsPerZone: 3,
+    }),
+    // Different zones in each region.
+    change(DEFAULT_SETUP, {
+      regions: at(["us-east-1", 3], ["us-west-2", 1]),
+      entry: "latency",
     }),
   ];
   const seen = new Set<string>();
   for (const setup of setups) {
-    const spare = spareRegion(setup.region);
+    const spare = spareRegion(setup.regions[0]?.id ?? "us-east-1");
     for (const found of changes(buildStack(setup), spare, true)) {
       seen.add(found.setting);
       const applied = change(setup, changeFor(setup, found));
@@ -193,21 +217,20 @@ test.each(EXAMPLES)("the example teaches its lesson: $label", (example) => {
   }
 });
 
-test("a stack has at most as many zones as its regions", () => {
+test("each region uses at most the zones AWS has there", () => {
   const big = change(DEFAULT_SETUP, {
-    region: "us-east-1",
-    second: "",
-    zones: 6,
+    regions: at(["us-east-1", 6], ["ca-central-1", 6]),
   });
-  expect(big.zones).toBe(6);
-  expect(change(big, { second: "us-west-2" }).zones).toBe(4);
-  expect(change(big, { region: "eu-west-1" }).zones).toBe(3);
+  expect(big.regions).toEqual(at(["us-east-1", 6], ["ca-central-1", 3]));
+  expect(buildStack(big).regions.map(({ zones }) => zones.length)).toEqual([
+    6, 3,
+  ]);
 });
 
 test("a region without the instance type gets the closest one it offers", () => {
-  const setup = change(DEFAULT_SETUP, { region: "us-east-1", second: "" });
+  const setup = DEFAULT_SETUP;
   for (const region of REGION_IDS) {
-    const moved = change(setup, { region });
+    const moved = change(setup, { regions: at([region, 1]) });
     if (offeredTypes(moved).length === 0) continue;
     expect(offeredTypes(moved)).toContain(moved.instanceType);
   }
@@ -226,7 +249,7 @@ test("any two regions share an instance type", () => {
   for (const region of REGION_IDS) {
     for (const second of REGION_IDS) {
       if (second === region) continue;
-      const setup = { ...DEFAULT_SETUP, region, second };
+      const setup = { ...DEFAULT_SETUP, regions: at([region, 1], [second, 1]) };
       expect(
         offeredTypes(setup).length,
         `${region} and ${second}`,

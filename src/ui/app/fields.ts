@@ -1,4 +1,3 @@
-import { REGION_IDS, zonesIn } from "../../scenarios/places.ts";
 import { offeredTypes, RANGES, type Setup } from "../../scenarios/setup.ts";
 
 type Value = Setup[keyof Setup];
@@ -16,6 +15,8 @@ export interface Field {
   range?: { min: number; max: number; step: number };
   /** A lower maximum for this stack than the range's. */
   most?: (setup: Setup) => number;
+  /** For a value that is neither a number nor one of a list. */
+  format?: (setup: Setup) => string;
   options?: (setup: Setup) => { value: Value; label: string }[];
   /** Left out when the setting does nothing for this stack. */
   applies?: (setup: Setup) => boolean;
@@ -41,28 +42,16 @@ const scales = ({ scaling }: Setup) => scaling;
 const SCALING = `${AWS}/autoscaling/ec2/userguide`;
 
 const FIELDS = {
-  region: {
-    label: "Main region",
-    help: "Where the stack runs, and the region the failures hit.",
-    options: () => REGION_IDS.map((id) => ({ value: id, label: id })),
-  },
-  second: {
-    label: "Second region",
-    help: "A copy of the same stack in another region.",
-    options: ({ region }: Setup) => [
-      { value: "", label: "None" },
-      ...REGION_IDS.filter((id) => id !== region).map((id) => ({
-        value: id,
-        label: id,
-      })),
-    ],
-  },
-  zones: {
-    label: "Zones per region",
-    help: "Availability zones with targets and a load balancer node. Regions have 3 to 6, and a stack can use as many as its regions have.",
-    range: RANGES.zones,
-    most: ({ region, second }: Setup) =>
-      second === "" ? zonesIn(region) : zonesIn(region, second),
+  regions: {
+    label: "Regions",
+    help: "Up to four regions, the first being the main one. Each uses as many of its zones as you set, up to the number AWS has there.",
+    format: ({ regions }: Setup) =>
+      regions
+        .map(
+          ({ id, zones }) =>
+            `${id}, ${zones} ${zones === 1 ? "zone" : "zones"}`,
+        )
+        .join("; "),
   },
   targetsPerZone: {
     label: "Targets per zone",
@@ -129,11 +118,14 @@ const FIELDS = {
     label: "Entry point",
     help: "How clients find a region. Route 53 answers are cached by clients. Global Accelerator has fixed addresses, so it can move them at once.",
     docs: `${AWS}/global-accelerator/latest/dg/introduction-how-it-works.html`,
-    options: ({ second }: Setup) => [
-      ...(second === ""
+    options: ({ regions }: Setup) => [
+      ...(regions.length === 1
         ? [{ value: "alias" as const, label: "Route 53" }]
         : [
-            { value: "failover" as const, label: "Route 53 failover" },
+            // A failover policy has one primary and one secondary record.
+            ...(regions.length === 2
+              ? [{ value: "failover" as const, label: "Route 53 failover" }]
+              : []),
             { value: "latency" as const, label: "Route 53 latency" },
           ]),
       { value: "accelerator", label: "Global Accelerator" },
@@ -230,7 +222,7 @@ const FIELDS = {
 export const field = (key: keyof Setup): Field => ({ key, ...FIELDS[key] });
 
 export const SECTIONS: { title: string; keys: (keyof Setup)[] }[] = [
-  { title: "Where it runs", keys: ["region", "second", "zones"] },
+  { title: "Where it runs", keys: ["regions"] },
   {
     title: "Stack",
     keys: [
@@ -268,11 +260,11 @@ const TUNING: Record<string, (keyof Setup)[]> = {
   target: ["interval", "unhealthy"],
   slow: ["algorithm", "interval"],
   most: ["routingPercent", "targetsPerZone", "interval"],
-  zone: ["zones", "targetsPerZone", "interval"],
-  region: ["second", "entry", "interval", "recordInterval", "ttl"],
+  zone: ["targetsPerZone", "interval"],
+  region: ["entry", "interval", "recordInterval", "ttl"],
   surge: ["targetsPerZone", "instanceType", "scaling", "cpuTarget"],
   certificate: ["certificate"],
-  own: ["zones", "second", "entry", "interval"],
+  own: ["entry", "interval"],
 };
 
 export function tuning(failure: string, setup: Setup): Field[] {
@@ -282,7 +274,11 @@ export function tuning(failure: string, setup: Setup): Field[] {
 }
 
 /** A value as people read it, such as "10 s" or "Global Accelerator". */
-export function display({ key, options, unit }: Field, setup: Setup): string {
+export function display(
+  { key, options, unit, format }: Field,
+  setup: Setup,
+): string {
+  if (format) return format(setup);
   const value = setup[key];
   const named = options?.(setup).find((option) => option.value === value);
   return named?.label ?? (unit ? `${value} ${unit}` : String(value));

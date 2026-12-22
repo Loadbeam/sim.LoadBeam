@@ -21,7 +21,7 @@ async function open(page: Page) {
   await page.goto("/app/");
   await show(page, "Simulations");
   await page.getByLabel("Test all 7").uncheck();
-  await page.getByLabel("Lose the main region").check();
+  await page.getByLabel("Lose a region").check();
   await show(page, "Live");
 }
 
@@ -56,7 +56,7 @@ test("a first run explains itself, without errors or requests", async ({
   );
   await show(page, "Simulations");
   const failure = page.getByRole("button", {
-    name: /^Watch Lose the main region/,
+    name: /^Watch Lose a region/,
   });
   await expect(failure).toContainText("Did not recover");
   await expect(failure).toContainText("Goal missed.");
@@ -295,7 +295,7 @@ test("23: the downloaded report is complete and loads nothing", async ({
   context,
 }) => {
   const dialog = await finish(page);
-  await expect(dialog).toContainText("Second region");
+  await expect(dialog).toContainText("us-west-2, 2 zones");
   await expect(dialog).toContainText("Proposed meets the goal in");
   const total = (await dialog.locator("p").first().innerText()).match(
     /\$[\d,]+ a month/,
@@ -318,7 +318,7 @@ test("23: the downloaded report is complete and loads nothing", async ({
   });
   await report.setContent(await readFile(await file.path(), "utf8"));
   await expect(
-    report.getByRole("heading", { name: "Lose the main region" }).first(),
+    report.getByRole("heading", { name: "Lose a region" }).first(),
   ).toBeVisible();
   await expect(report.getByText(total?.[0] ?? "missing").first()).toBeVisible();
   const overflow = await report.evaluate(
@@ -494,7 +494,7 @@ test("ticked failures run one after another and fill in as they end", async ({
 }) => {
   await open(page);
   await show(page, "Simulations");
-  const main = page.getByLabel("Lose the main region", { exact: true });
+  const main = page.getByLabel("Lose a region", { exact: true });
   await main.uncheck();
   await expect(page.locator(".finding")).toContainText("Tick at least one");
   await main.check();
@@ -509,7 +509,7 @@ test("ticked failures run one after another and fill in as they end", async ({
   await expect(page.getByText("Waiting", { exact: true })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
-  await expect(finding).toContainText("Lose the main region, 2 of 3");
+  await expect(finding).toContainText("Lose a region, 2 of 3");
   await expect(scores).toHaveCount(2);
 
   // Looking back at the first one waits at its end. Run carries on with the rest.
@@ -525,7 +525,7 @@ test("ticked failures run one after another and fill in as they end", async ({
   expect(await now()).toBeGreaterThanOrEqual(paused);
   await skip.click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(finding).toContainText("Lose the main region, 2 of 3");
+  await expect(finding).toContainText("Lose a region, 2 of 3");
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
   await expect(finding).toContainText("Traffic doubles, 3 of 3");
@@ -567,7 +567,7 @@ test("a lone result plays again when it is chosen", async ({ page }) => {
   await show(page, "Simulations");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   await expect(time).toHaveAttribute("aria-valuetext", "+600s");
-  await page.getByRole("button", { name: /^Watch Lose the main/ }).click();
+  await page.getByRole("button", { name: /^Watch Lose a region/ }).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect
     .poll(async () => Number(await time.getAttribute("aria-valuenow")))
@@ -720,4 +720,52 @@ test("customers come from countries, worldwide or in your own split", async ({
   await customers.getByRole("button", { name: "Worldwide" }).click();
   await customers.getByRole("button", { name: "Your own split" }).click();
   await expect(customers.locator(".sum")).toHaveText("100%");
+});
+
+test("each region has its own zones, and Lose a region picks which", async ({
+  page,
+}) => {
+  await open(page);
+  await show(page, "Stacks");
+  const add = page.getByLabel("Add a region, Proposed");
+  await add.selectOption("ca-central-1");
+  const zones = page.getByLabel("Zones in us-east-1, Proposed");
+  await zones.fill("6");
+  await zones.press("Enter");
+  await expect(zones).toHaveValue("6");
+  // Canada has three, whatever the other regions have.
+  const canada = page.getByLabel("Zones in ca-central-1, Proposed");
+  await canada.fill("6");
+  await canada.press("Enter");
+  await expect(canada).toHaveValue("3");
+  // Three regions cannot use failover, which has one primary and one backup.
+  await expect(
+    page.getByLabel("Entry point, Proposed").locator("option"),
+  ).not.toContainText(["Route 53 failover"]);
+  await show(page, "Simulations");
+  await page.getByLabel("Region to lose").selectOption("ca-central-1");
+  await show(page, "Stacks");
+  await page
+    .getByRole("button", { name: "Remove ca-central-1, Proposed" })
+    .click();
+  await expect(page.getByLabel("Add a region, Proposed")).toBeFocused();
+  await show(page, "Simulations");
+  await expect(page.getByLabel("Region to lose")).toHaveValue("");
+});
+
+test("adding regions and zones keeps the diagrams the same size", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const flow = page.locator(".pane .flow").first();
+  const before = await flow.boundingBox();
+  await page.getByLabel("Add a region, Today").selectOption("us-east-2");
+  await page.getByLabel("Add a region, Today").selectOption("ca-central-1");
+  const zones = page.getByLabel("Zones in us-east-1, Today");
+  await zones.fill("6");
+  await zones.press("Enter");
+  await expect(zones).toHaveValue("6");
+  expect((await flow.boundingBox())?.height).toBe(before?.height);
+  await expect(page.locator("main .live")).toHaveCSS("overflow-y", "hidden");
 });
