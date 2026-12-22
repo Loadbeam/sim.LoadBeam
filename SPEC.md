@@ -515,7 +515,7 @@ Each ends with a local review.
 
 | Decision | Outcome |
 |---|---|
-| Visibility and licence | Decided: public, Apache-2.0, so engineers can check and correct vendor rules |
+| Visibility and licence | Decided: public, so engineers can check and correct vendor rules. FSL-1.1-ALv2 from 2026-12-22: free to use, change and use at work, but not to sell or offer as a competing product or service. Each release also becomes Apache-2.0 two years after it is made available. Earlier releases stay Apache-2.0 |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
 | Interface | Decided: one-screen cockpit, Today against Proposed |
 | Cost | Decided: in v0.1, from AWS's public price list, with a link to the AWS Pricing Calculator |

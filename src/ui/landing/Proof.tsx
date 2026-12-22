@@ -16,7 +16,7 @@ const POINTS = [
     "You see how a config reacts and why. It will not predict your p99.",
   ],
   [
-    "It is open source, and free forever.",
+    "Its source is public, and it is free forever.",
     "Read every line. Found a wrong default? Send the page that proves it.",
   ],
 ] as const;
@@ -33,7 +33,7 @@ const TICKS = [
   "No API calls",
   "No tracking",
   "No account",
-  "Open source, Apache-2.0",
+  "Source available, FSL",
 ] as const;
 
 /**

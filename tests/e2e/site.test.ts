@@ -266,7 +266,7 @@ test("the page presents the whole stack, not only load balancers", async ({
 }) => {
   await page.goto("/");
   await expect(page.locator(".hero-copy")).toContainText(
-    "open-source outage simulator for your whole infrastructure stack",
+    "source-available outage simulator for your whole infrastructure stack",
   );
   await expect(page.locator(".hero-copy")).toContainText("Free forever.");
   await expect(page.locator(".cascade .layers h3")).toHaveText([
