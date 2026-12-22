@@ -7,6 +7,9 @@ const FONT = "Barlow, system-ui, sans-serif";
 const BAR = 6;
 const ZONE_GAP = 6;
 const DOOR_GAP = 8;
+/** Type size for target counts beside a squeezed zone. */
+const SMALL = 11;
+
 /** Room for a region's name above its zones. Enough to click on. */
 const LABEL = 24;
 /** The smallest height a pointer can hit with ease, from WCAG 2.2. */
@@ -237,7 +240,13 @@ export function renderFlow(
   const end = width - strip - 4;
   const places: Spot[] = [];
   const spots: Spot[] = [];
-  const words: { text: string; x: number; y: number; colour: string }[] = [];
+  const words: {
+    text: string;
+    x: number;
+    y: number;
+    colour: string;
+    small?: boolean;
+  }[] = [];
   const roomy = traffic.toTarget.every((zones) => {
     const tall = zoneHeight(room, zones.length);
     return zones.every((flows) => tall / Math.max(1, flows.length) >= TARGET);
@@ -319,15 +328,64 @@ export function renderFlow(
       const real = (count: number) =>
         Math.round(count * (stack.represents ?? 1)).toLocaleString("en");
       const size = `${real(up)}/${real(flows.length)}`;
-      const centre = top + tall / 2 + (tall >= 40 ? -3 : 4.5);
       const x = width - strip / 2;
-      const middle = (text: string, y: number, colour: string) => {
-        words.push({ text, x: x - pen.measureText(text).width / 2, y, colour });
-      };
       pen.font = `13px ${FONT}`;
-      // Squeezed to fit its pane, a zone may be too thin for its letter.
-      if (tall >= 13) middle(letter, centre, palette.ink);
-      if (tall >= 40) middle(size, centre + 16, palette.quiet);
+      const letterWide = pen.measureText(letter).width;
+      pen.font = `${tall >= 40 ? 13 : SMALL}px ${FONT}`;
+      const sizeWide = pen.measureText(size).width;
+      // Squeezed to fit its pane, a zone keeps its target count in smaller
+      // type: under its letter where there is height, beside it where not.
+      if (tall >= 40) {
+        const centre = top + tall / 2 - 3;
+        words.push({
+          text: letter,
+          x: x - letterWide / 2,
+          y: centre,
+          colour: palette.ink,
+        });
+        words.push({
+          text: size,
+          x: x - sizeWide / 2,
+          y: centre + 16,
+          colour: palette.quiet,
+        });
+      } else if (tall >= 26) {
+        const centre = top + tall / 2 - 1;
+        words.push({
+          text: letter,
+          x: x - letterWide / 2,
+          y: centre,
+          colour: palette.ink,
+        });
+        words.push({
+          text: size,
+          x: x - sizeWide / 2,
+          y: centre + 12,
+          colour: palette.quiet,
+          small: true,
+        });
+      } else if (tall >= 13) {
+        const y = top + tall / 2 + 4.5;
+        const both = letterWide + 4 + sizeWide;
+        if (both <= strip - 4) {
+          const start = x - both / 2;
+          words.push({ text: letter, x: start, y, colour: palette.ink });
+          words.push({
+            text: size,
+            x: start + letterWide + 4,
+            y,
+            colour: palette.quiet,
+            small: true,
+          });
+        } else {
+          words.push({
+            text: letter,
+            x: x - letterWide / 2,
+            y,
+            colour: palette.ink,
+          });
+        }
+      }
     });
     pen.fillStyle = palette.ink;
     pen.font = `600 13px ${FONT}`;
@@ -348,8 +406,8 @@ export function renderFlow(
     pen.stroke();
   });
   pen.setLineDash([]);
-  pen.font = `13px ${FONT}`;
-  for (const { text, x, y, colour } of words) {
+  for (const { text, x, y, colour, small } of words) {
+    pen.font = `${small ? SMALL : 13}px ${FONT}`;
     pen.fillStyle = colour;
     pen.fillText(text, x, y);
   }
