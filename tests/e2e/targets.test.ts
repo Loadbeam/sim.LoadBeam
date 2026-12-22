@@ -28,6 +28,12 @@ const expand = (page: Page, name: "Today" | "Proposed") =>
   pane(page, name)
     .getByRole("button", { name: `Expand ${name}` })
     .click();
+// A computer's diagram fits its pane, so give an expanded one room for a
+// button per target, as a larger screen does.
+test.beforeEach(async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 1000 });
+});
+
 /** The button of a target, whatever it is doing. */
 const target = (page: Page, side: "Today" | "Proposed", name: string) =>
   pane(page, side).getByRole("button", { name: new RegExp(`^${name},`) });

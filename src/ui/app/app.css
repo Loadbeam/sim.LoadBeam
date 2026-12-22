@@ -230,7 +230,8 @@
   }
 
   .large .flow {
-    height: 440px;
+    height: auto;
+    min-height: var(--tall, 440px);
   }
 
   .pane {

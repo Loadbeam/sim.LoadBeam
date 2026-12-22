@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
 import { NOTHING, type Own, targetsOf } from "../../scenarios/own.ts";
@@ -168,6 +175,17 @@ export function LivePane(props: Props) {
     };
   }, [playback, name]);
 
+  const pane = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const follow = () =>
+      setFull(
+        document.fullscreenElement === pane.current && pane.current !== null,
+      );
+    document.addEventListener("fullscreenchange", follow);
+    return () => document.removeEventListener("fullscreenchange", follow);
+  }, []);
+
   // Every render can bring a new result or setting.
   useEffect(() => {
     outdated.current = true;
@@ -175,11 +193,34 @@ export function LivePane(props: Props) {
   });
 
   return (
-    <div className={`pane ${size}`}>
+    <div ref={pane} className={`pane ${size}`}>
       <header>
         <h2>{name}</h2>
         <span className="summary quiet">{summary}</span>
         <span ref={status} className="status" />
+        {size !== "strip" && document.fullscreenEnabled && (
+          <button
+            type="button"
+            className="full"
+            aria-label={full ? "Leave full screen" : `Full screen, ${name}`}
+            title={full ? "Leave full screen" : "Full screen"}
+            onClick={() =>
+              full
+                ? void document.exitFullscreen()
+                : void pane.current?.requestFullscreen()
+            }
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d={
+                  full
+                    ? "M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5"
+                    : "M1 6V1h5M15 6V1h-5M1 10v5h5M15 10v5h-5"
+                }
+              />
+            </svg>
+          </button>
+        )}
         <button type="button" className="resize" onClick={props.onResize}>
           {size === "large" ? "Show both" : "Expand"}
           <span className="hidden">
@@ -188,12 +229,16 @@ export function LivePane(props: Props) {
         </button>
         {size !== "strip" && children}
       </header>
+      {/* On a computer the diagram always fits its pane. A phone's page
+          scrolls anyway, so there an expanded one takes the room it needs. */}
       <div
         className="flow"
         hidden={size === "strip"}
-        // Side by side, the diagram fits its pane, however many targets it
-        // has. Expanded, it may take the room it needs and scroll.
-        style={size === "large" ? { minHeight: heightFor(stack, true) } : {}}
+        style={
+          size === "large"
+            ? ({ "--tall": `${heightFor(stack, true)}px` } as CSSProperties)
+            : {}
+        }
       >
         <canvas ref={canvas} role="img" aria-label={`${name}, loading`} />
         <Breaks

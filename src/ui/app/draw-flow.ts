@@ -13,7 +13,7 @@ const LABEL = 24;
 const TARGET = 24;
 /** Targets need not be taller than this, however few there are. */
 const TALLEST = 46;
-/** An expanded diagram may be this tall for the sake of its targets. */
+/** On a phone, an expanded diagram grows to at most this, and the page scrolls. */
 const MOST_HEIGHT = 640;
 
 /** The parts of a canvas it draws with, so that a report can stand in for one. */

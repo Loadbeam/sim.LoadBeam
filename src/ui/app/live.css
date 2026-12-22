@@ -1,21 +1,20 @@
-/* Side by side, each pane gets half and its diagram fits; expanded, it may scroll. */
+/*
+ * Diagrams fit their panes and never scroll: Expand or Full screen gives one
+ * more room. Overflow is hidden for a break's label on the lowest, thinnest
+ * zone, which would otherwise add a scroll bar.
+ */
 .live {
   display: grid;
   grid-template-rows: repeat(2, minmax(0, 1fr));
-  overflow-y: auto;
-}
-
-/* A break's label on the lowest, thinnest zone would otherwise add a scroll bar. */
-.live:not([data-large]) {
-  overflow-y: hidden;
+  overflow: hidden;
 }
 
 .live[data-large="today"] {
-  grid-template-rows: minmax(min-content, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 .live[data-large="proposed"] {
-  grid-template-rows: auto minmax(min-content, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .cockpit .resize {
@@ -26,6 +25,23 @@
   font-weight: 600;
 }
 
+.cockpit .full {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--ink);
+}
+
+.cockpit .full svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
 .pane.strip {
   background: var(--empty);
 }
@@ -34,6 +50,11 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   padding: 8px 18px 6px;
+}
+
+.pane:fullscreen {
+  background: var(--ground);
+  padding: 16px 24px;
 }
 
 .pane + .pane {
