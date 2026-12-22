@@ -91,9 +91,9 @@ export function Landing({ version }: { version: string }) {
               not in production.
             </h1>
             <p>
-              Loadbeam is an <strong>open-source</strong> outage simulator for
-              your whole infrastructure stack, across the network, compute and
-              storage layers. Kill a region, watch the failover, find the
+              Loadbeam is a <strong>source-available</strong> outage simulator
+              for your whole infrastructure stack, across the network, compute
+              and storage layers. Kill a region, watch the failover, find the
               bottleneck, and see what the fix costs.{" "}
               <strong className="free">Free forever.</strong>
             </p>

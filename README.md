@@ -11,11 +11,11 @@
 <p align="center">
   <a href="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
   <a href="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/prices.yml"><img src="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/prices.yml/badge.svg" alt="Monthly AWS price update status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/mrkandoth/sim.loadbeam?color=4c66c9" alt="Licence: Apache 2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-FSL--1.1--ALv2-4c66c9" alt="Licence: FSL-1.1-ALv2"></a>
   <a href="https://sim.loadbeam.io/app/"><img src="https://img.shields.io/badge/try_it-sim.loadbeam.io-e0284f" alt="Try it at sim.loadbeam.io"></a>
 </p>
 
-An open-source outage simulator for your whole infrastructure stack. Kill a
+A source-available outage simulator for your whole infrastructure stack. Kill a
 region, watch the failover, find the bottleneck, and see what the fix costs. It starts with the
 network layer (DNS and load balancers), then adds compute and storage.
 Everything runs in your browser: no backend, no accounts and no tracking.
@@ -56,5 +56,18 @@ Please open an issue with a link to the vendor's documentation.
 
 ## Licence
 
-[Apache-2.0](LICENSE). Product names belong to their owners. This project is not
-affiliated with any vendor it simulates.
+[Functional Source License, version 1.1, Apache 2.0 future licence](LICENSE)
+(FSL-1.1-ALv2). In plain words:
+
+- **You can** read, run and change it, use it at work to test your own systems,
+  teach with it, and share it with the licence attached.
+- **You cannot** sell it, or offer it or something substantially similar as a
+  commercial product or service.
+- **Two years after each release**, that release is also yours under Apache 2.0,
+  with no such limit.
+
+Releases up to and including the last one published before this change stay
+under Apache 2.0. The licence text decides; this summary is only a guide.
+
+Product names belong to their owners. This project is not affiliated with any
+vendor it simulates.
