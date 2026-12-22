@@ -769,3 +769,41 @@ test("adding regions and zones keeps the diagrams the same size", async ({
   expect((await flow.boundingBox())?.height).toBe(before?.height);
   await expect(page.locator("main .live")).toHaveCSS("overflow-y", "hidden");
 });
+
+test("Export stack shows the Proposed stack as Terraform, copies and downloads it", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Clipboard permissions are Chromium's.",
+  );
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const dialog = await finish(page);
+  await dialog.getByRole("button", { name: "Export stack" }).click();
+  const heading = page.getByRole("heading", { name: "Export stack" });
+  await expect(heading).toBeFocused();
+  const code = page.getByRole("region", { name: "The Terraform file" });
+  await expect(code).toContainText(
+    'resource "aws_globalaccelerator_accelerator"',
+  );
+  await expect(page.getByText("From your tuning")).toBeVisible();
+
+  await code.getByRole("button", { name: "Copy" }).click();
+  await expect(code.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    'source = "hashicorp/aws"',
+  );
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download loadbeam-proposed.tf" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("loadbeam-proposed.tf");
+
+  await page.getByRole("button", { name: "Back to Finish" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Finish this run" }),
+  ).toBeVisible();
+});

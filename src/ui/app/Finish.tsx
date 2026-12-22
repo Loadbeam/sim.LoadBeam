@@ -5,6 +5,7 @@ import { labelOf, listed, OWN } from "../../scenarios/own.ts";
 import { encodeLink, type Shared } from "../../scenarios/share.ts";
 import type { ReportInput } from "../report/report.ts";
 import { differences } from "./differences.ts";
+import { ExportStack } from "./ExportStack.tsx";
 import type { Results, Side } from "./use-results.ts";
 import { dollars } from "./words.ts";
 
@@ -42,6 +43,7 @@ async function download(input: ReportInput): Promise<void> {
 export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [said, setSaid] = useState("");
+  const [exporting, setExporting] = useState(false);
   useEffect(() => dialog.current?.showModal(), []);
 
   const link = linkTo(shared);
@@ -57,104 +59,121 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
   return (
     <dialog
       ref={dialog}
-      className="finish"
+      className={exporting ? "finish wide" : "finish"}
       aria-labelledby="finish-title"
       onClose={onClose}
     >
-      <h2 id="finish-title">Finish this run</h2>
-      <p>
-        Proposed meets the goal in {tested.length - missed.length} of{" "}
-        {tested.length} {tested.length === 1 ? "failure" : "failures"} tested.
-        It costs {dollars(bills.proposed.total)} a month
-        {more === 0
-          ? ", the same as Current."
-          : `, ${dollars(Math.abs(more))} ${more > 0 ? "more" : "less"} than Current at ${dollars(bills.today.total)}.`}
-      </p>
-      <h3>What to change</h3>
-      {changes.length === 0 ? (
-        <p>Nothing. Both stacks are the same.</p>
+      {exporting ? (
+        <ExportStack
+          shared={shared}
+          link={link}
+          onBack={() => setExporting(false)}
+        />
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Setting</th>
-              <th scope="col">Current</th>
-              <th scope="col">Proposed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {changes.map(({ label, today, proposed }) => (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                <td>{today}</td>
-                <td>{proposed}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <h3>What still misses the goal</h3>
-      <p>
-        {missed.length === 0
-          ? "Nothing."
-          : `${missed.map(labelOf).join(", ")}.`}
-      </p>
-      {untested.length > 0 && (
         <>
-          <h3>Not tested</h3>
-          <p>{untested.map(labelOf).join(", ")}.</p>
+          <h2 id="finish-title">Finish this run</h2>
+          <p>
+            Proposed meets the goal in {tested.length - missed.length} of{" "}
+            {tested.length} {tested.length === 1 ? "failure" : "failures"}{" "}
+            tested. It costs {dollars(bills.proposed.total)} a month
+            {more === 0
+              ? ", the same as Current."
+              : `, ${dollars(Math.abs(more))} ${more > 0 ? "more" : "less"} than Current at ${dollars(bills.today.total)}.`}
+          </p>
+          <h3>What to change</h3>
+          {changes.length === 0 ? (
+            <p>Nothing. Both stacks are the same.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Setting</th>
+                  <th scope="col">Current</th>
+                  <th scope="col">Proposed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {changes.map(({ label, today, proposed }) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    <td>{today}</td>
+                    <td>{proposed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <h3>What still misses the goal</h3>
+          <p>
+            {missed.length === 0
+              ? "Nothing."
+              : `${missed.map(labelOf).join(", ")}.`}
+          </p>
+          {untested.length > 0 && (
+            <>
+              <h3>Not tested</h3>
+              <p>{untested.map(labelOf).join(", ")}.</p>
+            </>
+          )}
+          <label className="share">
+            Link to this run
+            <input
+              readOnly
+              value={link}
+              onFocus={(event) => event.target.select()}
+            />
+          </label>
+          <div className="actions">
+            <button
+              type="button"
+              className="run"
+              onClick={() => {
+                setSaid("Preparing the report…");
+                download({
+                  shared,
+                  results,
+                  verdicts,
+                  bills,
+                  link,
+                  date: new Date(),
+                }).then(
+                  () => setSaid("Report downloaded."),
+                  () => setSaid("The report could not be made. Try again."),
+                );
+              }}
+            >
+              Download report
+            </button>
+            <button
+              type="button"
+              className="terraform"
+              onClick={() => setExporting(true)}
+            >
+              Export stack
+            </button>
+            <button
+              type="button"
+              className="second"
+              onClick={() => {
+                navigator.clipboard.writeText(link).then(
+                  () => setSaid("Link copied."),
+                  () => setSaid("Copy the link from the box above."),
+                );
+              }}
+            >
+              Copy link
+            </button>
+            <button
+              type="button"
+              className="link"
+              onClick={() => dialog.current?.close()}
+            >
+              Keep tuning
+            </button>
+          </div>
+          <p role="status">{said}</p>
         </>
       )}
-      <label className="share">
-        Link to this run
-        <input
-          readOnly
-          value={link}
-          onFocus={(event) => event.target.select()}
-        />
-      </label>
-      <div className="actions">
-        <button
-          type="button"
-          className="run"
-          onClick={() => {
-            setSaid("Preparing the report…");
-            download({
-              shared,
-              results,
-              verdicts,
-              bills,
-              link,
-              date: new Date(),
-            }).then(
-              () => setSaid("Report downloaded."),
-              () => setSaid("The report could not be made. Try again."),
-            );
-          }}
-        >
-          Download report
-        </button>
-        <button
-          type="button"
-          className="second"
-          onClick={() => {
-            navigator.clipboard.writeText(link).then(
-              () => setSaid("Link copied."),
-              () => setSaid("Copy the link from the box above."),
-            );
-          }}
-        >
-          Copy link
-        </button>
-        <button
-          type="button"
-          className="link"
-          onClick={() => dialog.current?.close()}
-        >
-          Keep tuning
-        </button>
-      </div>
-      <p role="status">{said}</p>
     </dialog>
   );
 }

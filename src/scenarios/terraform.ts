@@ -553,7 +553,8 @@ const ATTRIBUTE = /^(\s*)([A-Za-z_][\w-]*)\s*= (.*)$/;
 
 /**
  * Lines up the equals signs of attributes in a row, as terraform fmt does: a
- * row ends at a blank line, a comment line or a block.
+ * row ends at a blank line, a comment line, a block or a value that goes on
+ * over more lines, which terraform fmt leaves out of the row.
  */
 function aligned(lines: string[]): string[] {
   const result = [...lines];
@@ -564,10 +565,14 @@ function aligned(lines: string[]): string[] {
       start++;
       continue;
     }
+    if (spans(first[3] ?? "")) {
+      start++;
+      continue;
+    }
     let end = start;
     while (end + 1 < result.length) {
       const next = ATTRIBUTE.exec(result[end + 1] ?? "");
-      if (!next || next[1] !== first[1]) break;
+      if (!next || next[1] !== first[1] || spans(next[3] ?? "")) break;
       end++;
     }
     const rows = result
@@ -582,4 +587,16 @@ function aligned(lines: string[]): string[] {
     start = end + 1;
   }
   return result;
+}
+
+/** A value that opens more brackets than it closes goes on to later lines. */
+function spans(value: string): boolean {
+  let depth = 0;
+  for (const c of value
+    .replace(/"(?:[^"\\]|\\.)*"/g, '""')
+    .replace(/#.*/, "")) {
+    if ("{[(".includes(c)) depth++;
+    if ("}])".includes(c)) depth--;
+  }
+  return depth > 0;
 }
