@@ -29,7 +29,9 @@ import { Deck } from "./Deck.tsx";
 import { LAST } from "./draw-track.ts";
 import { FailurePanel } from "./FailurePanel.tsx";
 import { Finish } from "./Finish.tsx";
+import { Divider, FocusIcon, Rail, useWide } from "./Folding.tsx";
 import { LivePane } from "./LivePane.tsx";
+import { readLayout, saveLayout } from "./layout.ts";
 import { NumberField } from "./NumberField.tsx";
 import { Playback } from "./playback.ts";
 import { STACK_NAMES, StackPanel } from "./StackPanel.tsx";
@@ -98,6 +100,83 @@ export function App() {
   /** The stack that takes most of the room, or null for half each. */
   const [large, setLarge] = useState<Side | null>(null);
   const [playback] = useState(() => new Playback());
+  const [layout, setLayout] = useState(readLayout);
+  useEffect(() => saveLayout(layout), [layout]);
+  const wide = useWide();
+  /**
+   * Which panels Focus has open, and what was expanded before it; null outside
+   * Focus. Leaving puts the layout and Expand back as they were.
+   */
+  const [focus, setFocus] = useState<{
+    stacks: boolean;
+    failures: boolean;
+    before: Side | null;
+  } | null>(null);
+  const open = focus ?? layout;
+  /** A control that hides takes keyboard focus with it, so its partner gets it. */
+  const moveTo = useRef<string | null>(null);
+  useEffect(() => {
+    const label = moveTo.current;
+    moveTo.current = null;
+    if (label) {
+      document.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.focus();
+    }
+  });
+  const toggle = (panel: "stacks" | "failures") => {
+    const name = panel === "stacks" ? "Customers and stacks" : "Simulations";
+    moveTo.current = open[panel] ? `Show ${name}` : `Fold ${name}`;
+    if (focus) setFocus({ ...focus, [panel]: !focus[panel] });
+    else setLayout({ ...layout, [panel]: !layout[panel] });
+  };
+  const inFocus = useRef(false);
+  inFocus.current = focus !== null;
+  const enterFocus = () => {
+    setFocus({ stacks: false, failures: false, before: large });
+    moveTo.current = "Leave focus";
+    // Full screen is a bonus: Focus works in a window where it is refused.
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      document.documentElement
+        .requestFullscreen()
+        // Focus may have been left while the browser was still deciding.
+        .then(() => {
+          if (!inFocus.current) document.exitFullscreen().catch(() => {});
+        })
+        .catch(() => {});
+    }
+  };
+  const leaveFocus = () => {
+    if (!focus) return;
+    setLarge(focus.before);
+    setFocus(null);
+    moveTo.current = "Focus on the diagrams";
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  };
+  const leave = useRef(leaveFocus);
+  leave.current = leaveFocus;
+  const focusing = focus !== null;
+  useEffect(() => {
+    if (!focusing) return;
+    // The browser takes Escape to leave full screen; Focus goes with it.
+    const follow = () => {
+      if (!document.fullscreenElement) leave.current();
+    };
+    // Without full screen, Escape still leaves, unless it closes a menu first.
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector(":popover-open, dialog[open]")) return;
+      leave.current();
+    };
+    document.addEventListener("fullscreenchange", follow);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("fullscreenchange", follow);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [focusing]);
+  // Narrow screens show tabs, where Focus has no place.
+  useEffect(() => {
+    if (focusing && !wide) leave.current();
+  }, [focusing, wide]);
   const { plan, failure, ticked, ran, dragFrom } = state;
   const { attempts, current, panel, shown } = state;
   // A run stays on screen while the settings change, until the next one.
@@ -279,7 +358,7 @@ export function App() {
 
   return (
     <>
-      <header className="bar">
+      <header className="bar" hidden={focusing}>
         <a className="logo" href="/">
           {/* The run's own arcs turn beside it, so it waits for them. */}
           <Logo quiet={() => playback.playing} />
@@ -336,6 +415,16 @@ export function App() {
             Finish
           </button>
         )}
+        <button
+          type="button"
+          className="focus"
+          aria-label="Focus on the diagrams"
+          title="Fold both panels and go full screen. Escape leaves."
+          onClick={enterFocus}
+        >
+          <FocusIcon />
+          Focus
+        </button>
         <ThemeSwitch />
       </header>
       {notice && (
@@ -362,14 +451,45 @@ export function App() {
           </button>
         ))}
       </nav>
-      <main data-panel={panel}>
-        <StackPanel plan={plan} dispatch={dispatch} />
+      <main
+        data-panel={panel}
+        data-stacks={open.stacks ? undefined : "folded"}
+        data-failures={open.failures ? undefined : "folded"}
+      >
+        {!open.stacks && (
+          <Rail
+            edge="left"
+            name="Customers and stacks"
+            onOpen={() => toggle("stacks")}
+          />
+        )}
+        <StackPanel
+          plan={plan}
+          dispatch={dispatch}
+          onFold={() => toggle("stacks")}
+        />
         <section
           className="live"
           data-large={large ?? undefined}
           aria-label="Live traffic"
+          style={
+            wide && large === null
+              ? {
+                  gridTemplateRows: `minmax(0, ${layout.split}fr) 1px minmax(0, ${1 - layout.split}fr)`,
+                }
+              : undefined
+          }
         >
-          {SIDES.map((side) => (
+          {SIDES.flatMap((side, i) => [
+            ...(i === 1 && wide && large === null
+              ? [
+                  <Divider
+                    key="divider"
+                    split={layout.split}
+                    onSplit={(split) => setLayout({ ...layout, split })}
+                  />,
+                ]
+              : []),
             <LivePane
               key={side}
               name={STACK_NAMES[side]}
@@ -410,8 +530,8 @@ export function App() {
                   dispatch={dispatch}
                 />
               )}
-            </LivePane>
-          ))}
+            </LivePane>,
+          ])}
         </section>
         <FailurePanel
           selected={playing}
@@ -437,7 +557,27 @@ export function App() {
           pricesFrom={AWS_PRICES.checkedOn}
           playback={playback}
           dispatch={dispatch}
+          onFold={() => toggle("failures")}
         />
+        {!open.failures && (
+          <Rail
+            edge="right"
+            name="Simulations"
+            onOpen={() => toggle("failures")}
+          >
+            {shown !== null && (
+              <span className="quiet" role="status">
+                {done.length} of{" "}
+                {
+                  listed(plan.own).filter(
+                    (id) => ticked.includes(id) || done.includes(id),
+                  ).length
+                }{" "}
+                done
+              </span>
+            )}
+          </Rail>
+        )}
       </main>
       <Deck
         ran={ran}
@@ -463,6 +603,7 @@ export function App() {
         playback={playback}
         onRun={onRun}
         dispatch={dispatch}
+        onLeaveFocus={focusing ? leaveFocus : null}
       />
       {finishing && (
         <Finish

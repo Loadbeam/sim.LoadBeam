@@ -1,0 +1,193 @@
+/*
+ * Folding panels, Focus and the divider are for screens wide enough to show
+ * all three panels. Narrower screens show one panel at a time as tabs.
+ */
+.rail,
+.cockpit .fold,
+.cockpit .focus {
+  display: none;
+}
+
+.cockpit .fold {
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ink);
+}
+
+.cockpit .fold svg,
+.cockpit .focus svg,
+.cockpit .leave svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.rail {
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  padding-top: 10px;
+  background: var(--empty);
+}
+
+.rail.left {
+  border-right: 1px solid var(--line);
+}
+
+.rail.right {
+  border-left: 1px solid var(--line);
+}
+
+.rail .name {
+  font-weight: 600;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.rail.left .name {
+  rotate: 180deg;
+}
+
+.rail .quiet {
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.cockpit .focus {
+  gap: 7px;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+.bar[hidden] {
+  display: none;
+}
+
+/* A line you can grab anywhere along, with a handle to find it by. */
+.divider {
+  position: relative;
+  z-index: 2;
+  background: var(--line);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.divider::before {
+  position: absolute;
+  inset: -6px 0;
+  content: "";
+}
+
+.divider .grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 20px;
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--ground) 0 0) center calc(50% - 3px) / 20px 2px
+    no-repeat,
+    linear-gradient(var(--ground) 0 0) center calc(50% + 3px) / 20px 2px
+    no-repeat,
+    var(--ink);
+  translate: -50% -50%;
+}
+
+.divider:focus-visible {
+  outline: 0;
+}
+
+.divider:focus-visible .grip {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.deck.slim {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.deck.slim > div {
+  padding-block: 6px;
+}
+
+.deck.slim .transport {
+  flex-wrap: nowrap;
+}
+
+.deck.slim .scale {
+  white-space: nowrap;
+}
+
+.deck.slim .clock {
+  flex-basis: auto;
+  margin-left: 6px;
+  font-size: 1.2rem;
+}
+
+.deck.slim .transport p:not(.scale),
+.deck.slim .log {
+  display: none;
+}
+
+.deck.slim .timeline canvas {
+  height: 64px;
+}
+
+.deck.slim .finding {
+  min-height: 0;
+  margin: 2px 0 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cockpit .leave button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+@media (width >= 1120px) {
+  .cockpit .fold {
+    display: grid;
+  }
+
+  .cockpit .focus {
+    display: flex;
+  }
+
+  .rail {
+    display: flex;
+  }
+
+  .cockpit main[data-stacks="folded"] {
+    grid-template-columns: 44px minmax(0, 1fr) 316px;
+  }
+
+  .cockpit main[data-failures="folded"] {
+    grid-template-columns: 318px minmax(0, 1fr) 44px;
+  }
+
+  .cockpit main[data-stacks="folded"][data-failures="folded"] {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+
+  main[data-stacks="folded"] > .stacks,
+  main[data-failures="folded"] > .failures {
+    display: none;
+  }
+}

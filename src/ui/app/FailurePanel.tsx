@@ -5,6 +5,7 @@ import type { Fix } from "../../scenarios/fixes.ts";
 import { labelOf, OWN } from "../../scenarios/own.ts";
 import type { RegionId } from "../../scenarios/places.ts";
 import { change, changeFor, type Setup } from "../../scenarios/setup.ts";
+import { FoldButton } from "./Folding.tsx";
 import { display, field } from "./fields.ts";
 import { Mark, Progress } from "./Mark.tsx";
 import type { Playback } from "./playback.ts";
@@ -23,6 +24,7 @@ interface Props {
   ticked: string[];
   /** The failures this run has finished, whose results may show. */
   done: string[];
+  onFold: () => void;
   ran: boolean;
   /** Whether the settings have changed since that run. */
   stale: boolean;
@@ -53,14 +55,17 @@ export function FailurePanel(props: Props) {
   }, [selected]);
   return (
     <section className="failures" aria-label="Simulations">
-      <h2>
-        Simulations
-        {ran && (
-          <small>
-            {done.length} of {inRun.length} done
-          </small>
-        )}
-      </h2>
+      <div className="head">
+        <h2>
+          Simulations
+          {ran && (
+            <small>
+              {done.length} of {inRun.length} done
+            </small>
+          )}
+        </h2>
+        <FoldButton edge="right" name="Simulations" onFold={props.onFold} />
+      </div>
       <p className="quiet">
         {stale
           ? "From the last run. Press Run to test the new settings."

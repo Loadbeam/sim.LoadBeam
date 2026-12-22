@@ -304,6 +304,16 @@ Everything happens on one screen that never scrolls as a page:
 | Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
 | Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
 
+**Room for the diagrams.** Where the three panels fit side by side, each side
+panel folds into a narrow rail with its name and a button to open it again. The
+Simulations rail shows how far a run has got. The browser remembers which panels
+are folded. Focus folds both, hides the top, shrinks the bottom to one row with
+run, pause, skip, speed, the clock, the timeline and the finding, and asks for full
+screen. Escape or Leave focus puts everything back as it was. A handle between
+Today and Proposed gives one more height, from a fifth to four fifths, by drag or
+arrow keys. A double click shares the height equally again, and the browser
+remembers it too.
+
 **Start.** An example is loaded and traffic is already drawn. Each stack changes
 only when its own settings do. One button copies Today to Proposed, so users enter
 only what they would change, and differences are highlighted. A stack can also come from an example or pasted Terraform. The
@@ -357,8 +367,9 @@ built-in simulation.
    Starting takes 60 s, and then the target has to pass its health checks.
    Terminated targets stay gone. Targets shorter than 24 px have no name and no
    menu, and then clicking anywhere on a zone opens the menu of the zone.
-8. Either stack expands to take most of the height. The other one shrinks to a strip
-   that still shows its name, size and state.
+8. Either stack expands to take most of the height, in Focus too. The other one
+   shrinks to a strip that still shows its name, size and state. Showing both again
+   brings back the height the handle gave each.
 
 **Finish.** A summary lists what to change, what still misses, and the monthly
 cost of both stacks. It copies a share link and downloads a report.
@@ -385,6 +396,9 @@ Rules for drawing:
   Dots run from the client to the target, and there are more of them when there are
   more requests. Above 14,000 requests a second each one stands for more.
 - Each target shows its load, or why it is not serving.
+- Each zone shows how many of its targets are serving, in smaller type when the
+  zone is squeezed. Where zones are too thin for a line each, their region shows
+  the total.
 - Only components in the traffic path are drawn in it. Global Accelerator is;
   Route 53 is not, because it only answers lookups.
 - Failure is the only loud colour. Failure reasons also differ by pattern and
@@ -395,6 +409,7 @@ Rules for drawing:
 - No metric tiles, gauges, tours or decorative animation.
 
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
+There are no rails, Focus or handle: the tabs already show one panel at a time.
 
 **Accessibility:** WCAG 2.2 AA, full keyboard use, no meaning carried by colour
 alone, a table for every chart in the cockpit. In the report, words beside each

@@ -10,6 +10,7 @@ import {
 import { EXAMPLES } from "../../scenarios/examples.ts";
 import { REGION_IDS, type RegionId, zonesIn } from "../../scenarios/places.ts";
 import type { Load, RegionSetup, Setup, Share } from "../../scenarios/setup.ts";
+import { FoldButton } from "./Folding.tsx";
 import { type Field, field, rangeOf, SECTIONS } from "./fields.ts";
 import { NumberField } from "./NumberField.tsx";
 import type { Action, Plan } from "./state.ts";
@@ -21,25 +22,32 @@ interface Props {
   dispatch: Dispatch<Action>;
 }
 
-export function StackPanel({ plan, dispatch }: Props) {
+export function StackPanel({
+  plan,
+  dispatch,
+  onFold,
+}: Props & { onFold: () => void }) {
   return (
     <section className="stacks" aria-label="Stacks">
-      <label className="start">
-        Example
-        <select
-          value=""
-          onChange={(event) =>
-            dispatch({ do: "example", id: event.target.value })
-          }
-        >
-          <option value="">Load…</option>
-          {EXAMPLES.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="start">
+        <label>
+          Example
+          <select
+            value=""
+            onChange={(event) =>
+              dispatch({ do: "example", id: event.target.value })
+            }
+          >
+            <option value="">Load…</option>
+            {EXAMPLES.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <FoldButton edge="left" name="Customers and stacks" onFold={onFold} />
+      </div>
       <Customers load={plan.load} dispatch={dispatch} />
       <table>
         <thead>

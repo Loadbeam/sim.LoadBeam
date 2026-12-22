@@ -8,16 +8,24 @@
   border-left: 1px solid var(--line);
 }
 
-.failures > h2,
+.failures > .head,
 .failures > p {
   margin: 0;
   padding-inline: 16px;
 }
 
+.failures > .head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
 .failures h2 {
   display: flex;
+  flex: 1;
   align-items: baseline;
   justify-content: space-between;
+  margin: 0;
 }
 
 .failures small {
