@@ -231,7 +231,7 @@ function handmade(own: Own): Done[] {
   return [...base, ...breaks, ...hits, ...shifts].sort((a, b) => a.at - b.at);
 }
 
-const NAMES = { today: "Today", proposed: "Proposed" };
+const NAMES = { today: "Current", proposed: "Proposed" };
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The same in one line. A target belongs to one stack, so that is named. */

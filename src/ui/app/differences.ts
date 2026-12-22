@@ -46,7 +46,7 @@ export function describeChange(before: Plan, after: Plan): string {
   // The same change to both stacks is named once.
   const today = changed("today")
     .filter((text) => !proposed.includes(text))
-    .map((text) => `Today: ${text}`);
+    .map((text) => `Current: ${text}`);
   const stacks = [...proposed, ...today];
   const example = EXAMPLES.find(
     (one) =>

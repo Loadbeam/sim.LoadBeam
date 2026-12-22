@@ -243,7 +243,7 @@ function Costs({ bills, pricesFrom }: Pick<Props, "bills" | "pricesFrom">) {
         <thead>
           <tr>
             <td />
-            <th scope="col">Today</th>
+            <th scope="col">Current</th>
             <th scope="col">Proposed</th>
           </tr>
         </thead>

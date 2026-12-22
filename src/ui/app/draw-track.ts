@@ -14,7 +14,7 @@ const AXIS = 22;
 const LANE_GAP = 8;
 
 export interface Track {
-  /** Today, then Proposed. Null hides a lane's result. */
+  /** Current, then Proposed. Null hides a lane's result. */
   lanes: { name: string; result: Result | null }[];
   /** Proposed before the last change. */
   ghost: Result | null;

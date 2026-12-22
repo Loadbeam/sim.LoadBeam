@@ -213,7 +213,7 @@ test("each stack changes alone, and what differs is marked", async ({
 }) => {
   await open(page);
   await show(page, "Stacks");
-  const today = page.getByLabel("Check interval, Today");
+  const today = page.getByLabel("Check interval, Current");
   const proposed = page.getByLabel("Check interval, Proposed");
   await today.fill("20");
   await today.press("Enter");
@@ -638,7 +638,7 @@ test("a bigger instance type serves more, in that stack only", async ({
   await expect(serves("Proposed")).toHaveValue("220");
   await type.selectOption({ label: "m7g.xlarge" });
   await expect(serves("Proposed")).toHaveValue("440");
-  await expect(serves("Today")).toHaveValue("220");
+  await expect(serves("Current")).toHaveValue("220");
 });
 
 test("a fresh page tests every built-in simulation, and Custom runs alone", async ({
@@ -667,11 +667,11 @@ test("auto scaling adds targets in one stack, and the events say so", async ({
   await page.getByLabel("Test all 7").uncheck();
   await page.getByLabel("Traffic doubles").check();
   await show(page, "Stacks");
-  const today = page.getByLabel("Most per zone, Today");
+  const today = page.getByLabel("Most per zone, Current");
   await expect(today).toHaveCount(0);
   await page.getByLabel("Auto scaling, Proposed").selectOption({ label: "On" });
   await expect(page.getByLabel("Most per zone, Proposed")).toHaveValue("8");
-  // Today has no group, so it has nothing to set.
+  // Current has no group, so it has nothing to set.
   await expect(today).toHaveCount(0);
   await show(page, "Live");
   await rerun(page);
@@ -760,9 +760,9 @@ test("adding regions and zones keeps the diagrams the same size", async ({
   await open(page);
   const flow = page.locator(".pane .flow").first();
   const before = await flow.boundingBox();
-  await page.getByLabel("Add a region, Today").selectOption("us-east-2");
-  await page.getByLabel("Add a region, Today").selectOption("ca-central-1");
-  const zones = page.getByLabel("Zones in us-east-1, Today");
+  await page.getByLabel("Add a region, Current").selectOption("us-east-2");
+  await page.getByLabel("Add a region, Current").selectOption("ca-central-1");
+  const zones = page.getByLabel("Zones in us-east-1, Current");
   await zones.fill("6");
   await zones.press("Enter");
   await expect(zones).toHaveValue("6");

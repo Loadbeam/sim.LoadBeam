@@ -115,7 +115,7 @@ test("leaving Focus also undoes an Expand made in it", async ({ page }) => {
     page.getByRole("button", { name: "Expand Proposed" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Expand Today" }),
+    page.getByRole("button", { name: "Expand Current" }),
   ).toBeVisible();
 });
 
@@ -211,15 +211,15 @@ test("the divider gives one stack more height, by key, and resets on a double cl
 }) => {
   await page.goto("/app/");
   const divider = page.getByRole("separator", {
-    name: "Resize Today and Proposed",
+    name: "Resize Current and Proposed",
   });
   await expect(divider).toHaveAttribute("aria-valuenow", "50");
-  const even = await height(page, "Today");
+  const even = await height(page, "Current");
   await divider.focus();
   await divider.press("ArrowDown");
   await divider.press("ArrowDown");
   await expect(divider).toHaveAttribute("aria-valuenow", "60");
-  expect(await height(page, "Today")).toBeGreaterThan(even + 20);
+  expect(await height(page, "Current")).toBeGreaterThan(even + 20);
   await divider.press("End");
   await expect(divider).toHaveAttribute("aria-valuenow", "80");
 
@@ -238,7 +238,7 @@ test("the divider gives one stack more height, by key, and resets on a double cl
 test("the divider can be dragged", async ({ page }) => {
   await page.goto("/app/");
   const divider = page.getByRole("separator", {
-    name: "Resize Today and Proposed",
+    name: "Resize Current and Proposed",
   });
   const box = await divider.boundingBox();
   if (!box) throw new Error("No divider");

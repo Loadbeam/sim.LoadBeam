@@ -15,7 +15,8 @@ import { type Field, field, rangeOf, SECTIONS } from "./fields.ts";
 import { NumberField } from "./NumberField.tsx";
 import type { Action, Plan } from "./state.ts";
 
-export const STACK_NAMES = { today: "Today", proposed: "Proposed" } as const;
+// The key stays "today", as share links already made name it that way.
+export const STACK_NAMES = { today: "Current", proposed: "Proposed" } as const;
 
 interface Props {
   plan: Plan;
@@ -54,7 +55,7 @@ export function StackPanel({
           <thead>
             <tr>
               <td />
-              <th scope="col">Today</th>
+              <th scope="col">Current</th>
               <th scope="col">Proposed</th>
             </tr>
           </thead>
@@ -91,9 +92,9 @@ export function StackPanel({
         <button
           type="button"
           className="link"
-          onClick={() => dispatch({ do: "copyToday" })}
+          onClick={() => dispatch({ do: "copyCurrent" })}
         >
-          Make Proposed the same as Today
+          Make Proposed the same as Current
         </button>
       </div>
     </section>
