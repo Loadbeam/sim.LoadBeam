@@ -769,16 +769,3 @@ test("adding regions and zones keeps the diagrams the same size", async ({
   expect((await flow.boundingBox())?.height).toBe(before?.height);
   await expect(page.locator("main .live")).toHaveCSS("overflow-y", "hidden");
 });
-
-test("a diagram can go full screen, and back", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page);
-  await page.getByRole("button", { name: "Full screen, Proposed" }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.fullscreenElement !== null))
-    .toBe(true);
-  await page.getByRole("button", { name: "Leave full screen" }).click();
-  await expect
-    .poll(() => page.evaluate(() => document.fullscreenElement === null))
-    .toBe(true);
-});

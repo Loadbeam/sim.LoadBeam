@@ -1,6 +1,5 @@
 /*
- * Diagrams fit their panes and never scroll: Expand or Full screen gives one
- * more room. Overflow is hidden for a break's label on the lowest, thinnest
+ * Diagrams fit their panes and never scroll: Expand gives one more room. Overflow is hidden for a break's label on the lowest, thinnest
  * zone, which would otherwise add a scroll bar.
  */
 .live {
@@ -25,23 +24,6 @@
   font-weight: 600;
 }
 
-.cockpit .full {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 2px solid var(--ink);
-}
-
-.cockpit .full svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-}
-
 .pane.strip {
   background: var(--empty);
 }
@@ -50,11 +32,6 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   padding: 8px 18px 6px;
-}
-
-.pane:fullscreen {
-  background: var(--ground);
-  padding: 16px 24px;
 }
 
 .pane + .pane {

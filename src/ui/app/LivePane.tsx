@@ -175,17 +175,6 @@ export function LivePane(props: Props) {
     };
   }, [playback, name]);
 
-  const pane = useRef<HTMLDivElement>(null);
-  const [full, setFull] = useState(false);
-  useEffect(() => {
-    const follow = () =>
-      setFull(
-        document.fullscreenElement === pane.current && pane.current !== null,
-      );
-    document.addEventListener("fullscreenchange", follow);
-    return () => document.removeEventListener("fullscreenchange", follow);
-  }, []);
-
   // Every render can bring a new result or setting.
   useEffect(() => {
     outdated.current = true;
@@ -193,34 +182,11 @@ export function LivePane(props: Props) {
   });
 
   return (
-    <div ref={pane} className={`pane ${size}`}>
+    <div className={`pane ${size}`}>
       <header>
         <h2>{name}</h2>
         <span className="summary quiet">{summary}</span>
         <span ref={status} className="status" />
-        {size !== "strip" && document.fullscreenEnabled && (
-          <button
-            type="button"
-            className="full"
-            aria-label={full ? "Leave full screen" : `Full screen, ${name}`}
-            title={full ? "Leave full screen" : "Full screen"}
-            onClick={() =>
-              full
-                ? void document.exitFullscreen()
-                : void pane.current?.requestFullscreen()
-            }
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path
-                d={
-                  full
-                    ? "M6 1v5H1M10 1v5h5M6 15v-5H1M10 15v-5h5"
-                    : "M1 6V1h5M15 6V1h-5M1 10v5h5M15 10v5h-5"
-                }
-              />
-            </svg>
-          </button>
-        )}
         <button type="button" className="resize" onClick={props.onResize}>
           {size === "large" ? "Show both" : "Expand"}
           <span className="hidden">
