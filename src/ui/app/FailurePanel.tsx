@@ -70,7 +70,7 @@ export function FailurePanel(props: Props) {
         <p className="quiet intro">
           {stale
             ? "From the last run. Press Run to test the new settings."
-            : "Tick what to test. They run one after another. To break things yourself, tick Custom, which runs alone, and click a target, zone or region in the diagram."}
+            : "Select what to test. They run one after another. To break things yourself, select Custom, which runs alone, and click a target, zone or region in the diagram."}
         </p>
         <label className="tick all">
           <input
@@ -130,7 +130,7 @@ export function FailurePanel(props: Props) {
                   {id === OWN && (
                     <p className="state quiet">
                       {props.broken ||
-                        "Nothing broken yet. Tick it, then click the diagram, before or during a run."}
+                        "Nothing broken yet. Select it, then click the diagram, before or during a run."}
                     </p>
                   )}
                   {waiting && (
