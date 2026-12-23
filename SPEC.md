@@ -387,13 +387,12 @@ the tuned TTL. Global Accelerator's name is an output, and with an ACM
 certificate a Route 53 record points the domain at it. Every value the simulator
 models is written out, as Terraform's defaults differ from AWS's. An ALB with
 targets in one zone gets a second subnet in another zone, for the ALB alone, as
-AWS needs two. A value the file cannot hold is refused with the reason, and the
-report says so in place of the file. Security groups, listener rules and tags
+AWS needs two. A value the file cannot hold is refused with the reason. Security groups, listener rules and tags
 are left to the user.
 
 **Report.** One HTML file that works offline, fits a phone and prints one topic to a
-page, with no outside files and one script: the copy button of its Terraform
-section, allowed by its hash. It looks like the cockpit: the chosen
+page, with no scripts and no outside files. It holds no Terraform: that is
+Export stack's. It looks like the cockpit: the chosen
 failure opens it, both topologies show moving traffic with a way to pause it, and
 the changes read as a diff. It holds the goal and traffic, every failure tested with both outage
 plots, both configurations with the changes marked, and each line of both bills
