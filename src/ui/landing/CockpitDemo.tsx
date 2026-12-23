@@ -54,7 +54,7 @@ const STEPS = [
   ],
   [
     "Run",
-    "Tick the outages to test. Each hits both stacks at peak load, one after another.",
+    "Select the outages to test. Each hits both stacks at peak load, one after another.",
   ],
   [
     "Tune",

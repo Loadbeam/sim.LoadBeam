@@ -150,7 +150,7 @@ export function Targets(props: Props) {
               aria-disabled={isOff}
               aria-haspopup="true"
               aria-expanded={i === open?.button}
-              aria-label={`${capital(name)}, ${how}${plan}${locked ? ". Tick Custom to change it" : ". Actions"}`}
+              aria-label={`${capital(name)}, ${how}${plan}${locked ? ". Select Custom to change it" : ". Actions"}`}
               onClick={() => !isOff && setOpen({ button: i })}
             />
           );

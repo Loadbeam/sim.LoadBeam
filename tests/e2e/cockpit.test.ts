@@ -496,7 +496,7 @@ test("ticked failures run one after another and fill in as they end", async ({
   await show(page, "Simulations");
   const main = page.getByLabel("Lose a region", { exact: true });
   await main.uncheck();
-  await expect(page.locator(".finding")).toContainText("Tick at least one");
+  await expect(page.locator(".finding")).toContainText("Select at least one");
   await main.check();
   await page.getByLabel("One target crashes").check();
   await page.getByLabel("Traffic doubles").check();

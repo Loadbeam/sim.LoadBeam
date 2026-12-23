@@ -112,7 +112,7 @@ export function Breaks(props: Props) {
   });
   const later = live ? "" : " in the next run";
   const locked = !(live ? can.now : can.next);
-  const why = locked ? ". Tick Custom to change it" : "";
+  const why = locked ? ". Select Custom to change it" : "";
 
   const buttons = places.map(({ region, zone }, i) => {
     const name = placeName(region, zone);

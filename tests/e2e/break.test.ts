@@ -156,7 +156,7 @@ test("the report says what was broken, and when", async ({ page }) => {
 test("the diagram changes nothing until Custom is ticked", async ({ page }) => {
   await page.goto("/app/");
   const zone = zoneOf(page, "Current", "us-east-1b");
-  await expect(zone).toHaveAccessibleName(/Tick Custom to change it/);
+  await expect(zone).toHaveAccessibleName(/Select Custom to change it/);
   await expect(zone).toHaveAttribute("aria-disabled", "true");
   await zone.click({ force: true });
   await expect(page.locator(".deeds:popover-open")).toHaveCount(0);
@@ -186,7 +186,7 @@ test("reset clears the run and what broke, and ticks every built-in again", asyn
   await expect(count).toHaveValue("7");
   await panel(page, "Live");
   await expect(zoneOf(page, "Current", "us-east-1b")).toHaveAccessibleName(
-    /running\. Tick Custom/,
+    /running\. Select Custom/,
   );
 });
 

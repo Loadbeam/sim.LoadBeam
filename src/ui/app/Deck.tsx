@@ -105,7 +105,7 @@ export function Deck(props: Props) {
         )}
         <button
           type="button"
-          aria-label="Reset: clear what ran, what is ticked and what was broken"
+          aria-label="Reset: clear what ran, what is selected and what was broken"
           title="Reset"
           onClick={() => {
             playback.reset();
@@ -215,7 +215,7 @@ function Finding(props: Props) {
   const { ran, finished, stale, results, verdicts, goal } = props;
   const label = `${props.label}${props.progress}`;
   const { playing, running } = props.playback;
-  if (props.nothing) return "Tick at least one simulation, then press Run.";
+  if (props.nothing) return "Select at least one simulation, then press Run.";
   if (stale) {
     return "This is still the last run. Press Run to see what your changes do.";
   }
