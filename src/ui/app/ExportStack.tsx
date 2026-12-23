@@ -180,7 +180,12 @@ export function ExportStack({ shared, link, onBack }: Props) {
 
       {exported && (
         <div className="split">
-          <div className="about">
+          {/* It scrolls on its own, so keyboards must be able to reach it. */}
+          <section
+            className="about"
+            tabIndex={0}
+            aria-label="What to fill in, and what the file holds"
+          >
             <section>
               <h3>You fill in</h3>
               <p>
@@ -224,7 +229,7 @@ export function ExportStack({ shared, link, onBack }: Props) {
               Security groups, listener rules and tags are yours to add. Run{" "}
               <code>terraform plan</code> and read it before you apply.
             </p>
-          </div>
+          </section>
 
           <div className="code">
             <div className="file">
