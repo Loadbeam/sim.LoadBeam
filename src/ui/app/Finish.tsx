@@ -58,6 +58,7 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
   useEffect(() => dialog.current?.showModal(), []);
 
   const link = linkTo(shared);
+  const named = (id: string) => labelOf(id, shared.counts);
   const changes = differences(shared);
   const tested = listed(shared.own).filter((id) => shared.tests.includes(id));
   const missed = tested.filter((id) => !verdicts.proposed[id]?.met);
@@ -121,12 +122,12 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
           <p>
             {missed.length === 0
               ? "Nothing."
-              : `${missed.map(labelOf).join(", ")}.`}
+              : `${missed.map(named).join(", ")}.`}
           </p>
           {untested.length > 0 && (
             <>
               <h3>Not tested</h3>
-              <p>{untested.map(labelOf).join(", ")}.</p>
+              <p>{untested.map(named).join(", ")}.</p>
             </>
           )}
           <label className="share">

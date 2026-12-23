@@ -9,7 +9,14 @@ import type {
   Stack,
   ZoneLoss,
 } from "../../src/engine/types.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
+import {
+  capNote,
+  cappedIn,
+  FAILURES,
+  nameOf,
+  ONE,
+} from "../../src/scenarios/failures.ts";
+import { failuresFor } from "../../src/scenarios/own.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
 import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
 import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
@@ -371,20 +378,20 @@ test.each(
     FAILURES.map((preset) => [preset.label, name, preset, on] as const),
   ),
 )("%s runs on %s", (_label, _name, preset, on) => {
-  const result = simulate(scenario({ failures: [preset.build(on)] }), on);
+  const result = simulate(scenario({ failures: preset.build(on) }), on);
   expect(result.requests).toBeGreaterThan(0);
   expect(sum(Object.values(result.failedByReason))).toBe(result.failed);
 });
 
 // Six of ten, three in each zone, rather than one zone and a bit.
-test("most targets fail in every zone alike", () => {
-  const preset = FAILURES.find(({ id }) => id === "most");
-  expect(preset?.build(stack())).toMatchObject({
-    targets: [0, 5, 1, 6, 2, 7],
-  });
+test("crashing targets spread across zones before emptying one", () => {
+  const preset = FAILURES.find(({ id }) => id === "target");
+  expect(preset?.build(stack(), 6)).toMatchObject([
+    { targets: [0, 5, 1, 6, 2, 7] },
+  ]);
 });
 
-test("Lose a region takes down the chosen region, where a stack runs", () => {
+test("Lose a region takes down each stack's main region first", () => {
   const preset = FAILURES.find(({ id }) => id === "region");
   const two = stack(
     {},
@@ -392,14 +399,70 @@ test("Lose a region takes down the chosen region, where a stack runs", () => {
       regions: [region("us-east-1", 1), region("us-west-2", 1)],
     },
   );
-  expect(preset?.build(two)).toMatchObject({ kind: "regionLoss", region: 0 });
-  expect(preset?.build(two, "us-west-2")).toMatchObject({
-    kind: "regionLoss",
-    region: 1,
-  });
-  // A stack that does not run there carries on.
-  expect(preset?.build(two, "eu-west-1")).toMatchObject({
-    kind: "surge",
-    factor: 1,
-  });
+  expect(preset?.build(two)).toMatchObject([{ kind: "regionLoss", region: 0 }]);
+});
+
+test("a count names the failure, one or many", () => {
+  expect(nameOf("target", ONE)).toBe("1 target crashes");
+  expect(nameOf("slow", { ...ONE, slow: 3 })).toBe("3 targets slow down");
+  expect(nameOf("zone", { ...ONE, zone: 2 })).toBe("Lose 2 zones");
+  expect(nameOf("region", { ...ONE, region: 2 })).toBe("Lose 2 regions");
+  expect(nameOf("surge", { ...ONE, target: 5 })).toBe("Traffic doubles");
+});
+
+test("zones go in order: the main region's first, then the next region's", () => {
+  const two = stack({}, { regions: TWO_REGIONS });
+  const preset = FAILURES.find(({ id }) => id === "zone");
+  expect(preset?.build(two, 3)).toMatchObject([
+    { kind: "zoneLoss", region: 0, zone: 0 },
+    { kind: "zoneLoss", region: 0, zone: 1 },
+    { kind: "zoneLoss", region: 1, zone: 0 },
+  ]);
+});
+
+test("losing every region is a full outage, and more than that changes nothing", () => {
+  const two = stack({}, { global: ROUTE53_DEFAULTS, regions: TWO_REGIONS });
+  const preset = FAILURES.find(({ id }) => id === "region");
+  const all = preset?.build(two, 2) ?? [];
+  expect(all).toMatchObject([
+    { kind: "regionLoss", region: 0 },
+    { kind: "regionLoss", region: 1 },
+  ]);
+  expect(preset?.build(two, 5)).toEqual(all);
+  const result = simulate(scenario({ failures: all }), two);
+  expect(result.timeToRecovery).toBeNull();
+});
+
+test("a count larger than a stack breaks all it has, and says so", () => {
+  const small = stack({}, { regions: [region("us-east-1", 2, 2)] });
+  const big = stack({}, { regions: TWO_REGIONS });
+  expect(cappedIn(small, "target")).toBe(4);
+  expect(cappedIn(big, "zone")).toBe(4);
+  const preset = FAILURES.find(({ id }) => id === "target");
+  expect(preset?.build(small, 9)).toMatchObject([{ targets: [0, 2, 1, 3] }]);
+  const stacks = [
+    { name: "Current", stack: small },
+    { name: "Proposed", stack: big },
+  ];
+  expect(capNote("target", { ...ONE, target: 9 }, stacks)).toBe(
+    "Current has 4 targets: all 4 crash.",
+  );
+  expect(capNote("zone", { ...ONE, zone: 3 }, stacks)).toBe(
+    "Current has 2 zones: it loses both, a full outage.",
+  );
+  expect(capNote("region", { ...ONE, region: 2 }, stacks)).toBe(
+    "Current has 1 region: it loses it, a full outage.",
+  );
+  expect(capNote("region", ONE, stacks)).toBe("");
+  expect(capNote("surge", { ...ONE, region: 9 }, stacks)).toBe("");
+});
+
+test("only the chosen failure takes its count", () => {
+  const counts = { target: 3, slow: 2, zone: 2, region: 2 };
+  const on = stack();
+  expect(failuresFor("slow", null, on, counts)).toMatchObject([
+    { kind: "slow", targets: [0, 5] },
+  ]);
+  expect(failuresFor("certificate", null, on, counts)).toHaveLength(1);
+  expect(failuresFor("zone", null, on, counts)).toHaveLength(2);
 });

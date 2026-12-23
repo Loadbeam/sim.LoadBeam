@@ -1,5 +1,14 @@
 import type { Failure, Stack } from "../engine/types.ts";
-import { FAILS_AT, FAILURES, SLOWDOWN } from "./failures.ts";
+import {
+  COUNTED,
+  type Counted,
+  type Counts,
+  FAILS_AT,
+  FAILURES,
+  nameOf,
+  ONE,
+  SLOWDOWN,
+} from "./failures.ts";
 import { ZONE_LETTERS } from "./places.ts";
 import {
   type Condition,
@@ -47,6 +56,8 @@ export interface Shift {
 export interface Own {
   /** A listed failure that was already playing when the first click came. */
   base: string | null;
+  /** How many targets the base breaks, when more than one. */
+  count?: number;
   /** Zones and regions, in the order they went down. */
   breaks: Break[];
   /** What was done to single targets, in order. */
@@ -193,7 +204,7 @@ export function targetsOf(
     zones.flatMap(({ targets }, zone) =>
       Array.from({ length: targets }, (_, target) => {
         const place = { region, zone, target };
-        const first = firstOf(own.base, stack, index++);
+        const first = firstOf(own, stack, index++);
         const hits = own.hits.filter(
           (hit) => hit.side === side && samePlace(hit, place),
         );
@@ -216,18 +227,29 @@ export function targetsOf(
 }
 
 /** What a listed failure does to a target before anything is clicked. */
-function firstOf(base: string | null, stack: Stack, index: number): Machine {
-  const failure = base === null ? null : build(base, stack);
-  if (failure?.kind !== "crash" && failure?.kind !== "slow") return "ok";
+function firstOf(own: Own, stack: Stack, index: number): Machine {
+  const failure = baseOf(own, stack);
+  if (failure === null) return "ok";
   if (!failure.targets.includes(index)) return "ok";
   return failure.kind === "crash" ? "crashed" : "slow";
 }
 
-function build(id: string, stack: Stack, lost?: string | null): Failure {
+function build(id: string, stack: Stack, count = 1): Failure[] {
   const preset = FAILURES.find((one) => one.id === id);
   if (!preset) throw new Error(`Unknown failure "${id}".`);
-  return preset.build(stack, lost);
+  return preset.build(stack, count);
 }
+
+/** The listed failure Custom starts from, at the count it had then. */
+const baseOf = (own: Own, stack: Stack) =>
+  own.base === null ? null : single(build(own.base, stack, own.count));
+
+/** A crash or a slowdown, the only failures Custom starts from. */
+const single = (failures: Failure[]) =>
+  failures.length === 1 &&
+  (failures[0]?.kind === "crash" || failures[0]?.kind === "slow")
+    ? failures[0]
+    : null;
 
 /**
  * Makes something wrong with a place at a moment, or makes it right with null.
@@ -362,10 +384,12 @@ export function failuresFor(
   id: string,
   own: Own | null,
   stack: Stack,
-  /** The region "Lose a region" takes down, or null for the main one. */
-  chosen: string | null = null,
+  counts: Counts = ONE,
 ): Failure[] {
-  if (id !== OWN) return [build(id, stack, chosen)];
+  if (id !== OWN) {
+    const count = COUNTED.includes(id as Counted) ? counts[id as Counted] : 1;
+    return build(id, stack, count);
+  }
   // Nothing broken yet: traffic as usual, so clicks during the run show alone.
   if (!own) return [{ kind: "surge", factor: 1, at: FAILS_AT }];
   const breaks = own.breaks.filter((one) => runsIn(stack, one));
@@ -415,32 +439,27 @@ export function failuresFor(
       ...when(one),
     }),
   );
-  const base = own.base === null ? null : build(own.base, stack);
-  const single = base?.kind === "crash" || base?.kind === "slow";
+  const underneath = own.base === null ? [] : build(own.base, stack, own.count);
+  const one = single(underneath);
   // What happens to single targets, from the list and by hand, is one story.
   const places = own.hits.flatMap((hit) => {
     const [index] = indexesOf(stack, hit).slice(hit.target);
     return index === undefined ? [] : [{ index, hit }];
   });
   const touched = new Set([
-    ...(single ? base.targets : []),
+    ...(one ? one.targets : []),
     ...places.map(({ index }) => index),
   ]);
   const targets = [...touched].flatMap((index) =>
     failuresOf(
       index,
-      firstOf(own.base, stack, index),
+      firstOf(own, stack, index),
       places.filter((one) => one.index === index).map(({ hit }) => hit),
       breaks.filter((one) => reached(one).includes(index)),
       SLOWDOWN,
     ),
   );
-  const all = [
-    ...(base && !single ? [base] : []),
-    ...targets,
-    ...lost,
-    ...shifts,
-  ];
+  const all = [...(one ? [] : underneath), ...targets, ...lost, ...shifts];
   // Nothing happens to a stack that runs elsewhere. A surge to the same traffic
   // marks the moment, so it is measured like any other run.
   return all.length > 0 ? all : [{ kind: "surge", factor: 1, at: FAILS_AT }];
@@ -475,8 +494,8 @@ export const runsIn = (stack: Stack, one: Break): boolean =>
 export const playsAs = (id: string, own: Own | null): string =>
   id === OWN ? (own?.base ?? "") : id;
 
-export const labelOf = (id: string): string =>
-  id === OWN ? "Custom" : (FAILURES.find((one) => one.id === id)?.label ?? "");
+export const labelOf = (id: string, counts: Counts = ONE): string =>
+  id === OWN ? "Custom" : nameOf(id, counts);
 
 /** Every failure there is, in the order they play. Custom is always last. */
 export const listed = (_own?: Own | null): string[] => [

@@ -1,5 +1,6 @@
 import { type Dispatch, useEffect, useRef } from "react";
 import type { Setup } from "../../scenarios/setup.ts";
+import { besideOpener } from "./beside.ts";
 import { display, type Field, rangeOf, tuning } from "./fields.ts";
 import { Control } from "./StackPanel.tsx";
 import type { Action } from "./state.ts";
@@ -102,7 +103,12 @@ function Help({ field: one }: { field: Field }) {
       >
         ?
       </button>
-      <div id={id} popover="auto" className="help">
+      <div
+        id={id}
+        popover="auto"
+        className="help"
+        onBeforeToggle={besideOpener}
+      >
         <strong>{one.label}</strong>
         <p>{one.help}</p>
         {one.docs && (

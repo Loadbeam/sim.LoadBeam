@@ -2,9 +2,9 @@ import { expect, test } from "vitest";
 import { ENGINE_VERSION } from "../../src/engine/version.ts";
 import { COUNTRY_IDS } from "../../src/scenarios/countries.ts";
 import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
+import { FAILURES, MOST_COUNT, ONE } from "../../src/scenarios/failures.ts";
 import { changes } from "../../src/scenarios/fixes.ts";
-import { MOST_BREAKS, OWN } from "../../src/scenarios/own.ts";
+import { MOST_BREAKS, NOTHING, OWN } from "../../src/scenarios/own.ts";
 import { REGION_IDS, type RegionId } from "../../src/scenarios/places.ts";
 import { buildStack, change, changeFor } from "../../src/scenarios/setup.ts";
 import {
@@ -28,7 +28,7 @@ const shared = (change: Partial<Shared> = {}): Shared => {
     goal,
     own: null,
     load: DEFAULT_LOAD,
-    lost: null,
+    counts: ONE,
     ...change,
   };
 };
@@ -37,6 +37,11 @@ const { today } = shared();
 const { regions: _, ...flat } = today;
 const linkOf = (value: unknown) =>
   `#v1.${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
+/** A link from before counts, which is when Most targets fail existed. */
+const beforeCounts = (change: object) => {
+  const { counts: _, ...old } = full(change);
+  return old;
+};
 const full = (change: object = {}) => ({
   engine: ENGINE_VERSION,
   ...shared(),
@@ -45,8 +50,14 @@ const full = (change: object = {}) => ({
 });
 
 test("a link gives back exactly what went in", () => {
-  for (const { today, proposed, failure } of EXAMPLES) {
-    const given = shared({ today, proposed, failure, tests: [failure] });
+  for (const { today, proposed, failure, counts } of EXAMPLES) {
+    const given = shared({
+      today,
+      proposed,
+      failure,
+      tests: [failure],
+      counts: { ...ONE, ...counts },
+    });
     expect(decodeLink(encodeLink(given))).toEqual({
       ...given,
       engine: ENGINE_VERSION,
@@ -75,7 +86,42 @@ test("a setup reached through any suggested fix can be shared", () => {
 test("a link from before failures could be chosen had tested them all", () => {
   const { tests, ...old } = full();
   expect(tests).toEqual(["region"]);
-  expect(decodeLink(linkOf(old))?.tests).toHaveLength(7);
+  expect(decodeLink(linkOf(old))?.tests).toHaveLength(6);
+});
+
+test("a link from before counts keeps one of each", () => {
+  const { counts: _, ...old } = full();
+  expect(decodeLink(linkOf(old))?.counts).toEqual(ONE);
+});
+
+test("a link can lose every region, and no more than the count allows", () => {
+  const counts = { target: 40, slow: 2, zone: 9, region: 17 };
+  expect(decodeLink(linkOf(full({ counts })))?.counts).toEqual(counts);
+  const over = { ...counts, region: MOST_COUNT + 1 };
+  expect(() => decodeLink(linkOf(full({ counts: over })))).toThrow(BadLink);
+});
+
+// Most targets fail was 60% of the main region's targets, now a crash count.
+test("an old Most targets fail link opens as that many crashing targets", () => {
+  const { today: setup } = full();
+  const opened = decodeLink(
+    linkOf(
+      beforeCounts({
+        failure: "most",
+        tests: ["most", "target", "zone"],
+        own: { base: "most", breaks: [] },
+      }),
+    ),
+  );
+  const zones = setup.regions[0]?.zones ?? 0;
+  expect(opened?.failure).toBe("target");
+  expect(opened?.tests).toEqual(["target", "zone"]);
+  expect(opened?.own?.base).toBe("target");
+  expect(opened?.counts.target).toBe(
+    Math.ceil(zones * setup.targetsPerZone * 0.6),
+  );
+  // The results it was shared with came from an engine without counts.
+  expect(opened?.engine).toBeLessThan(ENGINE_VERSION);
 });
 
 test("a link from before auto scaling opens without it", () => {
@@ -413,12 +459,12 @@ test.each<[string, unknown, string]>([
   ).toThrow(message);
 });
 
-test("a link carries the region to lose", () => {
-  const opened = decodeLink(encodeLink(shared({ lost: "us-west-2" })));
-  expect(opened?.lost).toBe("us-west-2");
-  const { lost, ...old } = full();
-  expect(lost).toBeNull();
-  expect(decodeLink(linkOf(old))?.lost).toBeNull();
+// Custom loses any region now, so the choice went.
+test("a link that chose a region to lose opens, saying results may differ", () => {
+  expect(decodeLink(linkOf(full({ lost: null })))?.engine).toBe(ENGINE_VERSION);
+  const chose = decodeLink(linkOf(full({ lost: "us-west-2" })));
+  expect(chose).not.toHaveProperty("lost");
+  expect(chose?.engine).toBeLessThan(ENGINE_VERSION);
 });
 
 test.each<[string, unknown]>([
@@ -446,4 +492,36 @@ test("rejects a setup with both kinds of region, or a strange region to lose", (
   expect(() => decodeLink(linkOf(full({ lost: 3 })))).toThrow(
     "the link.lost must be one of",
   );
+});
+
+test("an old Custom run on Most targets fail keeps as many crashing", () => {
+  const { today: setup } = full();
+  const opened = decodeLink(
+    linkOf(
+      beforeCounts({
+        failure: OWN,
+        tests: [OWN],
+        own: { base: "most", breaks: [] },
+      }),
+    ),
+  );
+  const zones = setup.regions[0]?.zones ?? 0;
+  expect(opened?.own).toMatchObject({
+    base: "target",
+    count: Math.ceil(zones * setup.targetsPerZone * 0.6),
+  });
+  const shared = { ...full(), own: { ...NOTHING, base: "target", count: 4 } };
+  expect(decodeLink(encodeLink(shared))?.own?.count).toBe(4);
+});
+
+test("an old link is not ours when it has counts too, or a test twice", () => {
+  const both = full({ failure: "most", tests: ["most"] });
+  expect(() => decodeLink(linkOf(both))).toThrow(BadLink);
+  const { counts: _, ...old } = full({ failure: "most" });
+  expect(() => decodeLink(linkOf({ ...old, tests: ["most", "most"] }))).toThrow(
+    BadLink,
+  );
+  expect(() =>
+    decodeLink(linkOf(full({ own: { base: null, breaks: [], count: 3 } }))),
+  ).toThrow(BadLink);
 });

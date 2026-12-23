@@ -455,12 +455,18 @@ test("behind Global Accelerator, the load balancer's DNS failover plays no part"
       dns_failover: { count: "off" as const, percentage: 100 },
     },
   };
-  for (const id of ["most", "zone"]) {
+  for (const [id, count] of [
+    ["target", 6],
+    ["zone", 1],
+  ] as const) {
     const preset = FAILURES.find((one) => one.id === id);
     if (!preset) throw new Error("missing failure");
     const run = (stack: typeof base) =>
       simulate(
-        { ...buildScenario(DEFAULT_LOAD), failures: [preset.build(stack)] },
+        {
+          ...buildScenario(DEFAULT_LOAD),
+          failures: preset.build(stack, count),
+        },
         stack,
         60_000,
       );
@@ -478,7 +484,7 @@ test("behind Global Accelerator, a lost zone is told as the load balancer's, not
   if (!setup || !zone) throw new Error("missing example");
   const stack = buildStack(setup);
   const result = simulate(
-    { ...buildScenario(DEFAULT_LOAD), failures: [zone.build(stack)] },
+    { ...buildScenario(DEFAULT_LOAD), failures: zone.build(stack) },
     stack,
     60_000,
   );

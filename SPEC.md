@@ -43,7 +43,7 @@ An engineer who has never seen the site can, without reading docs:
 | Global routing | Route 53, AWS Global Accelerator |
 | Regional load balancers | AWS ALB, AWS NLB |
 | Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default |
-| Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, a region is lost (each stack's main one, or one the visitor picks), traffic doubles, an imported certificate expires |
+| Failures | Targets crash, targets slow down, zones are lost, regions are lost (each with a count, from one up to all the larger stack has), traffic doubles, an imported certificate expires. Lost regions start with each stack's main one; any other region is lost in Custom |
 | Regions | Any of the 34 commercial AWS regions, 1 to 4 per stack, each with its own number of zones up to what AWS has there. The first is the main region. Route 53 failover routing only with exactly two; latency routing and Global Accelerator with two to four |
 | Main view | One-screen cockpit comparing two stacks, Current and Proposed |
 | Export | The Proposed stack, as tuned, as one Terraform file for the AWS provider |
@@ -232,14 +232,14 @@ more of both, so neither list may be hard-coded.
 
 ### 4.3 Speed
 
-Run must not keep anyone waiting, and one change means up to 14 runs: seven
+Run must not keep anyone waiting, and one change means up to 12 runs: six
 failures on two stacks. So they start as soon as something changes, and stay
 hidden until Run is pressed (section 5).
 
 - **While dragging,** only the selected failure on the changed stack reruns, with
   fewer sampled requests. Before the first run, the diagram follows within 100 ms.
 - **On release,** every ticked failure reruns at full size, selected one first. The
-  results of all seven are ready within 4 s on the CI runner.
+  results of all six are ready within 4 s on the CI runner.
 - **A newer change cancels older work.** Results never arrive out of order.
 - The unchanged stack is never rerun.
 
@@ -249,10 +249,22 @@ Maximum 4 regions, 6 zones per region, 60 targets, 20 client groups, 20 simulate
 minutes. In the interface each region uses at most as many zones as AWS lists for
 it. The engine rejects anything larger with a specific message.
 
-**Lose a region.** By default each stack loses its own main region. The visitor
-can pick any region either stack runs in instead: a stack that runs there loses
-it, and one that does not carries on. The choice is part of the plan and the
-share link, and is forgotten when no stack runs there any more.
+**Counts.** Four failures take a count, from 1 up to all that the larger stack
+has: targets that crash, targets that slow down, zones and regions to lose. Both
+stacks get the same count. Targets go main region first, one from each zone in
+turn, so a few spread across zones before they empty one. Zones go in order, the
+main region's first, then the next region's. Regions go in the stack's order.
+A count larger than a stack breaks all it has, and a sentence under the failure
+says so, before the run and in the report: "Current has 1 region: it loses it, a
+full outage." Losing every zone or region is allowed. A different number in each
+stack is what Custom is for. Custom started from a crash or a slowdown keeps the
+count it had then. The counts are part of the plan and the share link, and come
+down when a stack shrinks below them. On a stack of groups (below), a count of
+targets rounds to whole groups, at least one.
+
+**Lose 1 region.** Each stack loses its own main region. To lose another one,
+the visitor clicks it in Custom. Links from when another region could be chosen
+open with the main region, and say that their results may differ.
 
 **Large fleets.** The interface accepts up to 10,000 targets in a stack,
 counting what auto scaling may add. When a stack has more than fits in 60, each
@@ -463,19 +475,22 @@ Examples fill in both stacks and select a failure. Each one teaches one thing.
 
 | Example | Current | Proposed | Failure | Shows |
 |---|---|---|---|---|
-| First visit | One region | Two regions, Global Accelerator | Lose a region | What a second region buys |
-| DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose a region | DNS caching delays recovery |
-| Most targets down | ALB, defaults | ALB, routing and DNS failover at 50% | Most targets fail | Using dead targets trades errors for spread |
-| Slow target | ALB, round robin | ALB, least outstanding | One target slows down | Algorithm choice under a slow host |
+| First visit | One region | Two regions, Global Accelerator | Lose 1 region | What a second region buys |
+| DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose 1 region | DNS caching delays recovery |
+| Most targets down | ALB, defaults | ALB, routing and DNS failover at 50% | 6 of 10 targets crash | Using dead targets trades errors for spread |
+| Slow target | ALB, round robin | ALB, least outstanding | 1 target slows down | Algorithm choice under a slow host |
 
 ### 5.2 Share links
 
-Both stacks, customers, goal, the failures tested and the one on screen live in the URL fragment as `#v1.<payload>`, so it is never sent
+Both stacks, customers, goal, the failures tested with their counts and the one on screen live in the URL fragment as `#v1.<payload>`, so it is never sent
 to the server. Links are untrusted input: maximum 8 KB, room for a split across every country, parsed against a strict
 schema, range-checked, unknown fields rejected, never rendered as HTML. An
 invalid link shows what is wrong and loads the default scenario. A link from
 before countries opens with each old place mapped to the nearest country, and
-says that its results may differ.
+says that its results may differ. A link from before counts, when "Most targets
+fail" was a failure, opens with targets crashing instead, as many as it took:
+60% of the current stack's main-region targets, rounded up. It says that its
+results may differ.
 
 Links record the engine version. When it differs, the UI says results may vary.
 
@@ -605,6 +620,12 @@ HAProxy and Envoy are not scheduled, and can be added when users ask.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
 do, so more of v0.4 is likely to be approximated.
+
+**Parked for v0.2.** Four ALB and Auto Scaling settings that AWS documents but
+v0.1 does not offer: the weighted random algorithm with automatic target weights
+(anomaly mitigation), a tunable healthy threshold count (v0.1 uses the default,
+5), slow start, and the Auto Scaling health check grace period (v0.1 uses 300 s,
+the console default).
 
 ## Sources
 

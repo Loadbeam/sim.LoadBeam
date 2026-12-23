@@ -1,4 +1,5 @@
 import { EXAMPLES } from "../../scenarios/examples.ts";
+import { COUNTED, nameOf } from "../../scenarios/failures.ts";
 import { placeName, targetName } from "../../scenarios/own.ts";
 import type { Setup } from "../../scenarios/setup.ts";
 import { display, field, SECTIONS } from "./fields.ts";
@@ -65,9 +66,9 @@ export function describeChange(before: Plan, after: Plan): string {
     ...(equal(before.own, after.own) ? [] : broke),
     ...(equal(before.load, after.load) ? [] : ["New traffic"]),
     ...(before.goal.recovery === recovery ? [] : [`Goal ${recovery} s`]),
-    ...(before.lost === after.lost
-      ? []
-      : [`Lose ${after.lost ?? "each main region"}`]),
+    ...COUNTED.filter(
+      (id) => (before.counts?.[id] ?? 1) !== (after.counts?.[id] ?? 1),
+    ).map((id) => nameOf(id, after.counts)),
     ...(before.goal.availability === availability
       ? []
       : [`Availability ${Number((availability * 100).toFixed(3))}%`]),

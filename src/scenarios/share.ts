@@ -4,7 +4,13 @@ import { LIMITS } from "../engine/validate.ts";
 import { ENGINE_VERSION } from "../engine/version.ts";
 import { AWS_PRICES } from "../vendors/aws-prices.ts";
 import { COUNTRY_IDS, type CountryId, OLD_LOCATIONS } from "./countries.ts";
-import { FAILS_AT, FAILURES } from "./failures.ts";
+import {
+  type Counts,
+  FAILS_AT,
+  FAILURES,
+  MOST_COUNT,
+  ONE,
+} from "./failures.ts";
 import {
   type Break,
   FAULTS,
@@ -38,8 +44,8 @@ export interface Shared {
   failure: string;
   /** The failures that were tested. */
   tests: string[];
-  /** The region "Lose a region" takes down, or null for each main region. */
-  lost: RegionId | null;
+  /** How many targets, zones or regions each counted failure breaks. */
+  counts: Counts;
 }
 
 export interface Opened extends Shared {
@@ -399,6 +405,9 @@ const own: Reader<Own | null> = (value, name) => {
             id,
             label,
           ),
+    // Only more than one is written, and only with a base to count.
+    count: (count, label) =>
+      count === undefined ? undefined : number(2, MOST_COUNT)(count, label),
     breaks: (list, label) => upTo(MOST_BREAKS, broken)(list, label),
     // Links made before single targets could be clicked do not have it.
     hits: (list, label) =>
@@ -420,7 +429,9 @@ const own: Reader<Own | null> = (value, name) => {
             samePlace(before, one),
         ),
   );
+  if (read.count === undefined) delete read.count;
   return isPossible(read) &&
+    (read.count === undefined || read.base !== null) &&
     inOrder &&
     clicks <= MOST_BREAKS &&
     (read.base !== null || clicks > 0)
@@ -451,12 +462,70 @@ const opened = object<Opened>({
   own,
   failure: one(...IDS, OWN),
   tests,
-  // Links from before the choice lost each stack's main region.
-  lost: since(
-    (value, name) => (value === null ? null : one(...REGION_IDS)(value, name)),
-    null,
+  // Links from before the counts broke one of each.
+  counts: since(
+    object<Counts>({
+      target: number(1, MOST_COUNT),
+      slow: number(1, MOST_COUNT),
+      zone: number(1, MOST_COUNT),
+      region: number(1, MOST_COUNT),
+    }),
+    ONE,
   ),
 });
+
+/**
+ * Links once chose the region "Lose a region" took down. The choice went, as
+ * Custom can lose any region. Takes it out of an old link, before it is
+ * checked, and says whether one was chosen.
+ */
+function fromLost(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || !("lost" in value)) {
+    return false;
+  }
+  const { lost } = value as { lost: unknown };
+  if (lost !== null) one(...REGION_IDS)(lost, "the link.lost");
+  delete (value as { lost?: unknown }).lost;
+  return lost !== null;
+}
+
+/**
+ * Most targets fail became a count of crashing targets. Changes an old link's
+ * mentions of it in place, before it is checked, and says whether it had any,
+ * and whether Custom started from it.
+ */
+function fromMost(value: unknown): { found: boolean; base: boolean } {
+  const none = { found: false, base: false };
+  if (typeof value !== "object" || value === null) return none;
+  const old = value as {
+    failure?: unknown;
+    tests?: unknown;
+    own?: unknown;
+    counts?: unknown;
+  };
+  // Counts came with the end of Most targets fail. A link with both is not ours.
+  if (old.counts !== undefined) return none;
+  let found = false;
+  if (old.failure === "most") {
+    old.failure = "target";
+    found = true;
+  }
+  // A test listed twice is left for the check to refuse.
+  if (
+    Array.isArray(old.tests) &&
+    old.tests.includes("most") &&
+    new Set(old.tests).size === old.tests.length
+  ) {
+    old.tests = [
+      ...new Set(old.tests.map((id) => (id === "most" ? "target" : id))),
+    ];
+    found = true;
+  }
+  const own = old.own as { base?: unknown } | null | undefined;
+  const base = typeof own === "object" && own !== null && own.base === "most";
+  if (base) own.base = "target";
+  return { found: found || base, base };
+}
 
 /**
  * Reads the part of an address after the #. Returns null when there is none, and
@@ -481,7 +550,25 @@ export function decodeLink(hash: string): Opened | null {
   } catch {
     throw new BadLink("This link is damaged. Part of it may be missing.");
   }
+  const chosen = fromLost(value);
+  const most = fromMost(value);
   const read = opened(value, "the link");
+  if (most.found) {
+    // Most targets fail took 60% of each stack's main region. One count for
+    // both can only match Current's, so the link counts as older.
+    const [main] = read.today.regions;
+    const target = Math.ceil(
+      (main?.zones ?? 1) * read.today.targetsPerZone * 0.6,
+    );
+    read.counts = { ...read.counts, target };
+    if (most.base && read.own && target > 1) {
+      read.own = { ...read.own, count: target };
+    }
+    read.engine = Math.min(read.engine, ENGINE_VERSION - 1);
+  }
+  // Each stack now loses its own main region, so a region chosen to lose
+  // gives another result.
+  if (chosen) read.engine = Math.min(read.engine, ENGINE_VERSION - 1);
   // Before countries, places had other points, so the same engine can give a
   // different result. Saying the link is older shows the note that says so.
   const load = (value as { load?: object }).load;

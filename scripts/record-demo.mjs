@@ -81,9 +81,9 @@ async function record(theme) {
   const run = page.getByRole("button", { name: "Run", exact: true });
 
   await page.waitForTimeout(BEAT);
-  await tap(page.getByLabel("Test all 7"), "Untick Test all", 1);
+  await tap(page.getByLabel("Test all 6"), "Clear Test all", 1);
   await tap(
-    page.getByLabel("Lose a region"),
+    page.getByLabel("Lose 1 region"),
     "Pick an outage: lose a region",
     1,
   );

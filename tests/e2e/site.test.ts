@@ -367,8 +367,8 @@ test("the landing page leads to the simulator, and shows its numbers", async ({
       .getByRole("button", { name })
       .click();
   if (phone) await panel("Simulations");
-  await page.getByLabel("Test all 7").uncheck();
-  await page.getByLabel("Lose a region").check();
+  await page.getByLabel("Test all 6").uncheck();
+  await page.getByLabel("Lose 1 region").check();
   if (phone) await panel("Live");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();

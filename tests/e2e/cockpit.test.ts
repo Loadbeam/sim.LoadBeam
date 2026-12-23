@@ -20,8 +20,8 @@ async function show(page: Page, panel: "Stacks" | "Live" | "Simulations") {
 async function open(page: Page) {
   await page.goto("/app/");
   await show(page, "Simulations");
-  await page.getByLabel("Test all 7").uncheck();
-  await page.getByLabel("Lose a region").check();
+  await page.getByLabel("Test all 6").uncheck();
+  await page.getByLabel("Lose 1 region").check();
   await show(page, "Live");
 }
 
@@ -56,7 +56,7 @@ test("a first run explains itself, without errors or requests", async ({
   );
   await show(page, "Simulations");
   const failure = page.getByRole("button", {
-    name: /^Watch Lose a region/,
+    name: /^Watch Lose 1 region/,
   });
   await expect(failure).toContainText("Did not recover");
   await expect(failure).toContainText("Goal missed.");
@@ -318,7 +318,7 @@ test("23: the downloaded report is complete and loads nothing", async ({
   });
   await report.setContent(await readFile(await file.path(), "utf8"));
   await expect(
-    report.getByRole("heading", { name: "Lose a region" }).first(),
+    report.getByRole("heading", { name: "Lose 1 region" }).first(),
   ).toBeVisible();
   await expect(report.getByText(total?.[0] ?? "missing").first()).toBeVisible();
   const overflow = await report.evaluate(
@@ -393,7 +393,7 @@ test("Finish still works after many changes", async ({ page }) => {
     await expect(finishing).toBeEnabled({ timeout: 15_000 });
     await show(page, "Stacks");
   };
-  // Three times ten stacks, seven failures each, is more than is remembered.
+  // Three times ten stacks, six failures each, is more than is remembered.
   for (const failures of [3, 4, 5]) {
     await set("Failures to remove", failures);
     for (let targets = 6; targets < 16; targets++) {
@@ -494,28 +494,28 @@ test("ticked failures run one after another and fill in as they end", async ({
 }) => {
   await open(page);
   await show(page, "Simulations");
-  const main = page.getByLabel("Lose a region", { exact: true });
+  const main = page.getByLabel("Lose 1 region", { exact: true });
   await main.uncheck();
   await expect(page.locator(".finding")).toContainText("Select at least one");
   await main.check();
-  await page.getByLabel("One target crashes").check();
+  await page.getByLabel("1 target crashes").check();
   await page.getByLabel("Traffic doubles").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   const finding = page.locator(".finding");
   const skip = page.getByRole("button", { name: "Skip to the result" });
   const scores = page.locator(".score");
   await show(page, "Simulations");
-  await expect(finding).toContainText("One target crashes, 1 of 3, is running");
+  await expect(finding).toContainText("1 target crashes, 1 of 3, is running");
   await expect(page.getByText("Waiting", { exact: true })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
-  await expect(finding).toContainText("Lose a region, 2 of 3");
+  await expect(finding).toContainText("Lose 1 region, 2 of 3");
   await expect(scores).toHaveCount(2);
 
   // Looking back at the first one waits at its end. Run carries on with the rest.
   const time = page.getByRole("slider", { name: "Time since the failure" });
   const now = async () => Number(await time.getAttribute("aria-valuenow"));
-  await page.getByRole("button", { name: /^Watch One target crashes/ }).click();
+  await page.getByRole("button", { name: /^Watch 1 target crashes/ }).click();
   await expect(finding).toContainText("Proposed recovers in");
   await expect.poll(now).toBeGreaterThan(20);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
@@ -525,7 +525,7 @@ test("ticked failures run one after another and fill in as they end", async ({
   expect(await now()).toBeGreaterThanOrEqual(paused);
   await skip.click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(finding).toContainText("Lose a region, 2 of 3");
+  await expect(finding).toContainText("Lose 1 region, 2 of 3");
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
   await expect(finding).toContainText("Traffic doubles, 3 of 3");
@@ -536,7 +536,10 @@ test("ticked failures run one after another and fill in as they end", async ({
   if (!isPhone(page)) {
     const row = await page.locator(".failures .now").boundingBox();
     const costs = await page.locator(".costs").boundingBox();
-    expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThan(costs?.y ?? 0);
+    // The list ends where the costs start, give or take part of a pixel.
+    expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThan(
+      (costs?.y ?? 0) + 1,
+    );
   }
   await expect(page.locator(".attempts li")).toHaveCount(1);
   await expect(page.locator(".attempts")).toContainText("2 of 3");
@@ -544,9 +547,7 @@ test("ticked failures run one after another and fill in as they end", async ({
   await page.getByRole("button", { name: "Finish" }).click();
   const dialog = page.getByRole("dialog", { name: "Finish this run" });
   await expect(dialog).toContainText("in 2 of 3 failures tested");
-  await expect(dialog).toContainText(
-    "One target slows down, Most targets fail",
-  );
+  await expect(dialog).toContainText("1 target slows down, Lose 1 zone");
 });
 
 test("with reduced motion every ticked failure shows its result at once", async ({
@@ -555,11 +556,11 @@ test("with reduced motion every ticked failure shows its result at once", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await show(page, "Simulations");
-  await page.getByLabel("Test all 7").check();
+  await page.getByLabel("Test all 6").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await show(page, "Simulations");
-  await expect(page.locator(".score")).toHaveCount(14, { timeout: 20_000 });
-  await expect(page.locator(".attempts")).toContainText("2 of 7");
+  await expect(page.locator(".score")).toHaveCount(12, { timeout: 20_000 });
+  await expect(page.locator(".attempts")).toContainText("2 of 6");
 });
 
 test("a lone result plays again when it is chosen", async ({ page }) => {
@@ -567,7 +568,7 @@ test("a lone result plays again when it is chosen", async ({ page }) => {
   await show(page, "Simulations");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   await expect(time).toHaveAttribute("aria-valuetext", "+600s");
-  await page.getByRole("button", { name: /^Watch Lose a region/ }).click();
+  await page.getByRole("button", { name: /^Watch Lose 1 region/ }).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect
     .poll(async () => Number(await time.getAttribute("aria-valuenow")))
@@ -579,7 +580,7 @@ test("dragging to the end finishes one failure, not all of them", async ({
 }) => {
   await open(page);
   await show(page, "Simulations");
-  await page.getByLabel("Test all 7").check();
+  await page.getByLabel("Test all 6").check();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await show(page, "Simulations");
   // Every answer is in by now, so the next failure could start at once.
@@ -598,7 +599,7 @@ test("dragging to the end finishes one failure, not all of them", async ({
   }
   await page.mouse.up();
   await expect(page.locator(".score")).toHaveCount(2);
-  await expect(page.locator(".finding")).toContainText("2 of 7");
+  await expect(page.locator(".finding")).toContainText("2 of 6");
 });
 
 test("no result shows for a moment as one failure follows another", async ({
@@ -646,7 +647,7 @@ test("a fresh page tests every built-in simulation, and Custom runs alone", asyn
 }) => {
   await page.goto("/app/");
   await show(page, "Simulations");
-  const all = page.getByLabel("Test all 7");
+  const all = page.getByLabel("Test all 6");
   await expect(all).toBeChecked();
   const custom = page.getByRole("checkbox", { name: "Custom", exact: true });
   await expect(custom).not.toBeChecked();
@@ -656,7 +657,7 @@ test("a fresh page tests every built-in simulation, and Custom runs alone", asyn
   await page.getByLabel("Traffic doubles").check();
   await expect(custom).not.toBeChecked();
   await all.check();
-  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(8);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(7);
 });
 
 test("auto scaling adds targets in one stack, and the events say so", async ({
@@ -664,7 +665,7 @@ test("auto scaling adds targets in one stack, and the events say so", async ({
 }) => {
   await page.goto("/app/");
   await show(page, "Simulations");
-  await page.getByLabel("Test all 7").uncheck();
+  await page.getByLabel("Test all 6").uncheck();
   await page.getByLabel("Traffic doubles").check();
   await show(page, "Stacks");
   const today = page.getByLabel("Most per zone, Current");
@@ -722,7 +723,7 @@ test("customers come from countries, worldwide or in your own split", async ({
   await expect(customers.locator(".sum")).toHaveText("100%");
 });
 
-test("each region has its own zones, and Lose a region picks which", async ({
+test("each region has its own zones, and a count follows the regions", async ({
   page,
 }) => {
   await open(page);
@@ -743,14 +744,18 @@ test("each region has its own zones, and Lose a region picks which", async ({
     page.getByLabel("Entry point, Proposed").locator("option"),
   ).not.toContainText(["Route 53 failover"]);
   await show(page, "Simulations");
-  await page.getByLabel("Region to lose").selectOption("ca-central-1");
+  const more = page.getByRole("button", { name: "Lose one more region" });
+  await more.click();
+  await more.click();
+  await expect(page.getByLabel("Lose 3 regions")).toBeVisible();
   await show(page, "Stacks");
   await page
     .getByRole("button", { name: "Remove ca-central-1, Proposed" })
     .click();
   await expect(page.getByLabel("Add a region, Proposed")).toBeFocused();
+  // No stack has three regions now, so the count comes down with them.
   await show(page, "Simulations");
-  await expect(page.getByLabel("Region to lose")).toHaveValue("");
+  await expect(page.getByLabel("Lose 2 regions")).toBeVisible();
 });
 
 test("adding regions and zones keeps the diagrams the same size", async ({
@@ -820,4 +825,31 @@ test("Export stack shows the Proposed stack as Terraform, copies and downloads i
   await expect(
     page.getByRole("button", { name: "Export stack" }),
   ).toBeFocused();
+});
+
+test("each count goes from one up to all the larger stack has", async ({
+  page,
+}) => {
+  await open(page);
+  await show(page, "Simulations");
+  const fewer = page.getByRole("button", { name: "Lose one region fewer" });
+  const more = page.getByRole("button", { name: "Lose one more region" });
+  await expect(fewer).toBeDisabled();
+  await more.click();
+  await expect(page.getByLabel("Lose 2 regions")).toBeChecked();
+  await expect(more).toBeDisabled();
+  await expect(page.locator(".failures")).toContainText(
+    "Current has 1 region: it loses it, a full outage.",
+  );
+  await page.getByRole("button", { name: "One more target crashes" }).click();
+  await page.getByRole("button", { name: "One more target crashes" }).click();
+  await expect(page.getByLabel("3 targets crash")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "One fewer target crashes" }),
+  ).toBeEnabled();
+  const { violations } = await new AxeBuilder({ page })
+    .include(".failures")
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations).toEqual([]);
 });

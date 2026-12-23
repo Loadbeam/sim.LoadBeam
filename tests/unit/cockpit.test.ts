@@ -9,7 +9,6 @@ import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { Playback } from "../../src/ui/app/playback.ts";
 import {
   INITIAL,
-  openedState,
   ownOnScreen,
   reduce,
   type State,
@@ -417,34 +416,7 @@ test("the story names the cause, the setting and its value", () => {
   expect(CRASH.at).toBe(60);
 });
 
-test("the region to lose is forgotten when no stack runs there", () => {
-  const two = [
-    { id: "us-east-1" as const, zones: 2 },
-    { id: "eu-west-1" as const, zones: 2 },
-  ];
-  const chosen = after(
-    { do: "proposed", part: { regions: two } },
-    { do: "lost", lost: "eu-west-1" },
-  );
-  expect(chosen.plan.lost).toBe("eu-west-1");
-  const gone = reduce(chosen, {
-    do: "proposed",
-    part: { regions: [{ id: "us-east-1", zones: 2 }] },
-  });
-  expect(gone.plan.lost).toBeNull();
-});
-
-test("a shared link's region to lose is forgotten when no stack runs there", () => {
-  const { plan } = openedState({
-    ...INITIAL.plan,
-    lost: "sa-east-1",
-    failure: "region",
-    tests: ["region"],
-  });
-  expect(plan.lost).toBeNull();
-});
-
-test("only Lose a region follows the region chosen to lose", () => {
+test("the diagram breaks as many places as the engine does", () => {
   const plan = {
     ...INITIAL.plan,
     proposed: {
@@ -454,21 +426,44 @@ test("only Lose a region follows the region chosen to lose", () => {
         { id: "eu-west-1" as const, zones: 2 },
       ],
     },
-    lost: "eu-west-1" as const,
+    counts: { target: 3, slow: 1, zone: 3, region: 2 },
   };
-  const region = ownOnScreen("region", plan, "proposed");
-  expect(region.breaks.map(({ region: id }) => id)).toEqual(["eu-west-1"]);
-  const zone = ownOnScreen("zone", plan, "proposed");
-  expect(zone.breaks.map(({ region: id }) => id)).toEqual(["us-east-1"]);
+  const places = (failure: string) =>
+    ownOnScreen(failure, plan, "proposed").breaks.map(
+      ({ region: id, zone }) => `${id} ${zone}`,
+    );
+  expect(places("zone")).toEqual(["us-east-1 0", "us-east-1 1", "eu-west-1 0"]);
+  expect(places("region")).toEqual(["us-east-1 null", "eu-west-1 null"]);
+  expect(ownOnScreen("target", plan)).toMatchObject({
+    base: "target",
+    count: 3,
+  });
+  expect(ownOnScreen("slow", plan)).not.toHaveProperty("count");
 });
 
-test("choosing another region to lose asks for a new result", () => {
-  const plan = { ...INITIAL.plan, lost: null };
-  const other = { ...INITIAL.plan, lost: "us-east-1" as const };
+test("a count comes down to all that the larger stack has", () => {
+  const counted = after({ do: "count", failure: "region", count: 9 });
+  const most = Math.max(
+    INITIAL.plan.today.regions.length,
+    INITIAL.plan.proposed.regions.length,
+  );
+  expect(counted.plan.counts.region).toBe(most);
+  // A stack that shrinks takes the count down with it.
+  const two = counted.plan.proposed.regions.length;
+  const shrunk = reduce(counted, {
+    do: "proposed",
+    part: { regions: counted.plan.proposed.regions.slice(0, 1) },
+  });
+  expect(two).toBe(2);
+  expect(shrunk.plan.counts.region).toBe(1);
+});
+
+test("another count asks for a new result, for that failure only", () => {
+  const plan = INITIAL.plan;
+  const other = { ...plan, counts: { ...plan.counts, region: 2 } };
   expect(keysFor(plan, "proposed").region).not.toBe(
     keysFor(other, "proposed").region,
   );
-  // Other failures do not depend on it.
   expect(keysFor(plan, "proposed").target).toBe(
     keysFor(other, "proposed").target,
   );

@@ -117,7 +117,7 @@ test("whatever is clicked, the simulation can run it", () => {
     return dice % sides;
   };
   const small = stack({}, { regions: [region("us-east-1", 2, 2)] });
-  for (const id of ["target", "slow", "most", "surge", "certificate", "zone"]) {
+  for (const id of ["target", "slow", "surge", "certificate", "zone"]) {
     for (let run = 0; run < 3; run++) {
       let own = ownFrom(id, ["us-east-1"]);
       let time = 60;
@@ -374,9 +374,9 @@ test("a failure that does no harm has nothing to recover from", () => {
 });
 
 test("what was broken reads as one line, with the failure under it", () => {
-  const own = toggle(ownFrom("most", ["us-east-1"]), "us-east-1", 1, 100);
+  const own = toggle(ownFrom("target", ["us-east-1"]), "us-east-1", 1, 100);
   expect(sequence(own, BOTH)).toBe(
-    "+0s Most targets fail, +40s us-east-1b goes down",
+    "+0s 1 target crashes, +40s us-east-1b goes down",
   );
 });
 
@@ -478,4 +478,15 @@ test("a planned shift is dropped from a stack that has one zone", () => {
   expect(sequence(own, { ...BOTH, today: single })).toBe("");
   const [first] = targetsOf(own, single, "today");
   expect(first?.shifted(70)).toBe(false);
+});
+
+test("Custom keeps the count of the crash it started from", () => {
+  const on = stack();
+  const own = { ...ownFrom("target", ["us-east-1"]), count: 3 };
+  const crashed = (given: Own) =>
+    failuresFor(OWN, given, on).flatMap((one) =>
+      one.kind === "crash" ? one.targets : [],
+    );
+  expect(crashed(own)).toEqual([0, 5, 1]);
+  expect(crashed(ownFrom("target", ["us-east-1"]))).toEqual([0]);
 });

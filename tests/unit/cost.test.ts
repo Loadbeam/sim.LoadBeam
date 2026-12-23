@@ -160,14 +160,14 @@ test("a missing price is an error, not a zero", () => {
 
 // With 30 s checks, Global Accelerator needs up to 65 s to leave a region.
 const GOAL = { recovery: 90, availability: 0.999 };
-const question = (id: string, on: Stack) => {
+const question = (id: string, on: Stack, count = 1) => {
   const failure = FAILURES.find((preset) => preset.id === id);
   if (!failure) throw new Error(`missing failure ${id}`);
   return {
     stack: on,
     instanceType: "m7g.large",
     scenario: scenario({ duration: 420 }),
-    build: (tested: Stack) => [failure.build(tested)],
+    build: (tested: Stack) => failure.build(tested, count),
     goal: GOAL,
     usage: usage(),
     prices: PRICES,
@@ -231,13 +231,14 @@ test("a failure that no single change fixes gets no suggestion", () => {
 });
 
 const HALF = { count: 1, percentage: 50 };
-test.each<[string, string, Stack, number]>([
-  // Dead targets get traffic for good while routing failover is on.
+test.each<[string, string, Stack, number, number?]>([
+  // Six dead targets of ten get traffic for good while routing failover is on.
   [
-    "most",
+    "target",
     "unhealthy_state_routing.minimum_healthy_targets.percentage",
     stack({ unhealthy_state_routing: HALF, dns_failover: HALF }),
     90,
+    6,
   ],
   // Ten failed checks take up to 300 s.
   [
@@ -251,8 +252,8 @@ test.each<[string, string, Stack, number]>([
     }),
     75,
   ],
-])("%s is fixed by %s", (id, setting, on, recovery) => {
-  const asked = question(id, on);
+])("%s is fixed by %s", (id, setting, on, recovery, count) => {
+  const asked = question(id, on, count);
   const fix = suggestFix({
     ...asked,
     goal: { ...GOAL, recovery },

@@ -3,7 +3,7 @@ import { bill } from "../../src/cost/bill.ts";
 import { assess } from "../../src/engine/goal.ts";
 import { simulate } from "../../src/engine/simulate.ts";
 import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
+import { type Counted, FAILURES, ONE } from "../../src/scenarios/failures.ts";
 import {
   buildScenario,
   buildStack,
@@ -22,6 +22,7 @@ function make(id: string, link?: string) {
   const example = EXAMPLES.find((one) => one.id === id);
   if (!example) throw new Error("missing example");
   const { today, proposed, failure } = example;
+  const counts = { ...ONE, ...example.counts };
   const tests = FAILURES.map(({ id }) => id);
   const shared = {
     today,
@@ -31,12 +32,13 @@ function make(id: string, link?: string) {
     goal,
     own: null,
     load: DEFAULT_LOAD,
-    lost: null,
+    counts,
   };
   const side = (setup: Setup) => {
     const on = buildStack(setup);
     const runs = FAILURES.map((preset) => {
-      const failures = [preset.build(on)];
+      const count = preset.counted ? counts[preset.id as Counted] : 1;
+      const failures = preset.build(on, count);
       const given = { ...buildScenario(DEFAULT_LOAD), failures };
       const result = simulate(given, on, 60_000);
       return [preset.id, result, assess(result, given, goal, 1000)] as const;
@@ -76,7 +78,7 @@ test("23: the report's totals are the cockpit's, and its lines add up", () => {
     }
   }
   expect(page).toContain("December 19, 2026");
-  expect(page.match(/class="big"/g)).toHaveLength(2 + 2 * 7);
+  expect(page.match(/class="big"/g)).toHaveLength(2 + 2 * 6);
 });
 
 test("23: the report loads nothing and runs nothing", () => {
@@ -133,7 +135,7 @@ test("the report covers only what was tested, and says what was not", () => {
   const part = buildReport({ ...input, shared: some });
   expect(part).toContain("Failures tested, both stacks");
   expect(part).toContain("simulated through 2 failures");
-  expect(part).toContain("Not tested: One target crashes, One target slows");
+  expect(part).toContain("Not tested: 1 target crashes, 1 target slows down");
   expect(part.match(/class="big"/g)).toHaveLength(2 + 2 * 2);
   // Certificates were not tested, so the key leaves that reason out.
   expect(part).not.toContain("</svg>certificate rejected</span>");
@@ -153,7 +155,7 @@ test("each stack is measured against the SLO, and against other targets", () => 
   expect(ladder(page)).toContain("99.9%, your goal");
   expect(ladder(page)).toContain("43 min 48 s");
   // Each other target is judged as the cockpit would judge it.
-  const result = input.results.proposed.most;
+  const result = input.results.proposed.target;
   if (!result) throw new Error("missing result");
   const at = judge(result, {
     load: input.shared.load,
@@ -178,7 +180,7 @@ test("both stacks share one clock, and the first difference is marked", () => {
 
 test("the worst failure is named above the list", () => {
   const { page } = make("first");
-  expect(page).toMatch(/Worst of 7: [^<]+\.<\/strong>/);
+  expect(page).toMatch(/Worst of 6: [^<]+\.<\/strong>/);
   expect(page).toContain("misses the 60 s recovery goal in");
 });
 
@@ -227,4 +229,15 @@ test("the first routing change is the engine's, and shares never round up to all
       expect(page).not.toMatch(/the only failure<\/dt><dd>100%/);
     }
   }
+});
+
+test("a count larger than a stack is explained under its failure", () => {
+  const { input } = make("first");
+  const counts = { target: 1, slow: 1, zone: 1, region: 3 };
+  const page = buildReport({
+    ...input,
+    shared: { ...input.shared, counts },
+  });
+  expect(page).toContain("<h3>Lose 3 regions</h3>");
+  expect(page).toMatch(/Current has 1 region: it loses it, a full outage\./);
 });

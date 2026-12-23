@@ -1,4 +1,7 @@
-/* The heading, with the button that folds the panel, stays as the list scrolls. */
+/*
+ * The heading, with the button that folds the panel, and the costs stay as the
+ * list between them scrolls.
+ */
 .failures {
   display: flex;
   flex-direction: column;
@@ -11,8 +14,6 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  /* The costs cover the bottom of the list. */
-  scroll-padding-bottom: 270px;
 }
 
 .failures > .head,
@@ -84,15 +85,49 @@
   accent-color: var(--ink);
 }
 
-/* Under its failure's name, in line with it. */
-.failures .lost {
-  display: block;
-  padding: 0 16px 6px 42px;
+/* The name and its count on one line, the count by the result's mark. */
+.failures .line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
-.failures .lost select {
-  max-width: 100%;
-  font-size: 0.8125rem;
+.failures .line .tick {
+  flex: 1;
+  padding-right: 0;
+}
+
+.failures .count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.failures .count button {
+  width: 32px;
+  height: 28px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.failures .count button[aria-disabled="true"] {
+  color: var(--quiet);
+  cursor: default;
+}
+
+.failures .count .value {
+  min-width: 2.2em;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .state {
@@ -149,8 +184,7 @@
 }
 
 .costs {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   padding: 8px 16px 10px;
   border-top: 2px solid var(--ink);
   background: var(--ground);

@@ -57,7 +57,7 @@ test("the Simulations rail shows how far a run has got", async ({ page }) => {
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(
     page.getByRole("navigation", { name: "Simulations, folded" }),
-  ).toContainText(/\d+ of 7 done/);
+  ).toContainText(/\d+ of 6 done/);
 });
 
 test("Focus hides the top bar and folds both panels, and leaving puts them back", async ({

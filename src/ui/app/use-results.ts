@@ -3,6 +3,11 @@ import type { Prices } from "../../cost/prices.ts";
 import type { Goal } from "../../engine/goal.ts";
 import { SAMPLE_LIMIT } from "../../engine/simulate.ts";
 import type { Result, Scenario, Stack } from "../../engine/types.ts";
+import {
+  COUNTED,
+  type Counted,
+  type Counts,
+} from "../../scenarios/failures.ts";
 import type { Fix } from "../../scenarios/fixes.ts";
 import { listed, OWN, type Own, ownOf } from "../../scenarios/own.ts";
 import { spareRegion } from "../../scenarios/places.ts";
@@ -34,12 +39,12 @@ const keyOf = (
   scenario: Scenario,
   failure: string,
   own: Own | null,
-  lost: string | null,
+  counts: Counts,
 ) =>
   JSON.stringify([
     failure,
     failure === OWN && own,
-    failure === "region" && lost,
+    COUNTED.includes(failure as Counted) && counts[failure as Counted],
     stack,
     scenario,
   ]);
@@ -51,7 +56,7 @@ export function keysFor(plan: Plan, side: Side): Record<string, string> {
   return Object.fromEntries(
     listed(plan.own).map((id) => [
       id,
-      keyOf(stack, scenario, id, own, plan.lost),
+      keyOf(stack, scenario, id, own, plan.counts),
     ]),
   );
 }
@@ -145,7 +150,7 @@ export function useResults(
       scenario,
       failure: id,
       own: plan.own && ownOf(plan.own, side),
-      lost: plan.lost,
+      counts: plan.counts,
       sampleLimit,
     });
 
@@ -203,7 +208,7 @@ export function useResults(
           scenario: buildScenario(plan.load),
           failure,
           own: plan.own && ownOf(plan.own, "proposed"),
-          lost: plan.lost,
+          counts: plan.counts,
           instanceType: setup.instanceType,
           goal: plan.goal,
           usage: buildUsage(plan.load),
