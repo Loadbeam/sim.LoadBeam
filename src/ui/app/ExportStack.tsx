@@ -180,9 +180,9 @@ export function ExportStack({ shared, link, onBack }: Props) {
 
       {exported && (
         <div className="split">
-          {/* It scrolls on its own, so keyboards must be able to reach it. */}
           <section
             className="about"
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: It scrolls on its own, so keyboards must reach it.
             tabIndex={0}
             aria-label="What to fill in, and what the file holds"
           >
