@@ -1,76 +1,76 @@
 [
   {
-    "t": 1.49,
+    "t": 1.43,
     "x": 990,
     "y": 184,
     "caption": "Clear Test all",
     "step": 1
   },
   {
-    "t": 3.97,
+    "t": 3.92,
     "x": 990,
-    "y": 345,
+    "y": 326,
     "caption": "Pick an outage: lose a region",
     "step": 1
   },
   {
-    "t": 6.4,
+    "t": 6.5,
     "x": 249,
     "y": 655,
     "caption": "Play it at 4×",
     "step": 1
   },
   {
-    "t": 8.9,
+    "t": 9.39,
     "x": 68,
     "y": 655,
     "caption": "Press Run",
     "step": 1
   },
   {
-    "t": 11.21,
+    "t": 11.73,
     "x": null,
     "y": null,
     "caption": "us-east-1 dies. Current fails completely",
     "step": 1
   },
   {
-    "t": 13.81,
+    "t": 14.33,
     "x": null,
     "y": null,
     "caption": "Proposed fails over to us-west-2",
     "step": 1
   },
   {
-    "t": 19.58,
+    "t": 20.17,
     "x": null,
     "y": null,
     "caption": "63 s, 3 s over the goal. Loadbeam found a free fix",
     "step": 2
   },
   {
-    "t": 21.8,
+    "t": 22.41,
     "x": 1099,
     "y": 410,
     "caption": "Try it: check every 15 s, at no extra cost",
     "step": 2
   },
   {
-    "t": 23.89,
+    "t": 24.48,
     "x": 68,
     "y": 655,
     "caption": "Run it again",
     "step": 2
   },
   {
-    "t": 28.18,
+    "t": 28.74,
     "x": null,
     "y": null,
     "caption": "The old run stays as an outline",
     "step": 2
   },
   {
-    "t": 34.49,
+    "t": 35.18,
     "x": null,
     "y": null,
     "caption": "34 s, inside the goal, for free",

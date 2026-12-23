@@ -78,7 +78,7 @@ test("a big fleet with auto scaling runs, and launches in groups", () => {
   if (!surge) throw new Error("missing failure");
   const load = { ...DEFAULT_LOAD, peak: 3 };
   const result = simulate(
-    { ...buildScenario(load), failures: [surge.build(on)] },
+    { ...buildScenario(load), failures: surge.build(on) },
     on,
   );
   expect(result.events.some((e) => e.kind === "targetLaunched")).toBe(true);

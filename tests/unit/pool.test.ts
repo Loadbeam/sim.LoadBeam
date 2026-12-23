@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { DEFAULT_LOAD } from "../../src/scenarios/examples.ts";
+import { ONE } from "../../src/scenarios/failures.ts";
 import {
   buildScenario,
   buildStack,
@@ -98,6 +99,7 @@ test("a job that cannot run comes back as a message", () => {
     sampleLimit: 1000,
     own: null,
     lost: null,
+    counts: ONE,
   } as const;
   expect(work({ ...job, failure: "target" }).kind).toBe("run");
   expect(work({ ...job, failure: "nope" })).toEqual({

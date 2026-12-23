@@ -20,7 +20,7 @@ export function judge(
   { load, today, goal }: { load: Load; today: Setup; goal: Goal },
 ): Verdict {
   const [first] = FAILURES;
-  const failures = first ? [first.build(buildStack(today))] : [];
+  const failures = first ? first.build(buildStack(today)) : [];
   const scenario = { ...buildScenario(load), failures };
   return assess(result, scenario, goal, normalRate(load));
 }

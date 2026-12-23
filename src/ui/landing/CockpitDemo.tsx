@@ -138,7 +138,7 @@ export function CockpitDemo({ theme }: { theme: "dark" | "light" }) {
               preload="none"
               width={1280}
               height={800}
-              aria-label="A real run in the cockpit. Lose a region is ticked and run at four times speed. Current stays down. Proposed fails over to us-west-2 in 63 s, 3 s over the goal. The suggested fix, a 15 s health check interval at no extra cost, is taken and run again, and Proposed recovers in 34 s."
+              aria-label="A real run in the cockpit. Lose 1 region is selected and run at four times speed. Current stays down. Proposed fails over to us-west-2 in 63 s, 3 s over the goal. The suggested fix, a 15 s health check interval at no extra cost, is taken and run again, and Proposed recovers in 34 s."
             >
               <source src={webm} type="video/webm" />
               <source src={mp4} type="video/mp4" />

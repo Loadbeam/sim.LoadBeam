@@ -18,7 +18,7 @@ const custom = async (page: Page, alone = true) => {
   await panel(page, "Simulations");
   await page.getByRole("checkbox", { name: "Custom", exact: true }).check();
   if (alone) {
-    await page.getByRole("checkbox", { name: "Lose a region" }).uncheck();
+    await page.getByRole("checkbox", { name: "Lose 1 region" }).uncheck();
   }
   await panel(page, "Live");
 };

@@ -3,7 +3,7 @@ import { MONTH, type Verdict } from "../../engine/goal.ts";
 import { REASONS, type Reason, type Result } from "../../engine/types.ts";
 import { ENGINE_VERSION } from "../../engine/version.ts";
 import { WORLDWIDE_SOURCE } from "../../scenarios/countries.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
+import { capNote, FAILS_AT } from "../../scenarios/failures.ts";
 import {
   labelOf,
   listed,
@@ -332,6 +332,7 @@ const PARTS: [string, BillLine["part"][]][] = [
 /** One page that works offline, with no scripts and nothing from outside. */
 export function buildReport(input: ReportInput): string {
   const { shared, results, verdicts, bills, link, date, version } = input;
+  const nameFor = (id: string) => labelOf(id, shared.counts);
   const { load, goal, failure, own } = shared;
   const under = playsAs(failure, own);
   const tested = listed(own).filter((id) => shared.tests.includes(id));
@@ -400,9 +401,15 @@ export function buildReport(input: ReportInput): string {
       const budget = budgetWords(verdict);
       return `<div class="${verdict.met ? "" : "bad"}"><span class="who">${NAMES[side]}</span><div class="lane">${plot(result)}${goalLine}</div><div class="big">${headline(result)}</div>${verdict.met ? "Meets the goal" : "Misses the goal"}${lost}${budget && `. Uses ${budget}`}</div>`;
     });
+    const capped = capNote(id, shared.counts, [
+      { name: NAMES.today, stack: stacks.today },
+      { name: NAMES.proposed, stack: stacks.proposed },
+    ]);
     const how =
-      id === OWN && own ? `<p>${escapeHtml(sequence(own, stacks))}.</p>` : "";
-    return `<h3>${labelOf(id)}</h3>${how}${cells}`;
+      id === OWN && own
+        ? `<p>${escapeHtml(sequence(own, stacks))}.</p>`
+        : capped && `<p>${escapeHtml(capped)}</p>`;
+    return `<h3>${nameFor(id)}</h3>${how}${cells}`;
   };
 
   const seen = REASONS.filter((reason) =>
@@ -625,7 +632,7 @@ export function buildReport(input: ReportInput): string {
     tested.filter((id) => !of(side, id).verdict.met).length;
   const callout =
     worst !== null && tested.length > 1
-      ? `<div class="worst"><p><strong>Worst of ${tested.length}: ${labelOf(worst)}.</strong> It uses ${spend("today", worst, "Current’s monthly error budget")}, and ${spend("proposed", worst, "Proposed’s")}.</p><p class="note">Current misses the ${goal.recovery} s recovery goal in ${misses("today")} of ${tested.length} failures, Proposed in ${misses("proposed")}.</p></div>`
+      ? `<div class="worst"><p><strong>Worst of ${tested.length}: ${nameFor(worst)}.</strong> It uses ${spend("today", worst, "Current’s monthly error budget")}, and ${spend("proposed", worst, "Proposed’s")}.</p><p class="note">Current misses the ${goal.recovery} s recovery goal in ${misses("today")} of ${tested.length} failures, Proposed in ${misses("proposed")}.</p></div>`
       : "";
 
   // Costs side by side, with what changed marked as the configuration marks it.
@@ -682,7 +689,7 @@ export function buildReport(input: ReportInput): string {
   const chosenToday = of("today", failure);
   const trade = same(before, after)
     ? ""
-    : `<div class="trade"><div><span>Proposed ${gap > 0 ? "costs" : "saves"}</span><b>${cents(Math.abs(gap) * 12)} a year</b></div><div><span>SLO in ${labelOf(failure)}</span><b>${then(kept(chosenToday.verdict) ? "Kept" : "Broken", kept(chosen.verdict) ? "Kept" : "Broken")}</b></div><div><span>Recovery in ${labelOf(failure)}</span><b>${then(headline(chosenToday.result), headline(chosen.result))}</b></div></div>`;
+    : `<div class="trade"><div><span>Proposed ${gap > 0 ? "costs" : "saves"}</span><b>${cents(Math.abs(gap) * 12)} a year</b></div><div><span>SLO in ${nameFor(failure)}</span><b>${then(kept(chosenToday.verdict) ? "Kept" : "Broken", kept(chosen.verdict) ? "Kept" : "Broken")}</b></div><div><span>Recovery in ${nameFor(failure)}</span><b>${then(headline(chosenToday.result), headline(chosen.result))}</b></div></div>`;
 
   let home = "https://sim.loadbeam.io/";
   try {
@@ -694,14 +701,14 @@ export function buildReport(input: ReportInput): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:"><title>Loadbeam report, ${day}</title><style>${FONTS}${styles}</style></head><body>${PATTERNS}
 <header class="hero"><div class="in"><div class="bar"><a class="logo" href="${escapeHtml(home)}">${LOGO}Loadbeam</a><span>Outage and cost report</span><span>${day}</span></div>
-<h1>${labelOf(failure)}</h1><p>${escapeHtml(finding(NAMES.proposed, chosen.result, chosen.verdict, goal.recovery))} ${chosen.result.failed > 0 ? escapeHtml(reasons(chosen.result)) : ""}</p>
+<h1>${nameFor(failure)}</h1><p>${escapeHtml(finding(NAMES.proposed, chosen.result, chosen.verdict, goal.recovery))} ${chosen.result.failed > 0 ? escapeHtml(reasons(chosen.result)) : ""}</p>
 <div class="slos">${both(card)}</div></div></header>
 <main class="in"><section><h2>Which SLO each stack can promise</h2><p>This failure against common availability targets. A month is ${usage.hours} hours at normal traffic, ${number(normal, 0)} requests a second. Your goal is marked.</p><div class="scroll" tabindex="0" role="region" aria-label="Which SLO each stack can promise"><table class="ladder"><thead><tr><th scope="col">Availability target</th><th scope="col" class="num">Failed requests allowed a month</th><th scope="col" class="num">As much as a full outage of</th><th scope="col">Current: error budget</th><th scope="col">Proposed: error budget</th></tr></thead><tbody>${ladder}</tbody></table></div><p class="note">Gone after: time from the failure until the month’s budget is spent, projected from the end of the run when the stack does not recover.</p></section>
 <section><label class="still"><input type="checkbox" id="still"> Pause traffic</label><h2>Where the traffic goes</h2><p>${moment} s after the failure. Width is requests per second, red is failing, and each other colour is the region serving it. One dot is ${dotFor(peak)} requests per second.</p>${both((side) => `<h3>${NAMES[side]}</h3><div class="scroll" tabindex="0" role="region" aria-label="${NAMES[side]}, traffic">${ribbons(side)}</div>`)}</section>
 <section><h2>What each stack did</h2><p>One clock for both stacks, from the failure. Red is failing requests, and each mark is something the stack did, listed below with the setting behind it.</p><table class="stages"><thead><tr><th scope="col">Stage</th><th scope="col">Current</th><th scope="col">Proposed</th></tr></thead><tbody>${stageRows}</tbody></table>
 <div class="race">${both((side) => `<b>${NAMES[side]}</b><div class="lane">${plot(of(side, failure).result)}${goalLine}${pins(side)}</div>`)}<div class="axis">${goal.recovery > NEAR ? `<span style="left:${position(0)}">Failure</span>` : ""}<span class="g" style="left:${position(goal.recovery)}">Goal ${goal.recovery} s</span>${ticks}</div></div>
 ${eventRows ? `<table class="events"><thead><tr><th scope="col" class="num">Time</th><th scope="col">Current</th><th scope="col">Proposed</th></tr></thead><tbody>${eventRows}</tbody></table>` : "<p>Neither stack changed its routing.</p>"}</section>
-<section><h2>${untested.length === 0 ? "Every failure" : "Failures tested"}, both stacks</h2>${callout}<p>Each stack, as configured below, simulated through ${untested.length === 0 ? "all " : ""}${tested.length} ${tested.length === 1 ? "failure" : "failures"} at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.${untested.length > 0 ? ` Not tested: ${untested.map(labelOf).join(", ")}.` : ""}</p>${key && `<p class="key">${key}</p>`}<div class="tests">${tested.map(test).join("")}</div></section>
+<section><h2>${untested.length === 0 ? "Every failure" : "Failures tested"}, both stacks</h2>${callout}<p>Each stack, as configured below, simulated through ${untested.length === 0 ? "all " : ""}${tested.length} ${tested.length === 1 ? "failure" : "failures"} at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.${untested.length > 0 ? ` Not tested: ${untested.map(nameFor).join(", ")}.` : ""}</p>${key && `<p class="key">${key}</p>`}<div class="tests">${tested.map(test).join("")}</div></section>
 <section><h2>What to change</h2>${changes.length > 0 ? `<div class="diff" tabindex="0" role="region" aria-label="What to change"><div>Current to Proposed</div>${diff}</div>` : "<p>Nothing. Both stacks are the same.</p>"}</section>
 <section><h2>Full configuration</h2><table><thead><tr><th scope="col">Setting</th><th scope="col">Current</th><th scope="col">Proposed</th></tr></thead><tbody>${settings}</tbody></table></section>
 <section><h2>What it costs</h2><p>On-demand list prices, a month of ${usage.hours} hours at normal traffic.</p><div class="scroll" tabindex="0" role="region" aria-label="What it costs"><table class="costs"><thead><tr><th scope="col">Part</th><th scope="col" class="num">Current</th><th scope="col" class="num">Proposed</th><th scope="col" class="num">Difference</th></tr></thead><tbody>${costRows}</tbody><tfoot>${costFoot}</tfoot></table></div><p class="sum">${summary}</p><p class="note">▲ costs more, ▼ costs less. Gold marks what Proposed changes.<span class="pct"> Percentages compare with Current.</span></p>${trade}</section>

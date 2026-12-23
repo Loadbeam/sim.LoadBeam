@@ -27,7 +27,7 @@ const custom = async (page: Page, alone = true) => {
   await panel(page, "Simulations");
   await page.getByRole("checkbox", { name: "Custom", exact: true }).check();
   if (alone) {
-    await page.getByRole("checkbox", { name: "Lose a region" }).uncheck();
+    await page.getByRole("checkbox", { name: "Lose 1 region" }).uncheck();
   }
   await panel(page, "Live");
 };
@@ -181,7 +181,7 @@ test("reset clears the run and what broke, and ticks every built-in again", asyn
   await expect(run(page)).toBeVisible();
   await expect(page.locator(".attempts li")).toHaveCount(0);
   await panel(page, "Simulations");
-  await expect(page.getByLabel("Test all 7")).toBeChecked();
+  await expect(page.getByLabel("Test all 6")).toBeChecked();
   await panel(page, "Stacks");
   await expect(count).toHaveValue("7");
   await panel(page, "Live");

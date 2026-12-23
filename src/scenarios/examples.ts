@@ -1,3 +1,4 @@
+import type { Counts } from "./failures.ts";
 import { change, DEFAULT_SETUP, type Load, type Setup } from "./setup.ts";
 
 export interface Example {
@@ -6,6 +7,8 @@ export interface Example {
   today: Setup;
   proposed: Setup;
   failure: string;
+  /** Counts other than one, for the failure it opens on. */
+  counts?: Partial<Counts>;
 }
 
 /** 1,000 requests a second on a normal day. */
@@ -53,7 +56,9 @@ export const EXAMPLES: readonly Example[] = [
       routingPercent: 50,
       dnsPercent: 50,
     }),
-    failure: "most",
+    // Six of the ten targets: most of them, as the example has always shown.
+    failure: "target",
+    counts: { target: 6 },
   },
   {
     id: "slow",

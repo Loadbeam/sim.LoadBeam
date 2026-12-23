@@ -462,6 +462,50 @@ test("only Lose a region follows the region chosen to lose", () => {
   expect(zone.breaks.map(({ region: id }) => id)).toEqual(["us-east-1"]);
 });
 
+test("the diagram breaks as many places as the engine does", () => {
+  const plan = {
+    ...INITIAL.plan,
+    proposed: {
+      ...INITIAL.plan.proposed,
+      regions: [
+        { id: "us-east-1" as const, zones: 2 },
+        { id: "eu-west-1" as const, zones: 2 },
+      ],
+    },
+    lost: "eu-west-1" as const,
+    counts: { target: 3, slow: 1, zone: 3, region: 2 },
+  };
+  const places = (failure: string) =>
+    ownOnScreen(failure, plan, "proposed").breaks.map(
+      ({ region: id, zone }) => `${id} ${zone}`,
+    );
+  expect(places("zone")).toEqual(["us-east-1 0", "us-east-1 1", "eu-west-1 0"]);
+  // With two to lose, the region chosen for one plays no part.
+  expect(places("region")).toEqual(["us-east-1 null", "eu-west-1 null"]);
+  expect(ownOnScreen("target", plan)).toMatchObject({
+    base: "target",
+    count: 3,
+  });
+  expect(ownOnScreen("slow", plan)).not.toHaveProperty("count");
+});
+
+test("a count comes down to all that the larger stack has", () => {
+  const counted = after({ do: "count", failure: "region", count: 9 });
+  const most = Math.max(
+    INITIAL.plan.today.regions.length,
+    INITIAL.plan.proposed.regions.length,
+  );
+  expect(counted.plan.counts.region).toBe(most);
+  // A stack that shrinks takes the count down with it.
+  const two = counted.plan.proposed.regions.length;
+  const shrunk = reduce(counted, {
+    do: "proposed",
+    part: { regions: counted.plan.proposed.regions.slice(0, 1) },
+  });
+  expect(two).toBe(2);
+  expect(shrunk.plan.counts.region).toBe(1);
+});
+
 test("choosing another region to lose asks for a new result", () => {
   const plan = { ...INITIAL.plan, lost: null };
   const other = { ...INITIAL.plan, lost: "us-east-1" as const };

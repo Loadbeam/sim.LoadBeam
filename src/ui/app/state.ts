@@ -5,20 +5,29 @@ import {
   EXAMPLES,
   type Example,
 } from "../../scenarios/examples.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
+import {
+  COUNTED,
+  type Counted,
+  type Counts,
+  cappedIn,
+  FAILS_AT,
+  MOST_COUNT,
+  ONE,
+} from "../../scenarios/failures.ts";
 import {
   act,
   type Fault,
+  failuresFor,
   listed,
   NOTHING,
   OWN,
   type Own,
-  ownFrom,
   shift,
   strike,
 } from "../../scenarios/own.ts";
 import type { RegionId } from "../../scenarios/places.ts";
 import {
+  buildStack,
   change,
   DURATION,
   type Load,
@@ -38,6 +47,8 @@ export interface Plan {
   own: Own | null;
   /** The region "Lose a region" takes down, or null for each main region. */
   lost: RegionId | null;
+  /** How many targets, zones or regions each counted failure breaks. */
+  counts: Counts;
 }
 
 export interface Attempt {
@@ -94,6 +105,7 @@ export type Action =
   | { do: "load"; load: Load }
   | { do: "goal"; goal: Goal }
   | { do: "lost"; lost: RegionId | null }
+  | { do: "count"; failure: Counted; count: number }
   | { do: "tick"; failure: string }
   | { do: "tickAll" }
   | { do: "watch"; failure: string }
@@ -125,7 +137,7 @@ export type Action =
 
 /** The state a shared link opens in: already run, so its result shows. */
 export function openedState({ failure, tests, ...given }: Shared): State {
-  const plan = withLost(given);
+  const plan = settle(given);
   const opened = { ...INITIAL, plan, failure, ticked: tests };
   return run(opened, "Shared link", tests);
 }
@@ -137,6 +149,7 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
   goal,
   own: null,
   lost: null,
+  counts: { ...ONE, ...example.counts },
 });
 
 const [first] = EXAMPLES as [Example];
@@ -159,15 +172,35 @@ const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A changed plan has no result until it runs. The last run stays on screen. */
 /** A region neither stack runs in cannot be lost, so the choice is forgotten. */
-function withLost(given: Plan): Plan {
+/**
+ * Forgets a chosen region no stack runs in, and brings each count down to all
+ * that the larger stack has, so a stack that shrinks does not leave a count
+ * that only presses of − can reach.
+ */
+function settle(given: Plan): Plan {
   const runs = [...given.today.regions, ...given.proposed.regions];
-  return given.lost && !runs.some(({ id }) => id === given.lost)
-    ? { ...given, lost: null }
-    : given;
+  const lost =
+    given.lost && !runs.some(({ id }) => id === given.lost) ? null : given.lost;
+  const stacks = [buildStack(given.today), buildStack(given.proposed)];
+  const fits = COUNTED.every(
+    (id) =>
+      given.counts[id] <= Math.max(1, ...stacks.map((s) => cappedIn(s, id))),
+  );
+  if (lost === given.lost && fits) return given;
+  const counts = Object.fromEntries(
+    COUNTED.map((id) => [
+      id,
+      Math.min(
+        given.counts[id],
+        Math.max(1, ...stacks.map((s) => cappedIn(s, id))),
+      ),
+    ]),
+  ) as Counts;
+  return { ...given, lost, counts };
 }
 
 function edit(state: State, given: Plan): State {
-  const plan = withLost(given);
+  const plan = settle(given);
   if (same(state.plan, plan)) return { ...state, dragFrom: null };
   // Changed back to what is on screen, there is nothing new to run.
   const { shown } = state;
@@ -230,23 +263,36 @@ const isEmpty = ({ base, breaks, hits, shifts }: Own) =>
 /** The failure on screen, as something to click on. */
 export const ownOnScreen = (
   failure: string,
-  { own, today, proposed, lost }: Plan,
+  { own, today, proposed, lost, counts }: Plan,
   /** Only as one stack feels it. Each loses its own main region. */
   side?: "today" | "proposed",
 ): Own => {
   if (failure === OWN) return own ?? NOTHING;
+  if (failure !== "zone" && failure !== "region") {
+    const count = COUNTED.includes(failure as Counted)
+      ? counts[failure as Counted]
+      : 1;
+    return { ...NOTHING, base: failure, ...(count > 1 && { count }) };
+  }
+  // The places the engine takes down, in the order it takes them.
   const setups = side ? [{ today, proposed }[side]] : [today, proposed];
-  const chosen = failure === "region" ? lost : null;
-  const lostIn = (setup: Setup) =>
-    chosen && setup.regions.some(({ id }) => id === chosen)
-      ? chosen
-      : chosen
-        ? null
-        : (setup.regions[0]?.id ?? null);
-  return ownFrom(
-    failure,
-    setups.flatMap((setup) => lostIn(setup) ?? []),
-  );
+  const chosen = failure === "region" && counts.region === 1 ? lost : null;
+  const seen = new Set<string>();
+  const breaks = setups.flatMap((setup) => {
+    const stack = buildStack(setup);
+    return failuresFor(failure, null, stack, chosen, counts).flatMap((one) => {
+      if (one.kind !== "zoneLoss" && one.kind !== "regionLoss") return [];
+      const region = stack.regions[one.region]?.name ?? "";
+      const zone = one.kind === "zoneLoss" ? one.zone : null;
+      const key = `${region} ${zone}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [
+        { region, zone, what: "out" as const, at: FAILS_AT, until: null },
+      ];
+    });
+  });
+  return { ...NOTHING, breaks };
 };
 
 /** What a click changes, at a moment of the run. */
@@ -367,6 +413,11 @@ export function reduce(state: State, action: Action): State {
       return edit(state, { ...plan, goal: action.goal });
     case "lost":
       return edit(state, { ...plan, lost: action.lost });
+    case "count": {
+      const count = Math.min(MOST_COUNT, Math.max(1, Math.round(action.count)));
+      const counts = { ...plan.counts, [action.failure]: count };
+      return edit(state, { ...plan, counts });
+    }
     case "tick": {
       const { failure } = action;
       const on = !state.ticked.includes(failure);

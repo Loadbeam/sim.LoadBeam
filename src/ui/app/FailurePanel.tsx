@@ -1,6 +1,11 @@
 import { type Dispatch, useEffect, useRef } from "react";
 import type { Bill, BillLine } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
+import {
+  COUNTED,
+  type Counted,
+  type Counts,
+} from "../../scenarios/failures.ts";
 import type { Fix } from "../../scenarios/fixes.ts";
 import { labelOf, OWN } from "../../scenarios/own.ts";
 import type { RegionId } from "../../scenarios/places.ts";
@@ -36,6 +41,12 @@ interface Props {
   lost: RegionId | null;
   /** Every region either stack runs in. */
   regions: RegionId[];
+  /** How many targets, zones or regions each counted failure breaks. */
+  counts: Counts;
+  /** The most each count can go to: all that the larger stack has. */
+  limits: Counts;
+  /** What a count does to a stack too small for it, by failure. */
+  capped: Partial<Record<Counted, string>>;
   bills: Record<Side, Bill>;
   pricesFrom: string;
   playback: Playback;
@@ -82,7 +93,8 @@ export function FailurePanel(props: Props) {
         </label>
         <ul>
           {listed.map((id) => {
-            const label = labelOf(id);
+            const label = labelOf(id, props.counts);
+            const counted = COUNTED.find((one) => one === id);
             const tested = done.includes(id);
             const missed = tested && verdicts.proposed[id]?.met === false;
             const waiting = ran && !tested && ticked.includes(id);
@@ -97,15 +109,33 @@ export function FailurePanel(props: Props) {
                 }
               >
                 <div className="row">
-                  <label className={alone && id !== OWN ? "tick idle" : "tick"}>
-                    <input
-                      type="checkbox"
-                      checked={ticked.includes(id)}
-                      onChange={() => dispatch({ do: "tick", failure: id })}
-                    />
-                    {label}
-                  </label>
-                  {id === "region" && (
+                  <div className="line">
+                    <label
+                      className={alone && id !== OWN ? "tick idle" : "tick"}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={ticked.includes(id)}
+                        onChange={() => dispatch({ do: "tick", failure: id })}
+                      />
+                      {label}
+                    </label>
+                    {counted && (
+                      <Stepper
+                        failure={counted}
+                        label={label}
+                        count={props.counts[counted]}
+                        most={props.limits[counted]}
+                        onCount={(count) =>
+                          dispatch({ do: "count", failure: counted, count })
+                        }
+                      />
+                    )}
+                  </div>
+                  {counted && props.capped[counted] && (
+                    <p className="state quiet">{props.capped[counted]}</p>
+                  )}
+                  {id === "region" && props.counts.region === 1 && (
                     <label className="lost">
                       <span className="hidden">Region to lose</span>
                       <select
@@ -130,7 +160,7 @@ export function FailurePanel(props: Props) {
                   {id === OWN && (
                     <p className="state quiet">
                       {props.broken ||
-                        "Nothing broken yet. Select it, then click the diagram, before or during a run."}
+                        "Nothing broken yet. Select it, then click the diagram, before or during a run. Use it to break different numbers in each stack."}
                     </p>
                   )}
                   {waiting && (
@@ -285,5 +315,68 @@ function Costs({ bills, pricesFrom }: Pick<Props, "bills" | "pricesFrom">) {
         </a>
       </div>
     </div>
+  );
+}
+
+// Each count's group and buttons, by what the count is of. The failure's own
+// name holds the number, so these do not.
+const HOW_MANY: Record<Counted, [group: string, fewer: string, more: string]> =
+  {
+    target: [
+      "Targets that crash",
+      "One fewer target crashes",
+      "One more target crashes",
+    ],
+    slow: [
+      "Targets that slow down",
+      "One fewer target slows down",
+      "One more target slows down",
+    ],
+    zone: ["Zones to lose", "Lose one zone fewer", "Lose one more zone"],
+    region: [
+      "Regions to lose",
+      "Lose one region fewer",
+      "Lose one more region",
+    ],
+  };
+
+/** Fewer or more of what a failure breaks, from one up to all there is. */
+function Stepper(props: {
+  failure: Counted;
+  /** The failure's name with its count, said when the count changes. */
+  label: string;
+  count: number;
+  most: number;
+  onCount: (count: number) => void;
+}) {
+  const { failure, label, count, most, onCount } = props;
+  const [group, fewer, more] = HOW_MANY[failure];
+  // aria-disabled rather than disabled, so focus stays on a button at its end.
+  return (
+    <fieldset className="count">
+      <legend className="hidden">{group}</legend>
+      <button
+        type="button"
+        aria-label={fewer}
+        aria-disabled={count <= 1}
+        onClick={() => count > 1 && onCount(count - 1)}
+      >
+        −
+      </button>
+      <span className="value" aria-hidden="true">
+        {count}
+      </span>
+      <span className="hidden" aria-live="polite">
+        {label}
+      </span>
+      <button
+        type="button"
+        aria-label={more}
+        aria-disabled={count >= most}
+        onClick={() => count < most && onCount(count + 1)}
+      >
+        +
+      </button>
+    </fieldset>
   );
 }

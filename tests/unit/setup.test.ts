@@ -116,7 +116,7 @@ test("two large serve what four medium do, but lose more with one", () => {
   const play = (setup: Setup, id: string) => {
     const on = buildStack(setup);
     const preset = FAILURES.find((one) => one.id === id);
-    const failures = preset ? [preset.build(on)] : [];
+    const failures = preset ? preset.build(on) : [];
     // Sampling rounds slots, which would blur the comparison.
     return simulate({ ...buildScenario(load), failures }, on, 1e6);
   };
@@ -210,8 +210,9 @@ test.each(EXAMPLES)("the example teaches its lesson: $label", (example) => {
     const [today, proposed] = [example.today, example.proposed].map((setup) => {
       const on = buildStack(setup);
       const given = { ...buildScenario(DEFAULT_LOAD), seed };
-      return simulate({ ...given, failures: [failure.build(on)] }, on, 120_000)
-        .errorRate;
+      const count = example.counts?.[example.failure as "target"] ?? 1;
+      const failures = failure.build(on, null, count);
+      return simulate({ ...given, failures }, on, 120_000).errorRate;
     });
     expect(lesson?.(today ?? 0, proposed ?? 0)).toBe(true);
   }

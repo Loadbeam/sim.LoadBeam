@@ -85,6 +85,51 @@
 }
 
 /* Under its failure's name, in line with it. */
+/* The name and its count on one line, the count by the result's mark. */
+.failures .line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.failures .line .tick {
+  flex: 1;
+  padding-right: 0;
+}
+
+.failures .count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.failures .count button {
+  width: 32px;
+  height: 28px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.failures .count button[aria-disabled="true"] {
+  color: var(--quiet);
+  cursor: default;
+}
+
+.failures .count .value {
+  min-width: 2.2em;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .failures .lost {
   display: block;
   padding: 0 16px 6px 42px;

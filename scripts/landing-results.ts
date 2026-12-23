@@ -26,7 +26,7 @@ export function landingResults(): LandingResults {
     const stack = buildStack(setup);
     const scenario = {
       ...buildScenario(DEFAULT_LOAD),
-      failures: [failure.build(stack)],
+      failures: failure.build(stack),
     };
     const { timeToRecovery } = simulate(scenario, stack);
     const usage = buildUsage(DEFAULT_LOAD);

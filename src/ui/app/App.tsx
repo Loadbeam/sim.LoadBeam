@@ -10,7 +10,13 @@ import { bill } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
 import type { Result, Stack } from "../../engine/types.ts";
 import { ENGINE_VERSION } from "../../engine/version.ts";
-import { SURGE } from "../../scenarios/failures.ts";
+import {
+  COUNTED,
+  type Counts,
+  capNote,
+  cappedIn,
+  SURGE,
+} from "../../scenarios/failures.ts";
 import { labelOf, listed, OWN, playsAs } from "../../scenarios/own.ts";
 import {
   buildStack,
@@ -329,7 +335,7 @@ export function App() {
       done.every((id) => remembered.has(keysFor(plan, side)[id] ?? "")),
     );
   const named = shown ? playing : ticked.length > 0 ? failure : null;
-  const label = named === null ? "" : labelOf(named);
+  const label = named === null ? "" : labelOf(named, plan.counts);
   const under = playsAs(playing, view.own);
   const ahead = ticked.filter((id) => !done.includes(id)).length;
   const progress =
@@ -343,6 +349,23 @@ export function App() {
     today: buildStack(plan.today),
     proposed: buildStack(plan.proposed),
   };
+  // A count stops at all that the larger stack has, and says what it does to
+  // the smaller one.
+  const limits = Object.fromEntries(
+    COUNTED.map((id) => [
+      id,
+      Math.max(1, cappedIn(built.today, id), cappedIn(built.proposed, id)),
+    ]),
+  ) as Counts;
+  const capped = Object.fromEntries(
+    COUNTED.map((id) => [
+      id,
+      capNote(id, plan.counts, [
+        { name: STACK_NAMES.today, stack: built.today },
+        { name: STACK_NAMES.proposed, stack: built.proposed },
+      ]),
+    ]),
+  );
   const can = { now: canClick(state, true), next: canClick(state, false) };
   const perDot = dotFor(peak);
   const onStage = useMemo(
@@ -544,6 +567,9 @@ export function App() {
           fix={fix}
           proposed={plan.proposed}
           lost={plan.lost}
+          counts={plan.counts}
+          limits={limits}
+          capped={capped}
           regions={[
             ...new Set(
               [...plan.today.regions, ...plan.proposed.regions].map(
