@@ -46,12 +46,12 @@ An engineer who has never seen the site can, without reading docs:
 | Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, a region is lost (each stack's main one, or one the visitor picks), traffic doubles, an imported certificate expires |
 | Regions | Any of the 34 commercial AWS regions, 1 to 4 per stack, each with its own number of zones up to what AWS has there. The first is the main region. Route 53 failover routing only with exactly two; latency routing and Global Accelerator with two to four |
 | Main view | One-screen cockpit comparing two stacks, Current and Proposed |
-| Import | Simple Terraform files, read in the browser |
+| Export | The Proposed stack, as tuned, as one Terraform file for the AWS provider |
 | Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
-| Output | Metrics, traffic flow, outage plot, cause timeline, share link, downloadable HTML report |
+| Output | Metrics, traffic flow, outage plot, cause timeline, share link, downloadable HTML report, Terraform file |
 
 **Not in v0.1:** compute and storage behaviour beyond that one Auto Scaling group, anything outside AWS, security groups, attacks, WAF, retries,
-multi-cloud, hybrid, drag-and-drop topologies, Terraform export,
+multi-cloud, hybrid, drag-and-drop topologies, Terraform import, exporting Current,
 discounts and savings plans, deregistration delay, saved accounts. Section 11 says when most of these arrive.
 
 Regional topologies (single-AZ, multi-AZ) have no global layer. Multi-region
@@ -316,7 +316,7 @@ remembers it too.
 
 **Start.** An example is loaded and traffic is already drawn. Each stack changes
 only when its own settings do. One button copies Current to Proposed, so users enter
-only what they would change, and differences are highlighted. A stack can also come from an example or pasted Terraform. The
+only what they would change, and differences are highlighted. A stack can also come from an example. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
 
@@ -372,10 +372,28 @@ built-in simulation.
    brings back the height the handle gave each.
 
 **Finish.** A summary lists what to change, what still misses, and the monthly
-cost of both stacks. It copies a share link and downloads a report.
+cost of both stacks. It copies a share link, downloads a report and exports the
+stack.
+
+**Export stack.** Proposed, as tuned, as one Terraform file for the AWS provider
+6, in Terraform's purple. It shows what to fill in for each region (VPC, a subnet
+per zone, an image, the certificate when imported), what came from the tuning,
+and what AWS has no setting for (traffic, customers, how clients treat DNS, the
+goal), which the file lists as comments. A copy button stays over the code as it
+scrolls. Fixed targets become instances spread over the zones; auto scaling
+becomes a launch template, an Auto Scaling group and a CPU tracking policy.
+Failover and latency routing use CNAME records, as an alias record cannot keep
+the tuned TTL. Global Accelerator's name is an output, and with an ACM
+certificate a Route 53 record points the domain at it. Every value the simulator
+models is written out, as Terraform's defaults differ from AWS's. An ALB with
+targets in one zone gets a second subnet in another zone, for the ALB alone, as
+AWS needs two. A value the file cannot hold is refused with the reason, and the
+report says so in place of the file. Security groups, listener rules and tags
+are left to the user.
 
 **Report.** One HTML file that works offline, fits a phone and prints one topic to a
-page, with no scripts and no outside files. It looks like the cockpit: the chosen
+page, with no outside files and one script: the copy button of its Terraform
+section, allowed by its hash. It looks like the cockpit: the chosen
 failure opens it, both topologies show moving traffic with a way to pause it, and
 the changes read as a diff. It holds the goal and traffic, every failure tested with both outage
 plots, both configurations with the changes marked, and each line of both bills
@@ -460,7 +478,7 @@ Defaults apply unless stated. These run in CI.
 | 15 | Imported certificate expires, two healthy regions | Every request fails in both; no failover event |
 | 16 | Same as 15 with an ACM-issued certificate | Reported as unable to happen; goal met |
 | 17 | Suggested fix applied to a missed failure | That failure meets the goal at full sample size |
-| 18 | Hostile or malformed Terraform pasted | Nothing executes or leaves the page; unread settings are listed |
+| 18 | Hostile values exported as Terraform | They stay inside their strings or are refused; every example, with and without auto scaling, passes terraform fmt and validate |
 | 19 | Keyboard only: start, run, tune, restore an attempt, finish | Completes |
 | 20 | One ALB processing 1.08 GB an hour for 30 days | $22.42, as in AWS's own pricing example |
 | 21 | Only the health check interval changes | Both totals stay the same |
@@ -480,7 +498,7 @@ Defaults apply unless stated. These run in CI.
 ```
 src/engine/     simulation, no imports from ui/
 src/vendors/    one profile per product: defaults, sources, dates, labels
-src/scenarios/  examples, share links and Terraform import
+src/scenarios/  examples, share links and Terraform export
 src/ui/         React interface and the docs page
 prototype/      the agreed design, for reference only
 tests/          acceptance tests, numbered as in section 6
@@ -493,7 +511,7 @@ scripts. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI.
 **Budgets, enforced in CI:** under 150 KB of gzipped JavaScript to open any page,
 Lighthouse performance 95+, the speeds in section 4.3, and no main-thread task
 over 50 ms while simulating. Parts that not everyone needs, such as the report,
-Terraform import, another vendor or another layer, load when first used, and each
+Terraform export, another vendor or another layer, load when first used, and each
 stays under 50 KB.
 
 ## 8. Release and deployment
@@ -522,7 +540,7 @@ Each ends with a local review.
 1. **Foundation:** Claude Code rules, CI, security headers, empty page live.
 2. **Engine:** simulation, four AWS profiles, acceptance tests 1 to 11 and 13
    to 17.
-3. **Interface:** the cockpit, Terraform import, share links, HTML report,
+3. **Interface:** the cockpit, Terraform export, share links, HTML report,
    tests 12 and 18 to 23.
 4. **Hardening:** performance, accessibility, security review, `v0.1.0`.
 

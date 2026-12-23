@@ -50,7 +50,7 @@ const START: Moment = {
 const STEPS = [
   [
     "Describe",
-    "Define the stack you run today and the one you propose, or start from an example. Terraform import is coming.",
+    "Define the stack you run now and the one you propose, or start from an example.",
   ],
   [
     "Run",
@@ -62,7 +62,7 @@ const STEPS = [
   ],
   [
     "Finish",
-    "Download a report with every result, the config changes, and the cost line by line with links to check it at AWS.",
+    "Download a report with every result, the config changes, and the cost line by line with links to check it at AWS. Export Proposed as Terraform to deploy it.",
   ],
 ] as const;
 

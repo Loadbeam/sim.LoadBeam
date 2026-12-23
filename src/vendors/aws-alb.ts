@@ -6,6 +6,7 @@ const TARGET_HEALTH = `${DOCS}/application/load-balancer-target-groups.html`;
 const NODE_CHECKS =
   "https://aws.amazon.com/blogs/networking-and-content-delivery/rapidly-recover-from-application-failures-in-a-single-az";
 const HEALTH_CHECKS = `${DOCS}/application/target-group-health-checks.html`;
+const SUBNETS = `${DOCS}/application/application-load-balancers.html`;
 
 export const ALB_DEFAULTS: LoadBalancer = {
   type: "ALB",
@@ -28,6 +29,18 @@ export const ALB_DEFAULTS: LoadBalancer = {
 const checkedOn = "2026-12-19";
 
 export const ALB_BEHAVIOUR: readonly Behaviour[] = [
+  {
+    rule: "An ALB needs subnets in at least two Availability Zones, whatever zones its targets are in. With targets in one zone, the export gives the ALB one more subnet in another zone.",
+    label: "documented",
+    source: SUBNETS,
+    checkedOn: "2026-12-22",
+  },
+  {
+    rule: "With targets in one zone, only that zone's load balancer node is simulated. AWS also runs a node in the ALB's second zone, which forwards across zones, so losing that zone briefly affects the clients sent to its node.",
+    label: "approximated",
+    source: SUBNETS,
+    checkedOn: "2026-12-22",
+  },
   {
     rule: "Health checks run every 30 s with a 5 s timeout. Two failures in a row remove a target and five passes return it.",
     label: "documented",

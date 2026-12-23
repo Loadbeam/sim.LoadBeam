@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import { bill } from "../../src/cost/bill.ts";
 import { assess } from "../../src/engine/goal.ts";
@@ -11,7 +12,11 @@ import {
   type Setup,
 } from "../../src/scenarios/setup.ts";
 import { encodeLink } from "../../src/scenarios/share.ts";
-import { buildReport } from "../../src/ui/report/report.ts";
+import {
+  buildReport,
+  COPY_SCRIPT,
+  COPY_SCRIPT_HASH,
+} from "../../src/ui/report/report.ts";
 import { escapeHtml, SvgPen } from "../../src/ui/report/svg-pen.ts";
 import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
 
@@ -77,10 +82,14 @@ test("23: the report's totals are the cockpit's, and its lines add up", () => {
   expect(page.match(/class="big"/g)).toHaveLength(2 + 2 * 7 + 3);
 });
 
-test("23: the report loads nothing and runs nothing", () => {
+test("23: the report loads nothing, and runs only its copy button", () => {
   for (const { id } of EXAMPLES) {
     const { page } = make(id);
-    expect(page).not.toMatch(/<script|<iframe|<img|<link|@import|javascript:/i);
+    // One script, allowed by its hash and nothing else.
+    expect(page.match(/<script/gi)).toHaveLength(1);
+    expect(page).toContain(`<script>${COPY_SCRIPT}</script>`);
+    expect(page).toContain(`script-src '${COPY_SCRIPT_HASH}'`);
+    expect(page).not.toMatch(/<iframe|<img|<link|@import|javascript:/i);
     expect(page).not.toMatch(/\son\w+=/i);
     // Addresses appear only where a reader can choose to follow them.
     const loads = page.match(
@@ -135,4 +144,28 @@ test("the report covers only what was tested, and says what was not", () => {
   expect(part.match(/class="big"/g)).toHaveLength(2 + 2 * 2 + 3);
   // Certificates were not tested, so the key leaves that reason out.
   expect(part).not.toContain("</svg>certificate rejected</span>");
+});
+
+test("the copy button's hash is the hash of its script", () => {
+  const hash = createHash("sha256")
+    .update(COPY_SCRIPT, "utf8")
+    .digest("base64");
+  expect(COPY_SCRIPT_HASH).toBe(`sha256-${hash}`);
+});
+
+test("the report holds the Proposed stack as Terraform, as text", () => {
+  const { page } = make("first", 'https://x/"><b>bold</b>');
+  expect(page).toContain("<h2>Deploy Proposed</h2>");
+  expect(page).toContain("resource &#34;aws_lb&#34; &#34;us_west_2&#34;");
+  expect(page).not.toContain("<b>bold</b>");
+});
+
+test("a stack that cannot be exported says why in the report", () => {
+  const { input } = make("first");
+  // Only a hand-made link could hold this; the report must still hold up.
+  const proposed = { ...input.shared.proposed, instanceType: "not a type" };
+  const page = buildReport({ ...input, shared: { ...input.shared, proposed } });
+  expect(page).toContain("This stack cannot be exported as Terraform.");
+  expect(page).toContain("Unknown instance type.");
+  expect(page).not.toMatch(/<script/i);
 });

@@ -12,6 +12,9 @@
   --violet: light-dark(#d4bdf2, #8a63c9);
   --fail: light-dark(#d3123f, #ff4667);
   --focus: light-dark(#2b50d8, #8fa6ff);
+  /* Terraform's purple, for Export stack. Outlines take a lighter one on dark. */
+  --terraform: #7b42bc;
+  --terraform-line: light-dark(#7b42bc, #a37ae0);
   /* Wide screens keep everything in one centred column. */
   --column: 1344px;
   --gutter: max(5vw, 18px, (100vw - var(--column)) / 2);

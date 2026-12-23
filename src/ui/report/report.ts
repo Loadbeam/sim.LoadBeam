@@ -19,6 +19,11 @@ import {
   type Setup,
 } from "../../scenarios/setup.ts";
 import type { Shared } from "../../scenarios/share.ts";
+import {
+  type Exported,
+  exportStack,
+  FILE_NAME,
+} from "../../scenarios/terraform.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import { differences, shownKeys, value } from "../app/differences.ts";
 import { renderFlow } from "../app/draw-flow.ts";
@@ -243,6 +248,44 @@ const PARTS: [string, BillLine["part"][]][] = [
 ];
 
 /** One page that works offline, with no scripts and nothing from outside. */
+/**
+ * The report's one script: the Terraform section's Copy button. The page
+ * allows it by its hash and no other script. Where a downloaded page may not
+ * use the clipboard, it selects the file for Ctrl+C instead.
+ */
+export const COPY_SCRIPT =
+  'document.getElementById("copy").addEventListener("click",function(){var said=document.getElementById("copied"),code=document.getElementById("tf");function done(text){said.textContent=text;setTimeout(function(){said.textContent="Copy"},2000)}function select(){var range=document.createRange();range.selectNodeContents(code);var selection=getSelection();selection.removeAllRanges();selection.addRange(range);done("Selected: press Ctrl+C")}if(navigator.clipboard){navigator.clipboard.writeText(code.textContent).then(function(){done("Copied")},select)}else{select()}})';
+/** SHA-256 of COPY_SCRIPT; a unit test checks the two agree. */
+export const COPY_SCRIPT_HASH =
+  "sha256-MmgoOOHeVCExVMIyKlb3FiAfgGEu/Jt0TpN1HYaZ/BE=";
+
+/** yyyy-mm-dd in the reader's own time zone. */
+const isoDay = (date: Date) =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
+
+/** The Terraform for Proposed, or why the stack cannot be written as it. */
+function terraformOf(
+  shared: Shared,
+  link: string,
+  day: string,
+): Exported | string {
+  try {
+    return exportStack({
+      setup: shared.proposed,
+      load: shared.load,
+      goal: shared.goal,
+      link,
+      day,
+    });
+  } catch (error) {
+    return error instanceof RangeError
+      ? error.message
+      : "Change a setting, or start again from an example.";
+  }
+}
+
 export function buildReport(input: ReportInput): string {
   const { shared, results, verdicts, bills, link, date } = input;
   const { load, goal, failure, own } = shared;
@@ -392,16 +435,22 @@ export function buildReport(input: ReportInput): string {
     .map(({ name, rate }) => `${name} ${number(rate * load.peak, 0)}/s`)
     .join(", ");
 
+  const made = terraformOf(shared, link, isoDay(date));
+  const exported = typeof made === "string" ? null : made;
+  const deploy = exported
+    ? `<section><h2>Deploy Proposed</h2><p>The Proposed stack as Terraform, with every setting from this run. It is the file Export stack downloads in Loadbeam. Fill in the variables at the top for each region, then run <code>terraform plan</code> and read it before you apply. Security groups, listener rules and tags are yours to add.</p><dl class="deploy"><dt>From your tuning</dt><dd>${exported.tuned.map(escapeHtml).join("<br>")}</dd><dt>Not in the file</dt><dd>${exported.notInFile.map(escapeHtml).join("<br>")}</dd></dl><div class="tf"><div class="file">${FILE_NAME}<span>${exported.file.split("\n").length - 1} lines</span></div><div class="code"><button type="button" class="copy" id="copy"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9"/><path d="M11 5V2H2v9h3"/></svg><span id="copied" aria-live="polite">Copy</span></button><pre id="tf" tabindex="0" role="region" aria-label="The Terraform file">${escapeHtml(exported.file)}</pre></div></div></section>`
+    : `<section><h2>Deploy Proposed</h2><p>This stack cannot be exported as Terraform. ${escapeHtml(typeof made === "string" ? made : "")}</p></section>`;
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:"><title>Loadbeam report, ${day}</title><style>${FONTS}${styles}</style></head><body>${PATTERNS}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:${exported ? `; script-src '${COPY_SCRIPT_HASH}'` : ""}"><title>Loadbeam report, ${day}</title><style>${FONTS}${styles}</style></head><body>${PATTERNS}
 <header class="hero"><div class="in"><div class="bar"><div class="logo">${LOGO}Loadbeam</div><span>Outage and cost report</span><span>${day}</span></div>
 <h1>${labelOf(failure)}</h1><p>${escapeHtml(finding(NAMES.proposed, chosen.result, chosen.verdict, goal.recovery))} ${chosen.result.failed > 0 ? escapeHtml(reasons(chosen.result)) : ""}</p>
 <div class="race">${both((side) => `<div><b>${NAMES[side]}</b><div class="big">${headline(of(side, failure).result)}</div></div><div class="lane">${plot(of(side, failure).result)}${goalLine}</div>`)}<div class="axis">${goal.recovery > NEAR ? `<span style="left:${position(0)}">Failure</span>` : ""}<span class="g" style="left:${position(goal.recovery)}">Goal ${goal.recovery} s</span>${ticks}</div></div></div></header>
 <main class="in"><section><label class="still"><input type="checkbox" id="still"> Pause traffic</label><h2>Where the traffic goes</h2><p>${moment} s after the failure. Width is requests per second, red is failing, and each other colour is the region serving it. One dot is ${dotFor(peak)} requests per second.</p>${both((side) => `<h3>${NAMES[side]}</h3><div class="scroll" tabindex="0" role="region" aria-label="${NAMES[side]}, traffic">${ribbons(side)}</div>`)}<div class="story">${both(story)}</div></section>
 <section><h2>${untested.length === 0 ? "Every failure" : "Failures tested"}, both stacks</h2><p>Each stack, as configured below, simulated through ${untested.length === 0 ? "all " : ""}${tested.length} ${tested.length === 1 ? "failure" : "failures"} at ${load.peak}× normal traffic: ${customers}. The dotted line is the goal, under 1% of requests failing within ${goal.recovery} s. Each bar ends ${LAST} s after the failure.${untested.length > 0 ? ` Not tested: ${untested.map(labelOf).join(", ")}.` : ""}</p>${key && `<p class="key">${key}</p>`}<div class="tests">${tested.map(test).join("")}</div></section>
 <section><h2>What to change</h2>${changes.length > 0 ? `<div class="diff" tabindex="0" role="region" aria-label="What to change"><div>Current to Proposed</div>${diff}</div>` : "<p>Nothing. Both stacks are the same.</p>"}<h3>Full configuration</h3><table><thead><tr><th scope="col">Setting</th><th scope="col">Current</th><th scope="col">Proposed</th></tr></thead><tbody>${settings}</tbody></table></section>
+${deploy}
 <section><h2>What it costs</h2><div class="money">${both((side) => `<div><b>${NAMES[side]}, a month</b><div class="big">${dollars(bills[side].total)}</div>${dollars(bills[side].total * 12)} a year, ${targets(side)}</div>`)}<div><b>Difference, a month</b><div class="big">${more === 0 ? "None" : `${more > 0 ? "+" : "−"}${dollars(Math.abs(more))}`}</div></div></div>
 ${PARTS.map(([name, parts]) => `<div class="part"><b>${name}</b>${both((side) => `<div><i style="width:${((part(side, parts) / most) * 80).toFixed(1)}%"></i>${dollars(part(side, parts))}</div>`)}</div>`).join("")}<p class="note">Black is Current, gold is Proposed.</p></section>
 <section><h2>Check the bill with AWS</h2><p>Open a line’s form and enter the values beside it. Save the estimate in the AWS Pricing Calculator to get a link you can share.</p>${both(invoice)}</section></main>
-<footer><div class="in"><h3 style="margin-top:0">Read this before you rely on it</h3><p>Loadbeam models how AWS behaves, not your exact system. Use this to compare designs, not to predict a real outage or a real bill. Every request opens its own connection here, so clients that reuse connections recover later than shown.</p><p>Prices are AWS on-demand list prices from ${AWS_PRICES.checkedOn}. A month is ${usage.hours} hours at normal traffic, with an average response of ${load.responseKb} KB. Not counted: storage, NAT, cross-zone traffic, public IPv4 addresses, taxes and your discounts. With auto scaling, the targets per zone are counted, not what it adds at peak.</p><p>Price sources: <a href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2</a>, <a href="https://aws.amazon.com/elasticloadbalancing/pricing/">Elastic Load Balancing</a>, <a href="https://aws.amazon.com/global-accelerator/pricing/">Global Accelerator</a>, <a href="https://aws.amazon.com/route53/pricing/">Route 53</a>.${load.split === "worldwide" ? ` Worldwide customers follow internet users by country from <a href="https://datareportal.com/">${WORLDWIDE_SOURCE}</a>.` : ""}</p><p>To run this again or keep tuning, <a href="${escapeHtml(link)}">open both stacks in Loadbeam</a>. Made with engine version ${ENGINE_VERSION}.</p></div></footer></body></html>`;
+<footer><div class="in"><h3 style="margin-top:0">Read this before you rely on it</h3><p>Loadbeam models how AWS behaves, not your exact system. Use this to compare designs, not to predict a real outage or a real bill. Every request opens its own connection here, so clients that reuse connections recover later than shown.</p><p>Prices are AWS on-demand list prices from ${AWS_PRICES.checkedOn}. A month is ${usage.hours} hours at normal traffic, with an average response of ${load.responseKb} KB. Not counted: storage, NAT, cross-zone traffic, public IPv4 addresses, taxes and your discounts. With auto scaling, the targets per zone are counted, not what it adds at peak.</p><p>Price sources: <a href="https://aws.amazon.com/ec2/pricing/on-demand/">EC2</a>, <a href="https://aws.amazon.com/elasticloadbalancing/pricing/">Elastic Load Balancing</a>, <a href="https://aws.amazon.com/global-accelerator/pricing/">Global Accelerator</a>, <a href="https://aws.amazon.com/route53/pricing/">Route 53</a>.${load.split === "worldwide" ? ` Worldwide customers follow internet users by country from <a href="https://datareportal.com/">${WORLDWIDE_SOURCE}</a>.` : ""}</p><p>To run this again or keep tuning, <a href="${escapeHtml(link)}">open both stacks in Loadbeam</a>. Made with engine version ${ENGINE_VERSION}.</p></div></footer>${exported ? `<script>${COPY_SCRIPT}</script>` : ""}</body></html>`;
 }
