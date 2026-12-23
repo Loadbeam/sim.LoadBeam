@@ -789,6 +789,16 @@ test("Export stack shows the Proposed stack as Terraform, copies and downloads i
     'resource "aws_globalaccelerator_accelerator"',
   );
   await expect(page.getByText("From your tuning")).toBeVisible();
+  // The notes beside the code scroll on their own, so keyboards reach them.
+  await expect(
+    page.getByRole("region", {
+      name: "What to fill in, and what the file holds",
+    }),
+  ).toHaveAttribute("tabindex", "0");
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations).toEqual([]);
 
   await code.getByRole("button", { name: "Copy" }).click();
   await expect(code.getByRole("button", { name: "Copied" })).toBeVisible();
