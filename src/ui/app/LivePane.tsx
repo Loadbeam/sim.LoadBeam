@@ -178,7 +178,7 @@ export function LivePane(props: Props) {
   // Every render can bring a new result or setting.
   useEffect(() => {
     outdated.current = true;
-    playback.draw();
+    playback.drawSoon();
   });
 
   return (
