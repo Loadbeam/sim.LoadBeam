@@ -472,7 +472,7 @@ test("behind Global Accelerator, the load balancer's DNS failover plays no part"
   }
 });
 
-test("behind Global Accelerator, a lost zone is told as its choice, not DNS", () => {
+test("behind Global Accelerator, a lost zone is told as the load balancer's, not DNS", () => {
   const setup = EXAMPLES.find(({ id }) => id === "first")?.proposed;
   const zone = FAILURES.find(({ id }) => id === "zone");
   if (!setup || !zone) throw new Error("missing example");
@@ -484,7 +484,7 @@ test("behind Global Accelerator, a lost zone is told as its choice, not DNS", ()
   );
   const told = stories(result, stack).map(({ text }) => text);
   expect(
-    told.some((text) => text.startsWith("Global Accelerator stops sending to")),
+    told.some((text) => text.startsWith("The load balancer stops using")),
   ).toBe(true);
   expect(told.some((text) => text.endsWith("leaves DNS"))).toBe(false);
 });

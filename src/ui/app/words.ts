@@ -144,17 +144,17 @@ function sentence(event: TimelineEvent, count: number, stack: Stack): string {
       return `${zone || place} sends traffic to unhealthy targets too`;
     case "failOpenEntered":
       return `${zone || place} has no healthy target, so it uses them all`;
-    // Behind Global Accelerator a zone is chosen without DNS.
+    // Behind Global Accelerator the load balancer picks zones without DNS.
     case "recordWithdrawn":
       return zone
         ? accelerated
-          ? `Global Accelerator stops sending to ${zone}`
+          ? `The load balancer stops using ${zone}`
           : `${zone} leaves DNS`
         : `${router} stops sending clients to ${place}`;
     case "recordRestored":
       return zone
         ? accelerated
-          ? `Global Accelerator sends to ${zone} again`
+          ? `The load balancer uses ${zone} again`
           : `${zone} is back in DNS`
         : `${router} sends clients to ${place} again`;
     case "endpointUnhealthy":

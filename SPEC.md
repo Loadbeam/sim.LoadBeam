@@ -126,9 +126,10 @@ typical for failover.
     anycast addresses, and it never looks up the load balancer's name, so the
     load balancer's DNS plays no part. AWS says not to set a DNS failover
     threshold there, so the setting is not offered and the export leaves it out.
-    Global Accelerator picks a region by endpoint health. Inside that region a
-    zone stops getting traffic only when it is lost or shifted away. AWS does not
-    say how it spreads traffic across zones, so that is approximated.
+    Global Accelerator picks a region and its load balancer by endpoint health.
+    The load balancer then spreads the traffic across its zones that are not lost
+    or shifted away. AWS does not describe that spread behind Global Accelerator,
+    so it is approximated.
 
 ### 3.3 To confirm before coding the rule
 

@@ -75,11 +75,11 @@ export interface RegionState {
   /** The nodes DNS gives out. Replaced, never changed, so clients can keep it. */
   answer: readonly Node[];
   /**
-   * The nodes Global Accelerator sends to. It never looks up the load
-   * balancer's name, so DNS failover plays no part.
+   * The nodes that get traffic behind Global Accelerator. It never looks up
+   * the load balancer's name, so DNS failover plays no part.
    */
   reach: readonly Node[];
-  /** Behind Global Accelerator, whose choice of zone is what changes. */
+  /** Behind Global Accelerator, where zones change without DNS. */
   accelerated: boolean;
   /** Whether any checker sees a healthy target. */
   healthy: boolean;
