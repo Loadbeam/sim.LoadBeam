@@ -3,6 +3,7 @@ import type { Bill } from "../../cost/bill.ts";
 import type { Verdict } from "../../engine/goal.ts";
 import { labelOf, listed, OWN } from "../../scenarios/own.ts";
 import { encodeLink, type Shared } from "../../scenarios/share.ts";
+import { TERRAFORM_ON_DARK, TERRAFORM_ON_LIGHT } from "../landing/brands.ts";
 import type { ReportInput } from "../report/report.ts";
 import { differences } from "./differences.ts";
 import { ExportStack } from "./ExportStack.tsx";
@@ -159,9 +160,23 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
             <button
               ref={exportButton}
               type="button"
-              className="terraform"
+              className="export-stack"
               onClick={() => setExporting(true)}
             >
+              <img
+                className="mark-light"
+                src={TERRAFORM_ON_LIGHT}
+                alt=""
+                width={14}
+                height={20}
+              />
+              <img
+                className="mark-dark"
+                src={TERRAFORM_ON_DARK}
+                alt=""
+                width={14}
+                height={20}
+              />
               Export stack
             </button>
             <button

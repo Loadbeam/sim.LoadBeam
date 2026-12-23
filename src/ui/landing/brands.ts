@@ -13,3 +13,5 @@ const mark = (file: string): string => {
 export const GITHUB_BLACK = mark("github-black.svg");
 export const GITHUB_WHITE = mark("github-white.svg");
 export const CLOUDFLARE = mark("cloudflare.png");
+export const TERRAFORM_ON_LIGHT = mark("terraform-mark-on-light.svg");
+export const TERRAFORM_ON_DARK = mark("terraform-mark-on-dark.svg");

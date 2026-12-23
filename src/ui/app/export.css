@@ -7,6 +7,19 @@
   font-weight: 600;
 }
 
+/* Terraform's mark and outline in its own purples; the words keep the ink. */
+.cockpit .actions .export-stack {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--terraform-line);
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .cockpit .actions .terraform:disabled {
   opacity: 0.5;
 }
