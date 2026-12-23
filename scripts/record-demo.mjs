@@ -17,9 +17,14 @@ const SIZE = { width: 1280, height: 800 };
 /** A beat between steps, so a viewer can follow the pointer. */
 const BEAT = 1300;
 
+/** @param {string[]} args */
 const ffmpeg = (...args) =>
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", ...args]);
 
+/**
+ * @param {"light" | "dark"} theme
+ * @returns {Promise<Record<string, string | undefined>>}
+ */
 async function record(theme) {
   const dir = mkdtempSync(join(tmpdir(), "demo-"));
   const browser = await chromium.launch(
@@ -39,8 +44,10 @@ async function record(theme) {
   await page.waitForTimeout(800);
   const start = Date.now();
 
+  /** @type {{ t: number; x: number | null; y: number | null; caption: string; step: number }[]} */
   const moments = [];
   const now = () => Math.round((Date.now() - start) / 10) / 100;
+  /** @param {string} caption @param {number} step @param {{ x: number; y: number } | null} [at] */
   const mark = (caption, step, at = null) =>
     moments.push({
       t: now(),
@@ -49,6 +56,7 @@ async function record(theme) {
       caption,
       step,
     });
+  /** @param {import("@playwright/test").Locator} locator */
   const centre = async (locator) => {
     const box = await locator.boundingBox();
     if (!box) throw new Error(`Not on screen: ${locator}`);
@@ -58,6 +66,11 @@ async function record(theme) {
     };
   };
   /** The pointer moves first, so the click lands as the caption shows. */
+  /**
+   * @param {import("@playwright/test").Locator} locator
+   * @param {string} caption
+   * @param {number} step
+   */
   const tap = async (locator, caption, step, times = 1) => {
     mark(caption, step, await centre(locator));
     await page.waitForTimeout(700);
@@ -109,6 +122,7 @@ async function record(theme) {
   await page.waitForTimeout(4500);
 
   const video = page.video();
+  if (!video) throw new Error("Playwright did not record this page.");
   await context.close();
   await browser.close();
   const raw = await video.path();
@@ -174,6 +188,6 @@ async function record(theme) {
   return { slow, over, interval, fast };
 }
 
-for (const theme of ["light", "dark"]) {
+for (const theme of /** @type {const} */ (["light", "dark"])) {
   console.log(theme, await record(theme));
 }
