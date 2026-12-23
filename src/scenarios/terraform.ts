@@ -112,13 +112,6 @@ export function exportStack(input: ExportInput): Exported {
   const alb = setup.balancer === "ALB";
   if (!alb && setup.balancer !== "NLB")
     throw new RangeError("Unknown load balancer.");
-  // AWS needs subnets in two zones for an ALB, in each region.
-  const lone = regions.find(({ zones }) => zones < 2);
-  if (alb && lone) {
-    throw new RangeError(
-      `An ALB needs at least two zones, and ${lone.id} has one. Give it a second zone, or use an NLB.`,
-    );
-  }
   if (alb && !ALGORITHMS.has(setup.algorithm)) {
     throw new RangeError("Unknown algorithm.");
   }
@@ -217,7 +210,10 @@ export function exportStack(input: ExportInput): Exported {
     region: id,
     items: [
       "VPC",
-      `subnets for ${Array.from(ZONE_LETTERS.slice(0, zones)).join(" and ")}`,
+      `${zones === 1 ? "subnet" : "subnets"} for ${Array.from(ZONE_LETTERS.slice(0, zones)).join(" and ")}`,
+      ...(alb && zones < 2
+        ? ["a second subnet in another zone, for the ALB"]
+        : []),
       "image",
       ...(acm ? [] : ["certificate"]),
     ],
@@ -232,8 +228,11 @@ export function exportStack(input: ExportInput): Exported {
       line("  type = object({");
       line("    vpc_id          = string");
       line(
-        `    subnet_ids      = list(string) ${comment(`${zones}, one per zone: ${Array.from(ZONE_LETTERS.slice(0, zones)).join(", ")}`)}`,
+        `    subnet_ids      = list(string) ${comment(zones === 1 ? "1, for zone a" : `${zones}, one per zone: ${Array.from(ZONE_LETTERS.slice(0, zones)).join(", ")}`)}`,
       );
+      if (alb && zones < 2) {
+        line("    alb_subnet_id   = string");
+      }
       line("    ami_id          = string");
       if (!acm) line("    certificate_arn = string");
       line("  })");
@@ -266,13 +265,24 @@ export function exportStack(input: ExportInput): Exported {
 
   for (const { id, name, zones } of regions) {
     const provider = `aws.${name}`;
+    if (alb && zones < 2) {
+      line(
+        comment(
+          "An ALB needs subnets in two zones. The second only holds its node, which forwards to the targets.",
+        ),
+      );
+    }
     block(`resource "aws_lb" ${hclString(name)}`, () => {
       line(`  provider           = ${provider}`);
       line(`  name               = ${hclString(`loadbeam-${id}`)}`);
       line(
         `  load_balancer_type = ${hclString(alb ? "application" : "network")}`,
       );
-      line(`  subnets            = var.${name}.subnet_ids`);
+      line(
+        alb && zones < 2
+          ? `  subnets            = concat(var.${name}.subnet_ids, [var.${name}.alb_subnet_id])`
+          : `  subnets            = var.${name}.subnet_ids`,
+      );
     });
 
     block(`resource "aws_lb_target_group" ${hclString(name)}`, () => {
@@ -379,7 +389,7 @@ export function exportStack(input: ExportInput): Exported {
       });
       line(
         comment(
-          `From ${perZone} to ${maxPerZone} targets in each of ${zones} zones.`,
+          `From ${perZone} to ${maxPerZone} targets ${zones === 1 ? "in its one zone" : `in each of ${zones} zones`}.`,
         ),
       );
       block(`resource "aws_autoscaling_group" ${hclString(name)}`, () => {
@@ -420,12 +430,14 @@ export function exportStack(input: ExportInput): Exported {
       block(`resource "aws_instance" ${hclString(name)}`, () => {
         line(`  provider      = ${provider}`);
         line(
-          `  count         = ${perZone * zones} ${comment(`${perZone} in each of ${zones} zones`)}`,
+          `  count         = ${perZone * zones} ${comment(zones === 1 ? "all in one zone" : `${perZone} in each of ${zones} zones`)}`,
         );
         line(`  ami           = var.${name}.ami_id`);
         line(`  instance_type = ${hclString(setup.instanceType)}`);
         line(
-          `  subnet_id     = var.${name}.subnet_ids[count.index % ${zones}]`,
+          zones === 1
+            ? `  subnet_id     = var.${name}.subnet_ids[0]`
+            : `  subnet_id     = var.${name}.subnet_ids[count.index % ${zones}]`,
         );
       });
       block(

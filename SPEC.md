@@ -385,8 +385,9 @@ becomes a launch template, an Auto Scaling group and a CPU tracking policy.
 Failover and latency routing use CNAME records, as an alias record cannot keep
 the tuned TTL. Global Accelerator's name is an output, and with an ACM
 certificate a Route 53 record points the domain at it. Every value the simulator
-models is written out, as Terraform's defaults differ from AWS's. A stack AWS
-cannot build, such as an ALB with one zone, is refused with the reason, and the
+models is written out, as Terraform's defaults differ from AWS's. An ALB with
+targets in one zone gets a second subnet in another zone, for the ALB alone, as
+AWS needs two. A value the file cannot hold is refused with the reason, and the
 report says so in place of the file. Security groups, listener rules and tags
 are left to the user.
 

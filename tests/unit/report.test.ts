@@ -162,13 +162,10 @@ test("the report holds the Proposed stack as Terraform, as text", () => {
 
 test("a stack that cannot be exported says why in the report", () => {
   const { input } = make("first");
-  const proposed = {
-    ...input.shared.proposed,
-    regions: [{ id: "us-east-1" as const, zones: 1 }],
-    entry: "alias" as const,
-  };
+  // Only a hand-made link could hold this; the report must still hold up.
+  const proposed = { ...input.shared.proposed, instanceType: "not a type" };
   const page = buildReport({ ...input, shared: { ...input.shared, proposed } });
   expect(page).toContain("This stack cannot be exported as Terraform.");
-  expect(page).toContain("An ALB needs at least two zones");
+  expect(page).toContain("Unknown instance type.");
   expect(page).not.toMatch(/<script/i);
 });

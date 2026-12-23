@@ -45,6 +45,14 @@ VARIANTS.push(
     }),
   ],
   [
+    "one-zone-alb",
+    change(EXAMPLES[0]?.proposed as Setup, {
+      regions: [{ id: "us-east-1", zones: 1 }],
+      entry: "alias",
+      targetsPerZone: 10,
+    }),
+  ],
+  [
     "one-zone-nlb",
     change(EXAMPLES[0]?.proposed as Setup, {
       regions: [{ id: "eu-west-1", zones: 1 }],
@@ -186,14 +194,35 @@ describe("the exported Terraform", () => {
     expect(tuned.join(" ")).toContain("nearest healthy region");
   });
 
-  test("an ALB with one zone is refused, as AWS needs two, and says why", () => {
+  test("an ALB with targets in one zone gets a second subnet, as AWS needs", () => {
     const setup = change(EXAMPLES[0]?.proposed as Setup, {
       regions: [{ id: "us-east-1", zones: 1 }],
       entry: "alias",
+      targetsPerZone: 10,
     });
-    expect(() => fileOf(setup)).toThrow(
-      "An ALB needs at least two zones, and us-east-1 has one.",
+    const { file, fillIn } = exportStack(input(setup));
+    expect(file).toContain(
+      "subnets            = concat(var.us_east_1.subnet_ids, [var.us_east_1.alb_subnet_id])",
     );
+    expect(file).toContain("alb_subnet_id   = string");
+    expect(file).toMatch(/count += {1,2}10 # all in one zone/);
+    expect(fillIn[0]?.items).toEqual([
+      "VPC",
+      "subnet for a",
+      "a second subnet in another zone, for the ALB",
+      "image",
+      "certificate",
+    ]);
+  });
+
+  test("an NLB in one zone needs no second subnet", () => {
+    const setup = change(EXAMPLES[0]?.proposed as Setup, {
+      regions: [{ id: "us-east-1", zones: 1 }],
+      entry: "alias",
+      balancer: "NLB",
+      algorithm: "flow_hash",
+    });
+    expect(fileOf(setup)).not.toContain("alb_subnet_id");
   });
 
   test("as many targets as the form allows can be exported", () => {
