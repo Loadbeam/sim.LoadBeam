@@ -142,9 +142,13 @@
   height: 64px;
 }
 
-.deck.slim .finding {
+.deck.slim .result {
   min-height: 0;
   margin: 2px 0 0;
+}
+
+.deck.slim .finding {
+  padding-block: 2px;
   overflow: hidden;
   font-size: 0.8125rem;
   text-overflow: ellipsis;

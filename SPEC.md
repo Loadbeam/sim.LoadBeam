@@ -354,6 +354,13 @@ stays on screen where it stopped, marked as the last run, until Run starts a new
 one. One button says Run, or Pause while playing, and Run carries on after a pause
 if nothing changed. The timeline fills in as the clock moves. When it ends, or is
 skipped, one sentence states the finding from the results, never from fixed text.
+The sentence turns into a bar: green when Proposed meets the goal, red when it
+does not. With some simulations selected, or Custom, each result shows this way
+and stays 4 s before the next one plays; green then fades back to a plain line,
+and red stays until the next one starts. With Test all, the results wait for the
+end, where one bar says in how many failures Proposed met the goal, and stays.
+Either bar has × to close it sooner, which also moves on to the next failure.
+With reduced motion nothing fades and results do not wait.
 Reset clears everything except the stacks, the customers and the goal: the run,
 the attempts and what was broken in Custom. What is ticked goes back to every
 built-in simulation.

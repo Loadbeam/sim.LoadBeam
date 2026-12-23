@@ -51,6 +51,7 @@ import {
   type Plan,
   reduce,
   type State,
+  testsAll,
 } from "./state.ts";
 import { Tuning } from "./Tuning.tsx";
 import { dotFor } from "./traffic.ts";
@@ -64,6 +65,9 @@ const PANELS: { id: Panel; label: string }[] = [
 ];
 /** Read once: the page never changes version while open. */
 const VERSION = readVersion().replace(/^(?=\d+\.\d+\.\d+$)/, "v");
+
+/** How long a result stays before the next ticked failure plays. */
+const HOLD_MS = 4000;
 
 const prefersStill = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -101,6 +105,8 @@ export function App() {
   const [state, dispatch] = useReducer(reduce, arrival.state);
   const [notice, setNotice] = useState(arrival.notice);
   const [finishing, setFinishing] = useState(false);
+  /** A failure whose result stays on screen before the run moves on. */
+  const [held, setHeld] = useState<string | null>(null);
   /** The stack that takes most of the room, or null for half each. */
   const [large, setLarge] = useState<Side | null>(null);
   const [playback] = useState(() => new Playback());
@@ -324,9 +330,38 @@ export function App() {
     if (stale) playback.pause();
   }, [playback, stale]);
   // Asks the clock itself, because the effects above may have just reset it.
+  // With some failures ticked, each result stays a moment before the next one
+  // plays. Test all shows one result at the end instead.
   useEffect(() => {
-    if (playback.finished) dispatch({ do: "end" });
+    if (!playback.finished) return;
+    const more = nextOf(ticked, [...done, playing]) !== undefined;
+    const hold = ran && more && !testsAll(ticked) && !prefersStill();
+    if (hold && !known) setHeld(playing);
+    dispatch({ do: "end", hold });
   }, [playback, finished, shown?.run, shown?.replay, playing]);
+  useEffect(() => {
+    if (held === null) return;
+    const moveOn = setTimeout(() => {
+      setHeld(null);
+      dispatch({ do: "next", from: held });
+    }, HOLD_MS);
+    return () => clearTimeout(moveOn);
+  }, [held]);
+  const moveOn =
+    held === null
+      ? null
+      : () => {
+          setHeld(null);
+          dispatch({ do: "next", from: held });
+        };
+  // Test all ends with how Proposed did across the run.
+  const summary =
+    ran && over && testsAll(ticked) && ticked.every((id) => done.includes(id))
+      ? {
+          met: ticked.filter((id) => verdicts.proposed[id]?.met).length,
+          of: ticked.length,
+        }
+      : null;
 
   const complete =
     !dragging &&
@@ -610,6 +645,9 @@ export function App() {
         stacks={stacks}
         results={pick(results, playing)}
         verdicts={pick(verdicts, playing)}
+        summary={summary}
+        everything={testsAll(ticked)}
+        onMoveOn={moveOn}
         ghost={ghost}
         attempts={attempts}
         current={current}

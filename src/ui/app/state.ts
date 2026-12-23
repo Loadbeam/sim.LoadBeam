@@ -127,7 +127,13 @@ export type Action =
   | { do: "run" }
   /** Back to the stacks as they are, with nothing ticked, broken or run. */
   | { do: "reset" }
-  | { do: "end" }
+  /**
+   * The failure on screen has played to its end. `hold` keeps it on screen, so
+   * its result can be read, until `next` moves on.
+   */
+  | { do: "end"; hold?: boolean }
+  /** On to the next ticked failure, if `from` is still the one on screen. */
+  | { do: "next"; from: string }
   | { do: "restore"; id: number }
   | { do: "panel"; panel: Panel };
 
@@ -150,6 +156,10 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
 const [first] = EXAMPLES as [Example];
 /** Every built-in simulation, which is what a fresh page tests. */
 const BUILT_IN = listed().filter((id) => id !== OWN);
+
+/** Whether every built-in simulation is ticked, as Test all ticks them. */
+export const testsAll = (ticked: string[]): boolean =>
+  BUILT_IN.every((id) => ticked.includes(id));
 export const INITIAL: State = {
   plan: planOf(first, DEFAULT_LOAD, { recovery: 60, availability: 0.999 }),
   ticked: BUILT_IN,
@@ -459,7 +469,14 @@ export function reduce(state: State, action: Action): State {
           : one,
       );
       const next = { ...state, attempts, shown: { ...shown, done } };
-      return state.ran ? play(next, nextOf(state.ticked, done)) : next;
+      return state.ran && !action.hold
+        ? play(next, nextOf(state.ticked, done))
+        : next;
+    }
+    case "next": {
+      const { shown } = state;
+      if (!state.ran || shown?.failure !== action.from) return state;
+      return play(state, nextOf(state.ticked, shown.done));
     }
     case "restore": {
       const attempt = state.attempts.find(({ id }) => id === action.id);

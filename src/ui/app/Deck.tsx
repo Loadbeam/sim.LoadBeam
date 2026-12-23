@@ -54,6 +54,12 @@ interface Props {
   stacks: Record<Side, Stack>;
   results: Partial<Record<Side, Result>>;
   verdicts: Partial<Record<Side, Verdict>>;
+  /** At the end of Test all: in how many of the failures Proposed met the goal. */
+  summary: { met: number; of: number } | null;
+  /** Whether every built-in simulation is ticked, so results wait for the end. */
+  everything: boolean;
+  /** Moves on to the next failure while a result is held, else null. */
+  onMoveOn: (() => void) | null;
   ghost: Result | null;
   attempts: Attempt[];
   current: number | null;
@@ -133,9 +139,7 @@ export function Deck(props: Props) {
       </div>
       <div className="timeline">
         <TimelinePlot {...props} />
-        <p className="finding" role="status">
-          {error ?? <Finding {...props} />}
-        </p>
+        <ResultLine {...props} />
       </div>
       <div className="log">
         <div role="tablist" aria-label="Details">
@@ -211,6 +215,56 @@ function Clock({ playback }: { playback: Playback }) {
   return <span ref={element} className="clock" />;
 }
 
+/** How long a met goal stays green, before the line is plain again. */
+const GREEN_MS = 4000;
+
+/**
+ * The finding under the timeline. A result turns it green when Proposed met
+ * the goal and red when it did not: after each failure when only some are
+ * ticked, and once at the end of Test all. Green fades back to a plain line,
+ * and either can be closed sooner.
+ */
+function ResultLine(props: Props) {
+  const { error, ran, finished, stale, verdicts, summary, everything } = props;
+  const result = props.results.proposed;
+  const met = summary ? summary.met === summary.of : verdicts.proposed?.met;
+  const shows =
+    error === null &&
+    ran &&
+    finished &&
+    !stale &&
+    met !== undefined &&
+    (summary !== null || !everything);
+  // The result itself says which one was closed, so the next one shows.
+  const [closed, setClosed] = useState<Result | undefined>();
+  const tone = shows && result !== closed ? (met ? "met" : "missed") : null;
+  useEffect(() => {
+    if (tone !== "met" || summary) return;
+    const fade = setTimeout(() => setClosed(result), GREEN_MS);
+    return () => clearTimeout(fade);
+  }, [tone, summary, result]);
+  return (
+    <div className={tone ? `result ${tone}` : "result"}>
+      <p className="finding" role="status">
+        {error ?? <Finding {...props} />}
+      </p>
+      {tone && (
+        <button
+          type="button"
+          className="close"
+          aria-label="Close the result"
+          onClick={() => {
+            setClosed(result);
+            props.onMoveOn?.();
+          }}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Finding(props: Props) {
   const { ran, finished, stale, results, verdicts, goal } = props;
   const label = `${props.label}${props.progress}`;
@@ -228,6 +282,15 @@ function Finding(props: Props) {
     return running && !playing
       ? "Paused. Press Run to carry on."
       : `${label} is running. The result shows at the end.`;
+  }
+  if (props.summary) {
+    const { met, of } = props.summary;
+    const count = met === of ? `all ${of}` : `${met} of ${of}`;
+    return (
+      <strong>
+        {STACK_NAMES.proposed} meets the goal in {count} failures tested.
+      </strong>
+    );
   }
   const why = result.failed > 0 ? ` ${reasons(result)}` : "";
   return (
