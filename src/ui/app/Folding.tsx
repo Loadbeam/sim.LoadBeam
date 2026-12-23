@@ -66,8 +66,8 @@ export function Rail(props: {
 const STEP = 0.05;
 
 /**
- * The handle between Today and Proposed. A window splitter in ARIA terms: its
- * value is Today's share of the height.
+ * The handle between Current and Proposed. A window splitter in ARIA terms: its
+ * value is Current's share of the height.
  */
 export function Divider(props: {
   split: number;
@@ -100,11 +100,11 @@ export function Divider(props: {
       tabIndex={0}
       className="divider"
       aria-orientation="horizontal"
-      aria-label="Resize Today and Proposed"
+      aria-label="Resize Current and Proposed"
       aria-valuenow={share}
       aria-valuemin={LEAST_SPLIT * 100}
       aria-valuemax={MOST_SPLIT * 100}
-      aria-valuetext={`Today ${share}%, Proposed ${100 - share}%`}
+      aria-valuetext={`Current ${share}%, Proposed ${100 - share}%`}
       title="Drag to resize. Double click to share equally."
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);

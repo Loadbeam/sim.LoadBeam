@@ -33,7 +33,7 @@ const shared = (change: Partial<Shared> = {}): Shared => {
   };
 };
 const { today } = shared();
-/** Today as a link from before region lists would have it, minus the region. */
+/** Current as a link from before region lists would have it, minus the region. */
 const { regions: _, ...flat } = today;
 const linkOf = (value: unknown) =>
   `#v1.${Buffer.from(JSON.stringify(value)).toString("base64url")}`;

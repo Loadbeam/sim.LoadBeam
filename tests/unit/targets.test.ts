@@ -216,7 +216,7 @@ test("what was done reads as one line, and each stack tells its own part", () =>
     100,
   );
   expect(sequence(own, { today: ON, proposed: ON })).toBe(
-    "+30s Today: target 2 in us-east-1a stops getting new requests, +40s Proposed: target 2 in us-east-1a shuts down",
+    "+30s Current: target 2 in us-east-1a stops getting new requests, +40s Proposed: target 2 in us-east-1a shuts down",
   );
   const [first] = stories(play(own), ON, ownOf(own, "today"));
   expect(first?.text).toBe("Target 2 in us-east-1a stops getting new requests");

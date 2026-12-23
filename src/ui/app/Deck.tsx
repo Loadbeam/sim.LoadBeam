@@ -442,7 +442,7 @@ function Numbers({ results, verdicts }: Props) {
       <thead>
         <tr>
           <td />
-          <th scope="col">Today</th>
+          <th scope="col">Current</th>
           <th scope="col">Proposed</th>
         </tr>
       </thead>
@@ -484,7 +484,7 @@ function TrafficTable({ results, stacks, load, failure, own }: Props) {
       <thead>
         <tr>
           <th scope="col">Time</th>
-          <th scope="col">Today</th>
+          <th scope="col">Current</th>
           <th scope="col">Proposed</th>
         </tr>
       </thead>

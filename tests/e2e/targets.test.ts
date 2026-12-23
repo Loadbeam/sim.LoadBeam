@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-const pane = (page: Page, name: "Today" | "Proposed") =>
+const pane = (page: Page, name: "Current" | "Proposed") =>
   page.locator(".pane").filter({
     has: page.getByRole("heading", { name, exact: true }),
   });
@@ -24,7 +24,7 @@ const custom = async (page: Page, alone = true) => {
 };
 const run = (page: Page) =>
   page.getByRole("button", { name: "Run", exact: true });
-const expand = (page: Page, name: "Today" | "Proposed") =>
+const expand = (page: Page, name: "Current" | "Proposed") =>
   pane(page, name)
     .getByRole("button", { name: `Expand ${name}` })
     .click();
@@ -35,7 +35,7 @@ test.beforeEach(async ({ page, isMobile }) => {
 });
 
 /** The button of a target, whatever it is doing. */
-const target = (page: Page, side: "Today" | "Proposed", name: string) =>
+const target = (page: Page, side: "Current" | "Proposed", name: string) =>
   pane(page, side).getByRole("button", { name: new RegExp(`^${name},`) });
 
 test("a target planned from the keyboard is shut down in one stack only", async ({
@@ -43,12 +43,12 @@ test("a target planned from the keyboard is shut down in one stack only", async 
 }) => {
   await page.goto("/app/");
   await custom(page, false);
-  await expand(page, "Today");
-  const one = target(page, "Today", "Target 2 in us-east-1a");
+  await expand(page, "Current");
+  const one = target(page, "Current", "Target 2 in us-east-1a");
   await one.focus();
   await page.keyboard.press("Enter");
   const menu = page.locator(".deeds:popover-open");
-  await expect(menu).toContainText("Target 2 in us-east-1a, Today only");
+  await expect(menu).toContainText("Target 2 in us-east-1a, Current only");
   await expect(menu.getByRole("button", { name: "Restart" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -100,12 +100,12 @@ test("an expanded stack leaves the other one's state in view", async ({
   page,
 }) => {
   await page.goto("/app/");
-  const today = pane(page, "Today");
+  const today = pane(page, "Current");
   const proposed = pane(page, "Proposed");
   await expand(page, "Proposed");
   await expect(today.locator("canvas")).toBeHidden();
   await expect(today).toContainText("Not run yet");
-  await expand(page, "Today");
+  await expand(page, "Current");
   await expect(today.locator("canvas")).toBeVisible();
   await expect(proposed.locator("canvas")).toBeHidden();
   await today.getByRole("button", { name: "Show both stacks" }).click();
@@ -116,16 +116,16 @@ test("an expanded stack leaves the other one's state in view", async ({
 test("targets too thin to click leave only their zones", async ({ page }) => {
   await page.goto("/app/");
   await custom(page, false);
-  await expand(page, "Today");
-  const targets = pane(page, "Today").locator(".targets button");
+  await expand(page, "Current");
+  const targets = pane(page, "Current").locator(".targets button");
   await expect(targets).toHaveCount(8);
   await panel(page, "Stacks");
-  const count = page.getByLabel("Targets per zone, Today");
+  const count = page.getByLabel("Targets per zone, Current");
   await count.fill("30");
   await count.press("Enter");
   await panel(page, "Live");
   await expect(targets).toHaveCount(0);
-  const zone = pane(page, "Today").getByRole("button", {
+  const zone = pane(page, "Current").getByRole("button", {
     name: /^Zone us-east-1b\b/,
   });
   const size = await zone.boundingBox();

@@ -8,12 +8,12 @@ const panel = async (page: Page, name: string) => {
   const panels = page.getByRole("navigation", { name: "Panels" });
   await panels.getByRole("button", { name }).click();
 };
-const pane = (page: Page, name: "Today" | "Proposed") =>
+const pane = (page: Page, name: "Current" | "Proposed") =>
   page.locator(".pane").filter({
     has: page.getByRole("heading", { name, exact: true }),
   });
 /** A zone's button, whatever is wrong with it. */
-const zoneOf = (page: Page, name: "Today" | "Proposed", zone: string) =>
+const zoneOf = (page: Page, name: "Current" | "Proposed", zone: string) =>
   pane(page, name).getByRole("button", {
     name: new RegExp(`^Zone ${zone}\\b`),
   });
@@ -41,9 +41,9 @@ test("a zone clicked before a run breaks on both stacks when it runs", async ({
 }) => {
   await page.goto("/app/");
   await custom(page, false);
-  await zoneOf(page, "Today", "us-east-1b").click();
+  await zoneOf(page, "Current", "us-east-1b").click();
   await choose(page, "Zone outage");
-  for (const side of ["Today", "Proposed"] as const) {
+  for (const side of ["Current", "Proposed"] as const) {
     const zone = zoneOf(page, side, "us-east-1b");
     await expect(zone).toHaveAccessibleName(/down in the next run/);
   }
@@ -140,7 +140,7 @@ test("the report says what was broken, and when", async ({ page }) => {
   await expect
     .poll(async () => Number(await time.getAttribute("aria-valuenow")))
     .toBeGreaterThan(5);
-  await zoneOf(page, "Today", "us-east-1b").click();
+  await zoneOf(page, "Current", "us-east-1b").click();
   await choose(page, "Zone outage");
   await page.waitForTimeout(1500);
   await skip(page).click();
@@ -155,7 +155,7 @@ test("the report says what was broken, and when", async ({ page }) => {
 
 test("the diagram changes nothing until Custom is ticked", async ({ page }) => {
   await page.goto("/app/");
-  const zone = zoneOf(page, "Today", "us-east-1b");
+  const zone = zoneOf(page, "Current", "us-east-1b");
   await expect(zone).toHaveAccessibleName(/Tick Custom to change it/);
   await expect(zone).toHaveAttribute("aria-disabled", "true");
   await zone.click({ force: true });
@@ -173,7 +173,7 @@ test("reset clears the run and what broke, and ticks every built-in again", asyn
   await count.fill("7");
   await count.press("Enter");
   await custom(page, false);
-  await zoneOf(page, "Today", "us-east-1b").click();
+  await zoneOf(page, "Current", "us-east-1b").click();
   await choose(page, "Zone outage");
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
@@ -185,7 +185,7 @@ test("reset clears the run and what broke, and ticks every built-in again", asyn
   await panel(page, "Stacks");
   await expect(count).toHaveValue("7");
   await panel(page, "Live");
-  await expect(zoneOf(page, "Today", "us-east-1b")).toHaveAccessibleName(
+  await expect(zoneOf(page, "Current", "us-east-1b")).toHaveAccessibleName(
     /running\. Tick Custom/,
   );
 });
@@ -203,13 +203,13 @@ test("a zone breaks only in stacks that run in its region", async ({
   await zone.click();
   await choose(page, "Zone outage");
   await expect(zone).toHaveAccessibleName(/down in the next run/);
-  await expect(pane(page, "Today").locator(".breaks .wrong")).toHaveCount(0);
+  await expect(pane(page, "Current").locator(".breaks .wrong")).toHaveCount(0);
   await run(page).click();
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await skip(page).click();
   await panel(page, "Simulations");
   const row = page.getByRole("button", { name: /^Watch Custom/ });
-  await expect(row).toContainText(/Today.*No failed requests.*Proposed/);
+  await expect(row).toContainText(/Current.*No failed requests.*Proposed/);
 });
 
 test("a bad network reaches both stacks, and a zonal shift helps one", async ({
@@ -226,7 +226,7 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   await count.press("Enter");
   await panel(page, "Simulations");
   await custom(page);
-  const today = zoneOf(page, "Today", "us-east-1a");
+  const today = zoneOf(page, "Current", "us-east-1a");
   const proposed = zoneOf(page, "Proposed", "us-east-1a");
   await today.focus();
   await page.keyboard.press("Enter");
@@ -234,7 +234,7 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   await expect(menu).toContainText(
     "us-east-1a. In every stack that runs there",
   );
-  await expect(menu).toContainText("Your response, Today only");
+  await expect(menu).toContainText("Your response, Current only");
   await choose(page, "Network impairment");
   await expect(today).toBeFocused();
   await run(page).click();
@@ -264,5 +264,5 @@ test("a bad network reaches both stacks, and a zonal shift helps one", async ({
   await panel(page, "Simulations");
   await expect(
     page.getByRole("button", { name: /^Watch Custom/ }),
-  ).toContainText(/Today.*Did not recover.*Proposed.*Recovers/);
+  ).toContainText(/Current.*Did not recover.*Proposed.*Recovers/);
 });

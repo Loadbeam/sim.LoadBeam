@@ -115,7 +115,7 @@ test("only a run adds an attempt, named after what changed", () => {
     set(10),
     { do: "goal", goal: { recovery: 45, availability: 0.999 } } as const,
     RUN,
-    { do: "copyToday" } as const,
+    { do: "copyCurrent" } as const,
     RUN,
     { do: "example", id: "slow" } as const,
     RUN,
@@ -140,7 +140,7 @@ test("a change keeps the last run on screen until the next run", () => {
     { do: "today", part: { interval: 10 } },
     { do: "load", load: { ...load, peak: 2 } },
     { do: "goal", goal: { ...goal, recovery: 45 } },
-    { do: "copyToday" },
+    { do: "copyCurrent" },
     { do: "example", id: "slow" },
   ];
   for (const action of changes) {
@@ -381,9 +381,9 @@ test("the words come from the results", () => {
   expect(outcome(alone)).toBe("Did not recover");
   // 0.1% of a 730 h month is 2,628 s, or 44 min.
   expect(
-    finding("Today", alone, assess(alone, given, GOAL, NORMAL), 60),
+    finding("Current", alone, assess(alone, given, GOAL, NORMAL), 60),
   ).toMatch(
-    /^Today does not recover\. The month’s error budget is gone after 4[34] min\.$/,
+    /^Current does not recover\. The month’s error budget is gone after 4[34] min\.$/,
   );
   const expired = scenario({
     failures: [{ kind: "certificateExpiry", at: 60 }],

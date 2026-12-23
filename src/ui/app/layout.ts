@@ -1,4 +1,4 @@
-/** Which side panels are open, and Today's share of the diagram height. */
+/** Which side panels are open, and Current's share of the diagram height. */
 export interface Layout {
   stacks: boolean;
   failures: boolean;

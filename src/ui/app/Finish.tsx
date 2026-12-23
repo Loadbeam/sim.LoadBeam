@@ -67,8 +67,8 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
         {tested.length} {tested.length === 1 ? "failure" : "failures"} tested.
         It costs {dollars(bills.proposed.total)} a month
         {more === 0
-          ? ", the same as Today."
-          : `, ${dollars(Math.abs(more))} ${more > 0 ? "more" : "less"} than Today at ${dollars(bills.today.total)}.`}
+          ? ", the same as Current."
+          : `, ${dollars(Math.abs(more))} ${more > 0 ? "more" : "less"} than Current at ${dollars(bills.today.total)}.`}
       </p>
       <h3>What to change</h3>
       {changes.length === 0 ? (
@@ -78,7 +78,7 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
           <thead>
             <tr>
               <th scope="col">Setting</th>
-              <th scope="col">Today</th>
+              <th scope="col">Current</th>
               <th scope="col">Proposed</th>
             </tr>
           </thead>

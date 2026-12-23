@@ -6,7 +6,7 @@ cockpit interface. Vendor facts checked 2026-12-19.
 ## 1. What it is
 
 A browser simulator that lets infrastructure engineers break a load balancer
-configuration before production does. They describe the stack they run today and
+configuration before production does. They describe the stack they run now and
 the one they are considering, set a goal, and run the same failures against both.
 Then they tune until the proposed stack meets the goal, or learn that it cannot.
 
@@ -45,7 +45,7 @@ An engineer who has never seen the site can, without reading docs:
 | Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default |
 | Failures | One target crashes, one target slows down, most targets fail, an AZ is lost, a region is lost (each stack's main one, or one the visitor picks), traffic doubles, an imported certificate expires |
 | Regions | Any of the 34 commercial AWS regions, 1 to 4 per stack, each with its own number of zones up to what AWS has there. The first is the main region. Route 53 failover routing only with exactly two; latency routing and Global Accelerator with two to four |
-| Main view | One-screen cockpit comparing two stacks, Today and Proposed |
+| Main view | One-screen cockpit comparing two stacks, Current and Proposed |
 | Import | Simple Terraform files, read in the browser |
 | Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
 | Output | Metrics, traffic flow, outage plot, cause timeline, share link, downloadable HTML report |
@@ -299,8 +299,8 @@ Everything happens on one screen that never scrolls as a page:
 | Area | Holds |
 |---|---|
 | Top | The goal and Finish. No headline: the panels show the result |
-| Left | Customers and traffic, then Today and Proposed side by side |
-| Centre | Live topology for Today above Proposed, with the settings that matter |
+| Left | Customers and traffic, then Current and Proposed side by side |
+| Centre | Live topology for Current above Proposed, with the settings that matter |
 | Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
 | Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
 
@@ -310,12 +310,12 @@ Simulations rail shows how far a run has got. The browser remembers which panels
 are folded. Focus folds both, hides the top, shrinks the bottom to one row with
 run, pause, skip, speed, the clock, the timeline and the finding, and asks for full
 screen. Escape or Leave focus puts everything back as it was. A handle between
-Today and Proposed gives one more height, from a fifth to four fifths, by drag or
+Current and Proposed gives one more height, from a fifth to four fifths, by drag or
 arrow keys. A double click shares the height equally again, and the browser
 remembers it too.
 
 **Start.** An example is loaded and traffic is already drawn. Each stack changes
-only when its own settings do. One button copies Today to Proposed, so users enter
+only when its own settings do. One button copies Current to Proposed, so users enter
 only what they would change, and differences are highlighted. A stack can also come from an example or pasted Terraform. The
 interface says what it read and what it could not, and warns against pasting state
 files, which can contain secrets.
@@ -419,7 +419,7 @@ chart give its outcome. Under reduced motion, nothing plays by itself.
 
 Examples fill in both stacks and select a failure. Each one teaches one thing.
 
-| Example | Today | Proposed | Failure | Shows |
+| Example | Current | Proposed | Failure | Shows |
 |---|---|---|---|---|
 | First visit | One region | Two regions, Global Accelerator | Lose a region | What a second region buys |
 | DNS or anycast | Two regions, Route 53 | Two regions, Global Accelerator | Lose a region | DNS caching delays recovery |
@@ -532,7 +532,7 @@ Each ends with a local review.
 |---|---|
 | Visibility and licence | Decided: public, so engineers can check and correct vendor rules. FSL-1.1-ALv2 from 2026-12-22: free to use, change and use at work, but not to sell or offer as a competing product or service. Each release also becomes Apache-2.0 two years after it is made available. Earlier releases stay Apache-2.0 |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
-| Interface | Decided: one-screen cockpit, Today against Proposed |
+| Interface | Decided: one-screen cockpit, Current against Proposed |
 | Cost | Decided: in v0.1, from AWS's public price list, with a link to the AWS Pricing Calculator |
 | First vendor | Decided: AWS, with the full stack finished before any other vendor |
 | Roadmap order | Decided: AWS end to end, then the edge and appliances, then the worst days, then other clouds (section 11) |

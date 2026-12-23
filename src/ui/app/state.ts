@@ -88,7 +88,7 @@ export type Action =
   | { do: "example"; id: string }
   | { do: "today"; part: Partial<Setup> }
   | { do: "proposed"; part: Partial<Setup> }
-  | { do: "copyToday" }
+  | { do: "copyCurrent" }
   | { do: "drag"; part: Partial<Setup> }
   | { do: "drop" }
   | { do: "load"; load: Load }
@@ -350,7 +350,7 @@ export function reduce(state: State, action: Action): State {
       const proposed = change(plan.proposed, action.part);
       return edit(state, { ...plan, proposed });
     }
-    case "copyToday":
+    case "copyCurrent":
       return edit(state, { ...plan, proposed: plan.today });
     case "drag": {
       // Always from where the drag began, so that passing through an extreme
