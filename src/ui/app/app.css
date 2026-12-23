@@ -186,12 +186,15 @@
     display: grid;
   }
 
+  /* A phone has no room for both, so the costs come after the list. */
   main[data-panel="failures"] > .failures {
     display: flex;
+    overflow-y: auto;
   }
 
-  .costs {
-    position: static;
+  .failures > .scroll {
+    flex: none;
+    overflow: visible;
   }
 
   .deck {

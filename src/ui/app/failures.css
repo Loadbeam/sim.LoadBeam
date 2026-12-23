@@ -1,4 +1,7 @@
-/* The heading, with the button that folds the panel, stays as the list scrolls. */
+/*
+ * The heading, with the button that folds the panel, and the costs stay as the
+ * list between them scrolls.
+ */
 .failures {
   display: flex;
   flex-direction: column;
@@ -11,8 +14,6 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  /* The costs cover the bottom of the list. */
-  scroll-padding-bottom: 270px;
 }
 
 .failures > .head,
@@ -183,8 +184,7 @@
 }
 
 .costs {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   padding: 8px 16px 10px;
   border-top: 2px solid var(--ink);
   background: var(--ground);

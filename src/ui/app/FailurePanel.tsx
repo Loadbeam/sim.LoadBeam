@@ -9,6 +9,7 @@ import {
 import type { Fix } from "../../scenarios/fixes.ts";
 import { labelOf, OWN } from "../../scenarios/own.ts";
 import { change, changeFor, type Setup } from "../../scenarios/setup.ts";
+import { besideOpener } from "./beside.ts";
 import { FoldButton } from "./Folding.tsx";
 import { display, field } from "./fields.ts";
 import { Mark, Progress } from "./Mark.tsx";
@@ -55,10 +56,13 @@ export function FailurePanel(props: Props) {
   const alone = ticked.includes(OWN);
   const inRun = listed.filter((id) => ticked.includes(id) || done.includes(id));
   const now = useRef<HTMLLIElement>(null);
-  // As one failure follows another, the list keeps up.
+  // As one failure follows another, and its result fills in, the list keeps up.
+  const finished = done.length;
   useEffect(() => {
-    if (selected) now.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+    if (selected && finished >= 0) {
+      now.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [selected, finished]);
   return (
     <section className="failures" aria-label="Simulations">
       <div className="head">
@@ -195,8 +199,8 @@ export function FailurePanel(props: Props) {
             );
           })}
         </ul>
-        <Costs bills={props.bills} pricesFrom={props.pricesFrom} />
       </div>
+      <Costs bills={props.bills} pricesFrom={props.pricesFrom} />
     </section>
   );
 }
@@ -275,7 +279,12 @@ function Costs({ bills, pricesFrom }: Pick<Props, "bills" | "pricesFrom">) {
           What is not counted?
         </button>
       </p>
-      <div id="not-counted" popover="auto" className="help">
+      <div
+        id="not-counted"
+        popover="auto"
+        className="help"
+        onBeforeToggle={besideOpener}
+      >
         <strong>An estimate for comparing designs</strong>
         <p>
           Not counted: storage, NAT, cross-zone traffic, public IPv4 addresses,

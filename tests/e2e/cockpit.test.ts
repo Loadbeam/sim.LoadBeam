@@ -536,7 +536,10 @@ test("ticked failures run one after another and fill in as they end", async ({
   if (!isPhone(page)) {
     const row = await page.locator(".failures .now").boundingBox();
     const costs = await page.locator(".costs").boundingBox();
-    expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThan(costs?.y ?? 0);
+    // The list ends where the costs start, give or take part of a pixel.
+    expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThan(
+      (costs?.y ?? 0) + 1,
+    );
   }
   await expect(page.locator(".attempts li")).toHaveCount(1);
   await expect(page.locator(".attempts")).toContainText("2 of 3");
