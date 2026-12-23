@@ -35,6 +35,9 @@ export function timeAt(x: number, width: number): number {
   return FIRST + Math.max(0, Math.min(1, share)) * (LAST - FIRST);
 }
 
+/** A canvas per tile is slow to make, and the track redraws every frame. */
+const tiles = new Map<string, HTMLCanvasElement | null>();
+
 /** Failure reasons differ by pattern as well as by name. */
 function pattern(
   pen: CanvasRenderingContext2D,
@@ -42,11 +45,18 @@ function pattern(
   palette: Palette,
 ): CanvasPattern | string {
   if (reason === "timedOut") return palette.fail;
+  const key = `${reason} ${palette.fail} ${palette.ground}`;
+  if (!tiles.has(key)) tiles.set(key, tile(reason, palette));
+  const made = tiles.get(key);
+  return (made && pen.createPattern(made, "repeat")) ?? palette.fail;
+}
+
+function tile(reason: Reason, palette: Palette): HTMLCanvasElement | null {
   const tile = document.createElement("canvas");
   tile.width = 6;
   tile.height = 6;
   const brush = tile.getContext("2d");
-  if (!brush) return palette.fail;
+  if (!brush) return null;
   brush.fillStyle = palette.fail;
   brush.fillRect(0, 0, 6, 6);
   brush.fillStyle = palette.ground;
@@ -57,7 +67,7 @@ function pattern(
   } else {
     brush.fillRect(0, 2, 6, 1.5);
   }
-  return pen.createPattern(tile, "repeat") ?? palette.fail;
+  return tile;
 }
 
 const errorsAt = (result: Result, second: number): number => {
@@ -68,15 +78,22 @@ const errorsAt = (result: Result, second: number): number => {
   );
 };
 
+/** Results do not change once made, so each is added up once. */
+const sentCache = new WeakMap<Result, number[]>();
+
 function sentPerStep(result: Result): number[] {
+  const known = sentCache.get(result);
+  if (known) return known;
   const [link] = result.links;
   if (!link) return [];
   const size = link.from * link.to;
-  return Array.from({ length: link.sent.length / size }, (_, step) =>
+  const sums = Array.from({ length: link.sent.length / size }, (_, step) =>
     link.sent
       .subarray(step * size, (step + 1) * size)
       .reduce((sum, n) => sum + n, 0),
   );
+  sentCache.set(result, sums);
+  return sums;
 }
 
 export function drawTrack(

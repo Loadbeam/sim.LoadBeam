@@ -46,6 +46,19 @@ export class Playback {
     for (const listener of this.listeners) listener();
   }
 
+  private soon = 0;
+  /**
+   * Draws once before the next paint, however many ask. One render of the
+   * cockpit asks from each stack, and every request draws everything.
+   */
+  drawSoon(): void {
+    if (this.soon !== 0) return;
+    this.soon = requestAnimationFrame(() => {
+      this.soon = 0;
+      this.draw();
+    });
+  }
+
   get finished(): boolean {
     return this.running && this.reached >= LAST;
   }
