@@ -51,11 +51,52 @@ test("sends the security and caching headers", async ({ page, request }) => {
   );
 });
 
-test("unknown addresses return a 404 page", async ({ page }) => {
-  const response = await page.goto("/missing");
+test("unknown addresses return a 404 page that runs terraform", async ({
+  page,
+}) => {
+  const response = await page.goto("/.env");
   expect(response?.status()).toBe(404);
+  const log = page.getByRole("log", { name: "terraform apply" });
+  await expect(log).toContainText("$ terraform apply");
+  await expect(log).toContainText(
+    "# aws_page.the_one_you_wanted will be created",
+  );
+  // A key skips to the end.
+  await page.keyboard.press("Space");
+  await expect(log).toContainText("404 Not Found");
+  await expect(
+    page.getByRole("heading", { name: "It’s a 404." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Back to the simulator" }),
+  ).toHaveAttribute("href", "/app/");
   await expect(
     page.getByRole("link", { name: "Go to the home page" }),
+  ).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+});
+
+test("the 404 page never shows the address, and fits a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/%3Cb%3Eprobe%3C/b%3E");
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("log")).toContainText("404 Not Found");
+  await expect(page.locator("body")).not.toContainText("probe");
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
+});
+
+test("with reduced motion the 404 shows the whole run at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/missing");
+  await expect(page.getByRole("log")).toContainText("404 Not Found");
+  await page.getByRole("button", { name: "Run it again" }).click();
+  await expect(
+    page.getByRole("heading", { name: "It’s a 404." }),
   ).toBeVisible();
 });
 

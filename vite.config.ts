@@ -12,7 +12,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     rolldownOptions: {
-      input: ["index.html", "docs/index.html", "app/index.html"],
+      input: ["index.html", "docs/index.html", "app/index.html", "404.html"],
     },
   },
   worker: { format: "es" },

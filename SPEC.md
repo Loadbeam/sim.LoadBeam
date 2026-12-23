@@ -501,6 +501,16 @@ results may differ.
 
 Links record the engine version. When it differs, the UI says results may vary.
 
+### 5.3 Page not found
+
+An unknown address answers 404 with a terminal that types `terraform apply`. The
+plan creates `aws_page.the_one_you_wanted`, wakes the on-call intern and
+destroys a bucket called `definitely-not-a-backdoor`; the apply fails with a
+404. It ends with "It’s a 404." and links back to the simulator and the home
+page. The run is the same for every address, which is never shown. A key or a
+click skips to the end; with reduced motion the whole run shows at once. Without
+JavaScript the ending shows alone. Search engines are asked not to index it.
+
 ## 6. Acceptance tests
 
 Defaults apply unless stated. These run in CI.
