@@ -503,15 +503,13 @@ Links record the engine version. When it differs, the UI says results may vary.
 
 ### 5.3 Page not found
 
-An unknown address answers 404 with a terminal that types `terraform apply` and
-plans to create a page at that address. The plan names the address, with extra
-lines for well-known probes (`/.env`, `/wp-login.php`, `/.git/config`,
-`/admin`), and the apply fails with a 404. It ends with "It’s a 404." and links
-back to the simulator and the home page. The address comes from a stranger: it
-is shown as text only, without control characters, cut to 60 characters. A key
-or a click skips to the end; with reduced motion the whole run shows at once.
-Without JavaScript the ending shows alone. Search engines are asked not to index
-it.
+An unknown address answers 404 with a terminal that types `terraform apply`. The
+plan creates `aws_page.the_one_you_wanted`, wakes the on-call intern and
+destroys a bucket called `definitely-not-a-backdoor`; the apply fails with a
+404. It ends with "It’s a 404." and links back to the simulator and the home
+page. The run is the same for every address, which is never shown. A key or a
+click skips to the end; with reduced motion the whole run shows at once. Without
+JavaScript the ending shows alone. Search engines are asked not to index it.
 
 ## 6. Acceptance tests
 

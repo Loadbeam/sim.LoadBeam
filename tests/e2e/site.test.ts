@@ -58,12 +58,12 @@ test("unknown addresses return a 404 page that runs terraform", async ({
   expect(response?.status()).toBe(404);
   const log = page.getByRole("log", { name: "terraform apply" });
   await expect(log).toContainText("$ terraform apply");
-  await expect(log).toContainText('# page["/.env"] will be created');
+  await expect(log).toContainText(
+    "# aws_page.the_one_you_wanted will be created",
+  );
   // A key skips to the end.
   await page.keyboard.press("Space");
-  await expect(log).toContainText(
-    'Error: creating page "/.env": 404 Not Found',
-  );
+  await expect(log).toContainText("404 Not Found");
   await expect(
     page.getByRole("heading", { name: "It’s a 404." }),
   ).toBeVisible();
@@ -77,22 +77,14 @@ test("unknown addresses return a 404 page that runs terraform", async ({
   expect(violations).toEqual([]);
 });
 
-test("the 404 page shows the address as text, and fits a phone", async ({
+test("the 404 page never shows the address, and fits a phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  const dialogs: string[] = [];
-  page.on("dialog", (dialog) => {
-    dialogs.push(dialog.message());
-    void dialog.dismiss();
-  });
-  await page.goto("/%3Cimg%20src=x%20onerror=alert(1)%3E");
+  await page.goto("/%3Cb%3Eprobe%3C/b%3E");
   await page.keyboard.press("Space");
-  await expect(page.getByRole("log")).toContainText(
-    'page["/<img src=x onerror=alert(1)>"]',
-  );
-  await expect(page.locator(".log img")).toHaveCount(0);
-  expect(dialogs).toEqual([]);
+  await expect(page.getByRole("log")).toContainText("404 Not Found");
+  await expect(page.locator("body")).not.toContainText("probe");
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(320);
 });
 

@@ -36,11 +36,11 @@
   color: #4cc38a;
 }
 
-.log .warn {
+.log .change {
   color: #d9a91c;
 }
 
-.log .bad {
+.log .gone {
   color: #ff4667;
 }
 

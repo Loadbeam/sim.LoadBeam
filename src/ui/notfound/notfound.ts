@@ -1,7 +1,7 @@
 import "../fonts/fonts.css";
 import "./notfound.css";
 
-import { type Line, PROMPT, pathOf, script } from "./plan.ts";
+import { type Line, PROMPT, SCRIPT } from "./plan.ts";
 
 const log = document.querySelector<HTMLElement>(".log");
 const end = document.querySelector<HTMLElement>(".end");
@@ -18,8 +18,8 @@ function lineOf({ text, ink, bold }: Pick<Line, "text" | "ink" | "bold">) {
 
 function run() {
   if (!log || !end) return;
-  const lines = script(pathOf(location.pathname));
-  const prompt = lineOf({ text: "", ink: "warn", bold: true });
+  const lines = SCRIPT;
+  const prompt = lineOf({ text: "", ink: "change", bold: true });
   log.replaceChildren(prompt);
   end.hidden = true;
   let timer = 0;
