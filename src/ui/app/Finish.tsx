@@ -5,6 +5,7 @@ import { labelOf, listed, OWN } from "../../scenarios/own.ts";
 import { encodeLink, type Shared } from "../../scenarios/share.ts";
 import { TERRAFORM_ON_DARK, TERRAFORM_ON_LIGHT } from "../landing/brands.ts";
 import type { ReportInput } from "../report/report.ts";
+import { readVersion } from "../version.ts";
 import { differences } from "./differences.ts";
 import { ExportStack } from "./ExportStack.tsx";
 import type { Results, Side } from "./use-results.ts";
@@ -149,6 +150,7 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
                   bills,
                   link,
                   date: new Date(),
+                  version: readVersion(),
                 }).then(
                   () => setSaid("Report downloaded."),
                   () => setSaid("The report could not be made. Try again."),

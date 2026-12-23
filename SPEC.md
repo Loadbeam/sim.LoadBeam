@@ -392,12 +392,22 @@ are left to the user.
 
 **Report.** One HTML file that works offline, fits a phone and prints one topic to a
 page, with no scripts and no outside files. It holds no Terraform: that is
-Export stack's. It looks like the cockpit: the chosen
-failure opens it, both topologies show moving traffic with a way to pause it, and
-the changes read as a diff. It holds the goal and traffic, every failure tested with both outage
-plots, both configurations with the changes marked, and each line of both bills
-with its quantity and price. It also holds the share link, the date, the engine
-version, what is not counted and the sources.
+Export stack's. Its logo leads to the landing page. The chosen failure opens it,
+measured against the availability goal as an SLO: whether each stack keeps it,
+the share of the month's error budget the failure used or when the budget runs
+out, the month's availability and the requests served during the failure. A
+table shows the same failure against each availability target offered. Both
+topologies show moving traffic with a way to pause it. One clock shows both
+stacks: when each first reacted and recovered, both outage plots with each
+routing change marked, and every change side by side with the setting behind it,
+the first difference marked. Every failure tested follows, with both outage plots
+and the budget each used, the worst one named first. Then the changes as a diff,
+both configurations with the changes marked, and the cost of each part side by
+side with the difference, an arrow for its direction and the changes marked as
+in the configuration, a month, a year and per million requests. Each line of
+both bills follows with its quantity and price. It also holds the share link,
+the date, the release and engine versions, what is not counted, the sources and
+the landing page's line on product names.
 
 Each line of the bill links to its form in the AWS Pricing Calculator and lists the
 values to enter. AWS offers no link that fills them in: it creates one only after a
@@ -423,7 +433,8 @@ Rules for drawing:
 - The arcs of the logo run around beside the simulation that is running. They follow
   the clock of the run, then close around a tick. The tick says that it has run, not
   that it met the goal.
-- No metric tiles, gauges, tours or decorative animation.
+- No metric tiles, gauges, tours or decorative animation. The report's SLO cards,
+  with their error budget bar, are the one exception.
 
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 There are no rails, Focus or handle: the tabs already show one panel at a time.
