@@ -56,6 +56,12 @@ export const NLB_BEHAVIOUR: readonly Behaviour[] = [
     checkedOn,
   },
   {
+    rule: "Behind Global Accelerator, AWS says to set no DNS failover threshold, so none is offered or exported.",
+    label: "documented",
+    source: TARGET_HEALTH,
+    checkedOn: "2026-12-23",
+  },
+  {
     rule: "Clients keep a zone's address for up to 60 s after it leaves DNS.",
     label: "documented",
     source: TARGET_HEALTH,

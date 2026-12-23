@@ -316,12 +316,18 @@ export function exportStack(input: ExportInput): Exported {
       line("  }");
       line();
       line("  target_group_health {");
-      line("    dns_failover {");
-      line('      minimum_healthy_targets_count      = "1"');
-      line(
-        `      minimum_healthy_targets_percentage = ${percentage(setup.dnsPercent)}`,
-      );
-      line("    }");
+      if (entry === "accelerator") {
+        line(
+          "    # No DNS failover threshold: AWS says to set none behind Global Accelerator.",
+        );
+      } else {
+        line("    dns_failover {");
+        line('      minimum_healthy_targets_count      = "1"');
+        line(
+          `      minimum_healthy_targets_percentage = ${percentage(setup.dnsPercent)}`,
+        );
+        line("    }");
+      }
       line("    unhealthy_state_routing {");
       line('      minimum_healthy_targets_count      = "1"');
       line(

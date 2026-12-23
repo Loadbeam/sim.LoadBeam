@@ -50,6 +50,12 @@ export const GLOBAL_ACCELERATOR_BEHAVIOUR: readonly Behaviour[] = [
     checkedOn,
   },
   {
+    rule: "It picks a region and its load balancer by health, and never looks up the load balancer's name, so DNS failover plays no part. The load balancer then spreads the traffic across its zones that are not lost or shifted away. AWS does not describe that spread behind Global Accelerator.",
+    label: "approximated",
+    source: `${DOCS}/introduction-components.html`,
+    checkedOn: "2026-12-23",
+  },
+  {
     rule: "The nearest region is the one with the lowest round trip in our table.",
     label: "approximated",
     source: `${DOCS}/introduction-how-it-works.html`,

@@ -203,6 +203,8 @@ function settle(setup: Setup): Setup {
     ).algorithm;
   }
   if (next.timeout >= next.interval) next.timeout = next.interval - 1;
+  // Behind Global Accelerator, AWS says to set no DNS failover threshold.
+  if (next.entry === "accelerator") next.dnsPercent = "off";
   if (
     next.routingPercent !== "off" &&
     next.dnsPercent !== "off" &&
@@ -330,7 +332,11 @@ export function buildStack(setup: Setup): Stack {
         UnhealthyThresholdCount: setup.unhealthy,
       },
       unhealthy_state_routing: minimum(setup.routingPercent),
-      dns_failover: minimum(setup.dnsPercent),
+      // Behind Global Accelerator, AWS says to set no DNS failover threshold.
+      dns_failover:
+        setup.entry === "accelerator"
+          ? base.dns_failover
+          : minimum(setup.dnsPercent),
     },
     regions: setup.regions.map(({ id: name, zones }) => ({
       name,

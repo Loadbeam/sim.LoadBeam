@@ -127,10 +127,8 @@ function sentence(event: TimelineEvent, count: number, stack: Stack): string {
   const real = Math.round(count * (stack.represents ?? 1));
   const targets =
     real === 1 ? "1 target" : `${real.toLocaleString("en")} targets`;
-  const router =
-    stack.global?.type === "GlobalAccelerator"
-      ? "Global Accelerator"
-      : "Route 53";
+  const accelerated = stack.global?.type === "GlobalAccelerator";
+  const router = accelerated ? "Global Accelerator" : "Route 53";
   switch (event.kind) {
     case "probeFailed":
       return `${targets} failed a health check in ${place}`;
@@ -146,13 +144,18 @@ function sentence(event: TimelineEvent, count: number, stack: Stack): string {
       return `${zone || place} sends traffic to unhealthy targets too`;
     case "failOpenEntered":
       return `${zone || place} has no healthy target, so it uses them all`;
+    // Behind Global Accelerator the load balancer picks zones without DNS.
     case "recordWithdrawn":
       return zone
-        ? `${zone} leaves DNS`
+        ? accelerated
+          ? `The load balancer stops using ${zone}`
+          : `${zone} leaves DNS`
         : `${router} stops sending clients to ${place}`;
     case "recordRestored":
       return zone
-        ? `${zone} is back in DNS`
+        ? accelerated
+          ? `The load balancer uses ${zone} again`
+          : `${zone} is back in DNS`
         : `${router} sends clients to ${place} again`;
     case "endpointUnhealthy":
       return `${router} moves clients out of ${place}`;

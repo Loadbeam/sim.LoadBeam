@@ -12,7 +12,9 @@ import type {
   Stack,
 } from "../engine/types.ts";
 import { InvalidScenario, LIMITS } from "../engine/validate.ts";
+import { ALB_DEFAULTS } from "../vendors/aws-alb.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "../vendors/aws-global-accelerator.ts";
+import { NLB_DEFAULTS } from "../vendors/aws-nlb.ts";
 import { AWS_REGIONS } from "../vendors/aws-regions.ts";
 import { ZONE_LETTERS } from "./places.ts";
 
@@ -111,6 +113,17 @@ export function changes(
     });
   }
 
+  // Behind Global Accelerator, AWS says to set no DNS failover threshold.
+  const behind = (router: Stack["global"]): Stack["loadBalancer"] =>
+    router?.type === "GlobalAccelerator"
+      ? {
+          ...loadBalancer,
+          dns_failover: (loadBalancer.type === "ALB"
+            ? ALB_DEFAULTS
+            : NLB_DEFAULTS
+          ).dns_failover,
+        }
+      : loadBalancer;
   const replaceGlobal = (
     setting: string,
     from: Change["from"],
@@ -122,7 +135,7 @@ export function changes(
       region: null,
       from,
       to,
-      stack: { ...stack, global: next },
+      stack: { ...stack, global: next, loadBalancer: behind(next) },
     });
   if (global?.type === "Route53") {
     if (global.RequestInterval === 30) {
@@ -164,7 +177,12 @@ export function changes(
     if (count(next) > LIMITS.targets) return;
     found.push({
       ...change,
-      stack: { ...stack, regions: next, global: router },
+      stack: {
+        ...stack,
+        regions: next,
+        global: router,
+        loadBalancer: behind(router),
+      },
     });
   };
   const room = LIMITS.targets - count(regions);

@@ -8,6 +8,10 @@ import type {
   Scenario,
   Stack,
 } from "../../src/engine/types.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
+import { FAILURES } from "../../src/scenarios/failures.ts";
+import { buildScenario, buildStack } from "../../src/scenarios/setup.ts";
+import { stories } from "../../src/ui/app/words.ts";
 import { ALB_DEFAULTS } from "../../src/vendors/aws-alb.ts";
 import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
 import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
@@ -43,7 +47,7 @@ test("1: the output is the same on every machine", () => {
     removedAt: kinds({ events } as Result, "targetRemoved").map((e) => e.at),
   }).toMatchInlineSnapshot(`
     {
-      "engineVersion": 4,
+      "engineVersion": 5,
       "failed": 1333,
       "removedAt": [
         92.9636677808594,
@@ -437,4 +441,50 @@ test.each<[string, Partial<Scenario>, Partial<LoadBalancer>, Partial<Stack>]>([
   expect(() => simulate(scenario(change), stack(balancer, on))).toThrow(
     message,
   );
+});
+
+test("behind Global Accelerator, the load balancer's DNS failover plays no part", () => {
+  const setup = EXAMPLES.find(({ id }) => id === "first")?.proposed;
+  if (!setup) throw new Error("missing example");
+  const base = buildStack(setup);
+  expect(base.global?.type).toBe("GlobalAccelerator");
+  const strict = {
+    ...base,
+    loadBalancer: {
+      ...base.loadBalancer,
+      dns_failover: { count: "off" as const, percentage: 100 },
+    },
+  };
+  for (const id of ["most", "zone"]) {
+    const preset = FAILURES.find((one) => one.id === id);
+    if (!preset) throw new Error("missing failure");
+    const run = (stack: typeof base) =>
+      simulate(
+        { ...buildScenario(DEFAULT_LOAD), failures: [preset.build(stack)] },
+        stack,
+        60_000,
+      );
+    const [a, b] = [run(base), run(strict)];
+    expect([b.failed, b.timeToRecovery], id).toEqual([
+      a.failed,
+      a.timeToRecovery,
+    ]);
+  }
+});
+
+test("behind Global Accelerator, a lost zone is told as the load balancer's, not DNS", () => {
+  const setup = EXAMPLES.find(({ id }) => id === "first")?.proposed;
+  const zone = FAILURES.find(({ id }) => id === "zone");
+  if (!setup || !zone) throw new Error("missing example");
+  const stack = buildStack(setup);
+  const result = simulate(
+    { ...buildScenario(DEFAULT_LOAD), failures: [zone.build(stack)] },
+    stack,
+    60_000,
+  );
+  const told = stories(result, stack).map(({ text }) => text);
+  expect(
+    told.some((text) => text.startsWith("The load balancer stops using")),
+  ).toBe(true);
+  expect(told.some((text) => text.endsWith("leaves DNS"))).toBe(false);
 });
