@@ -465,7 +465,7 @@ test("behind Global Accelerator, the load balancer's DNS failover plays no part"
       simulate(
         {
           ...buildScenario(DEFAULT_LOAD),
-          failures: preset.build(stack, null, count),
+          failures: preset.build(stack, count),
         },
         stack,
         60_000,

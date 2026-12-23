@@ -32,14 +32,13 @@ function make(id: string, link?: string) {
     goal,
     own: null,
     load: DEFAULT_LOAD,
-    lost: null,
     counts,
   };
   const side = (setup: Setup) => {
     const on = buildStack(setup);
     const runs = FAILURES.map((preset) => {
       const count = preset.counted ? counts[preset.id as Counted] : 1;
-      const failures = preset.build(on, null, count);
+      const failures = preset.build(on, count);
       const given = { ...buildScenario(DEFAULT_LOAD), failures };
       const result = simulate(given, on, 60_000);
       return [preset.id, result, assess(result, given, goal, 1000)] as const;

@@ -28,7 +28,6 @@ const shared = (change: Partial<Shared> = {}): Shared => {
     goal,
     own: null,
     load: DEFAULT_LOAD,
-    lost: null,
     counts: ONE,
     ...change,
   };
@@ -460,12 +459,12 @@ test.each<[string, unknown, string]>([
   ).toThrow(message);
 });
 
-test("a link carries the region to lose", () => {
-  const opened = decodeLink(encodeLink(shared({ lost: "us-west-2" })));
-  expect(opened?.lost).toBe("us-west-2");
-  const { lost, ...old } = full();
-  expect(lost).toBeNull();
-  expect(decodeLink(linkOf(old))?.lost).toBeNull();
+// Custom loses any region now, so the choice went.
+test("a link that chose a region to lose opens, saying results may differ", () => {
+  expect(decodeLink(linkOf(full({ lost: null })))?.engine).toBe(ENGINE_VERSION);
+  const chose = decodeLink(linkOf(full({ lost: "us-west-2" })));
+  expect(chose).not.toHaveProperty("lost");
+  expect(chose?.engine).toBeLessThan(ENGINE_VERSION);
 });
 
 test.each<[string, unknown]>([

@@ -22,11 +22,10 @@ export interface FailurePreset {
   counted: boolean;
   /**
    * Stacks differ in size, so each gets its own version of the failure, as
-   * many events as it takes. `lost` is the region chosen to go down when one
-   * region is lost, or null for each stack's main one. A stack with fewer
-   * targets, zones or regions than `count` loses all it has.
+   * many events as it takes. A stack with fewer targets, zones or regions
+   * than `count` loses all it has.
    */
-  build: (stack: Stack, lost?: string | null, count?: number) => Failure[];
+  build: (stack: Stack, count?: number) => Failure[];
 }
 
 /**
@@ -70,7 +69,7 @@ export const FAILURES: readonly FailurePreset[] = [
     counted: true,
     label: (count) =>
       `${count} ${plural(count, "target crashes", "targets crash")}`,
-    build: (stack, _lost, count = 1) => [
+    build: (stack, count = 1) => [
       { kind: "crash", targets: first(stack, count), mode: "refuse", at },
     ],
   },
@@ -79,7 +78,7 @@ export const FAILURES: readonly FailurePreset[] = [
     counted: true,
     label: (count) =>
       `${count} ${plural(count, "target slows", "targets slow")} down`,
-    build: (stack, _lost, count = 1) => [
+    build: (stack, count = 1) => [
       { kind: "slow", targets: first(stack, count), factor: SLOWDOWN, at },
     ],
   },
@@ -87,7 +86,7 @@ export const FAILURES: readonly FailurePreset[] = [
     id: "zone",
     counted: true,
     label: (count) => `Lose ${count} ${plural(count, "zone", "zones")}`,
-    build: (stack, _lost, count = 1) =>
+    build: (stack, count = 1) =>
       stack.regions
         .flatMap((region, r) => region.zones.map((_, zone) => [r, zone]))
         .slice(0, count)
@@ -102,22 +101,11 @@ export const FAILURES: readonly FailurePreset[] = [
     id: "region",
     counted: true,
     label: (count) => `Lose ${count} ${plural(count, "region", "regions")}`,
-    build: (stack, lost, count = 1) => {
-      if (count > 1) {
-        return stack.regions
-          .slice(0, count)
-          .map((_, region) => ({ kind: "regionLoss", region, at }));
-      }
-      const region = lost
-        ? stack.regions.findIndex((one) => one.name === lost)
-        : 0;
-      // A stack that does not run there carries on as usual.
-      return [
-        region < 0
-          ? { kind: "surge", factor: 1, at }
-          : { kind: "regionLoss", region, at },
-      ];
-    },
+    // Another region, or a different number in each stack, is Custom's.
+    build: (stack, count = 1) =>
+      stack.regions
+        .slice(0, count)
+        .map((_, region) => ({ kind: "regionLoss", region, at })),
   },
   {
     id: "surge",

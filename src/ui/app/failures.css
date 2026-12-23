@@ -84,7 +84,6 @@
   accent-color: var(--ink);
 }
 
-/* Under its failure's name, in line with it. */
 /* The name and its count on one line, the count by the result's mark. */
 .failures .line {
   display: flex;
@@ -128,16 +127,6 @@
   text-align: center;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.failures .lost {
-  display: block;
-  padding: 0 16px 6px 42px;
-}
-
-.failures .lost select {
-  max-width: 100%;
-  font-size: 0.8125rem;
 }
 
 .state {

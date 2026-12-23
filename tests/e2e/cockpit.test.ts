@@ -720,7 +720,7 @@ test("customers come from countries, worldwide or in your own split", async ({
   await expect(customers.locator(".sum")).toHaveText("100%");
 });
 
-test("each region has its own zones, and Lose a region picks which", async ({
+test("each region has its own zones, and a count follows the regions", async ({
   page,
 }) => {
   await open(page);
@@ -741,14 +741,18 @@ test("each region has its own zones, and Lose a region picks which", async ({
     page.getByLabel("Entry point, Proposed").locator("option"),
   ).not.toContainText(["Route 53 failover"]);
   await show(page, "Simulations");
-  await page.getByLabel("Region to lose").selectOption("ca-central-1");
+  const more = page.getByRole("button", { name: "Lose one more region" });
+  await more.click();
+  await more.click();
+  await expect(page.getByLabel("Lose 3 regions")).toBeVisible();
   await show(page, "Stacks");
   await page
     .getByRole("button", { name: "Remove ca-central-1, Proposed" })
     .click();
   await expect(page.getByLabel("Add a region, Proposed")).toBeFocused();
+  // No stack has three regions now, so the count comes down with them.
   await show(page, "Simulations");
-  await expect(page.getByLabel("Region to lose")).toHaveValue("");
+  await expect(page.getByLabel("Lose 2 regions")).toBeVisible();
 });
 
 test("adding regions and zones keeps the diagrams the same size", async ({
@@ -828,12 +832,9 @@ test("each count goes from one up to all the larger stack has", async ({
   const fewer = page.getByRole("button", { name: "Lose one region fewer" });
   const more = page.getByRole("button", { name: "Lose one more region" });
   await expect(fewer).toBeDisabled();
-  await expect(page.getByLabel("Region to lose")).toBeVisible();
   await more.click();
   await expect(page.getByLabel("Lose 2 regions")).toBeChecked();
   await expect(more).toBeDisabled();
-  // Only one region can be chosen, so the picker leaves with the second.
-  await expect(page.getByLabel("Region to lose")).toHaveCount(0);
   await expect(page.locator(".failures")).toContainText(
     "Current has 1 region: it loses it, a full outage.",
   );

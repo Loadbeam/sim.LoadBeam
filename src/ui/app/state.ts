@@ -25,7 +25,6 @@ import {
   shift,
   strike,
 } from "../../scenarios/own.ts";
-import type { RegionId } from "../../scenarios/places.ts";
 import {
   buildStack,
   change,
@@ -45,8 +44,6 @@ export interface Plan {
   goal: Goal;
   /** What was broken by clicking on it, or null. */
   own: Own | null;
-  /** The region "Lose a region" takes down, or null for each main region. */
-  lost: RegionId | null;
   /** How many targets, zones or regions each counted failure breaks. */
   counts: Counts;
 }
@@ -104,7 +101,6 @@ export type Action =
   | { do: "drop" }
   | { do: "load"; load: Load }
   | { do: "goal"; goal: Goal }
-  | { do: "lost"; lost: RegionId | null }
   | { do: "count"; failure: Counted; count: number }
   | { do: "tick"; failure: string }
   | { do: "tickAll" }
@@ -148,7 +144,6 @@ const planOf = (example: Example, load: Load, goal: Goal): Plan => ({
   load,
   goal,
   own: null,
-  lost: null,
   counts: { ...ONE, ...example.counts },
 });
 
@@ -171,32 +166,19 @@ export const INITIAL: State = {
 const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A changed plan has no result until it runs. The last run stays on screen. */
-/** A region neither stack runs in cannot be lost, so the choice is forgotten. */
 /**
- * Forgets a chosen region no stack runs in, and brings each count down to all
- * that the larger stack has, so a stack that shrinks does not leave a count
- * that only presses of − can reach.
+ * Brings each count down to all that the larger stack has, so a stack that
+ * shrinks does not leave a count that only presses of − can reach.
  */
 function settle(given: Plan): Plan {
-  const runs = [...given.today.regions, ...given.proposed.regions];
-  const lost =
-    given.lost && !runs.some(({ id }) => id === given.lost) ? null : given.lost;
   const stacks = [buildStack(given.today), buildStack(given.proposed)];
-  const fits = COUNTED.every(
-    (id) =>
-      given.counts[id] <= Math.max(1, ...stacks.map((s) => cappedIn(s, id))),
-  );
-  if (lost === given.lost && fits) return given;
+  const most = (id: Counted) =>
+    Math.max(1, ...stacks.map((stack) => cappedIn(stack, id)));
+  if (COUNTED.every((id) => given.counts[id] <= most(id))) return given;
   const counts = Object.fromEntries(
-    COUNTED.map((id) => [
-      id,
-      Math.min(
-        given.counts[id],
-        Math.max(1, ...stacks.map((s) => cappedIn(s, id))),
-      ),
-    ]),
+    COUNTED.map((id) => [id, Math.min(given.counts[id], most(id))]),
   ) as Counts;
-  return { ...given, lost, counts };
+  return { ...given, counts };
 }
 
 function edit(state: State, given: Plan): State {
@@ -263,7 +245,7 @@ const isEmpty = ({ base, breaks, hits, shifts }: Own) =>
 /** The failure on screen, as something to click on. */
 export const ownOnScreen = (
   failure: string,
-  { own, today, proposed, lost, counts }: Plan,
+  { own, today, proposed, counts }: Plan,
   /** Only as one stack feels it. Each loses its own main region. */
   side?: "today" | "proposed",
 ): Own => {
@@ -276,11 +258,10 @@ export const ownOnScreen = (
   }
   // The places the engine takes down, in the order it takes them.
   const setups = side ? [{ today, proposed }[side]] : [today, proposed];
-  const chosen = failure === "region" && counts.region === 1 ? lost : null;
   const seen = new Set<string>();
   const breaks = setups.flatMap((setup) => {
     const stack = buildStack(setup);
-    return failuresFor(failure, null, stack, chosen, counts).flatMap((one) => {
+    return failuresFor(failure, null, stack, counts).flatMap((one) => {
       if (one.kind !== "zoneLoss" && one.kind !== "regionLoss") return [];
       const region = stack.regions[one.region]?.name ?? "";
       const zone = one.kind === "zoneLoss" ? one.zone : null;
@@ -411,8 +392,6 @@ export function reduce(state: State, action: Action): State {
       return edit(state, { ...plan, load: action.load });
     case "goal":
       return edit(state, { ...plan, goal: action.goal });
-    case "lost":
-      return edit(state, { ...plan, lost: action.lost });
     case "count": {
       const count = Math.min(MOST_COUNT, Math.max(1, Math.round(action.count)));
       const counts = { ...plan.counts, [action.failure]: count };

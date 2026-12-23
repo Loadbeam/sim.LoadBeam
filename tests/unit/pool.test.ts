@@ -98,7 +98,6 @@ test("a job that cannot run comes back as a message", () => {
     scenario,
     sampleLimit: 1000,
     own: null,
-    lost: null,
     counts: ONE,
   } as const;
   expect(work({ ...job, failure: "target" }).kind).toBe("run");

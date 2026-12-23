@@ -234,20 +234,15 @@ function firstOf(own: Own, stack: Stack, index: number): Machine {
   return failure.kind === "crash" ? "crashed" : "slow";
 }
 
-function build(
-  id: string,
-  stack: Stack,
-  lost?: string | null,
-  count = 1,
-): Failure[] {
+function build(id: string, stack: Stack, count = 1): Failure[] {
   const preset = FAILURES.find((one) => one.id === id);
   if (!preset) throw new Error(`Unknown failure "${id}".`);
-  return preset.build(stack, lost, count);
+  return preset.build(stack, count);
 }
 
 /** The listed failure Custom starts from, at the count it had then. */
 const baseOf = (own: Own, stack: Stack) =>
-  own.base === null ? null : single(build(own.base, stack, null, own.count));
+  own.base === null ? null : single(build(own.base, stack, own.count));
 
 /** A crash or a slowdown, the only failures Custom starts from. */
 const single = (failures: Failure[]) =>
@@ -389,13 +384,11 @@ export function failuresFor(
   id: string,
   own: Own | null,
   stack: Stack,
-  /** The region "Lose a region" takes down, or null for the main one. */
-  chosen: string | null = null,
   counts: Counts = ONE,
 ): Failure[] {
   if (id !== OWN) {
     const count = COUNTED.includes(id as Counted) ? counts[id as Counted] : 1;
-    return build(id, stack, chosen, count);
+    return build(id, stack, count);
   }
   // Nothing broken yet: traffic as usual, so clicks during the run show alone.
   if (!own) return [{ kind: "surge", factor: 1, at: FAILS_AT }];
@@ -446,8 +439,7 @@ export function failuresFor(
       ...when(one),
     }),
   );
-  const underneath =
-    own.base === null ? [] : build(own.base, stack, null, own.count);
+  const underneath = own.base === null ? [] : build(own.base, stack, own.count);
   const one = single(underneath);
   // What happens to single targets, from the list and by hand, is one story.
   const places = own.hits.flatMap((hit) => {

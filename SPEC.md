@@ -43,7 +43,7 @@ An engineer who has never seen the site can, without reading docs:
 | Global routing | Route 53, AWS Global Accelerator |
 | Regional load balancers | AWS ALB, AWS NLB |
 | Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default |
-| Failures | Targets crash, targets slow down, zones are lost, regions are lost (each with a count, from one up to all the larger stack has), traffic doubles, an imported certificate expires. A single lost region is each stack's main one, or one the visitor picks |
+| Failures | Targets crash, targets slow down, zones are lost, regions are lost (each with a count, from one up to all the larger stack has), traffic doubles, an imported certificate expires. Lost regions start with each stack's main one; any other region is lost in Custom |
 | Regions | Any of the 34 commercial AWS regions, 1 to 4 per stack, each with its own number of zones up to what AWS has there. The first is the main region. Route 53 failover routing only with exactly two; latency routing and Global Accelerator with two to four |
 | Main view | One-screen cockpit comparing two stacks, Current and Proposed |
 | Export | The Proposed stack, as tuned, as one Terraform file for the AWS provider |
@@ -262,11 +262,9 @@ count it had then. The counts are part of the plan and the share link, and come
 down when a stack shrinks below them. On a stack of groups (below), a count of
 targets rounds to whole groups, at least one.
 
-**Lose 1 region.** By default each stack loses its own main region. The visitor
-can pick any region either stack runs in instead: a stack that runs there loses
-it, and one that does not carries on. The picker shows only while the count is
-1. The choice is part of the plan and the share link, and is forgotten when no
-stack runs there any more.
+**Lose 1 region.** Each stack loses its own main region. To lose another one,
+the visitor clicks it in Custom. Links from when another region could be chosen
+open with the main region, and say that their results may differ.
 
 **Large fleets.** The interface accepts up to 10,000 targets in a stack,
 counting what auto scaling may add. When a stack has more than fits in 60, each

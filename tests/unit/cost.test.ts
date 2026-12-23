@@ -167,7 +167,7 @@ const question = (id: string, on: Stack, count = 1) => {
     stack: on,
     instanceType: "m7g.large",
     scenario: scenario({ duration: 420 }),
-    build: (tested: Stack) => failure.build(tested, null, count),
+    build: (tested: Stack) => failure.build(tested, count),
     goal: GOAL,
     usage: usage(),
     prices: PRICES,

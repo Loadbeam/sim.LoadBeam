@@ -39,13 +39,11 @@ const keyOf = (
   scenario: Scenario,
   failure: string,
   own: Own | null,
-  lost: string | null,
   counts: Counts,
 ) =>
   JSON.stringify([
     failure,
     failure === OWN && own,
-    failure === "region" && counts.region === 1 && lost,
     COUNTED.includes(failure as Counted) && counts[failure as Counted],
     stack,
     scenario,
@@ -58,7 +56,7 @@ export function keysFor(plan: Plan, side: Side): Record<string, string> {
   return Object.fromEntries(
     listed(plan.own).map((id) => [
       id,
-      keyOf(stack, scenario, id, own, plan.lost, plan.counts),
+      keyOf(stack, scenario, id, own, plan.counts),
     ]),
   );
 }
@@ -152,7 +150,6 @@ export function useResults(
       scenario,
       failure: id,
       own: plan.own && ownOf(plan.own, side),
-      lost: plan.lost,
       counts: plan.counts,
       sampleLimit,
     });
@@ -211,7 +208,6 @@ export function useResults(
           scenario: buildScenario(plan.load),
           failure,
           own: plan.own && ownOf(plan.own, "proposed"),
-          lost: plan.lost,
           counts: plan.counts,
           instanceType: setup.instanceType,
           goal: plan.goal,

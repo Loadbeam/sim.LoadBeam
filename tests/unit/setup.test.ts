@@ -211,7 +211,7 @@ test.each(EXAMPLES)("the example teaches its lesson: $label", (example) => {
       const on = buildStack(setup);
       const given = { ...buildScenario(DEFAULT_LOAD), seed };
       const count = example.counts?.[example.failure as "target"] ?? 1;
-      const failures = failure.build(on, null, count);
+      const failures = failure.build(on, count);
       return simulate({ ...given, failures }, on, 120_000).errorRate;
     });
     expect(lesson?.(today ?? 0, proposed ?? 0)).toBe(true);

@@ -566,17 +566,9 @@ export function App() {
           verdicts={verdicts}
           fix={fix}
           proposed={plan.proposed}
-          lost={plan.lost}
           counts={plan.counts}
           limits={limits}
           capped={capped}
-          regions={[
-            ...new Set(
-              [...plan.today.regions, ...plan.proposed.regions].map(
-                ({ id }) => id,
-              ),
-            ),
-          ]}
           bills={bills}
           pricesFrom={AWS_PRICES.checkedOn}
           playback={playback}
