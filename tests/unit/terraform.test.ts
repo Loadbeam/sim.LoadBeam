@@ -129,6 +129,7 @@ describe("the exported Terraform", () => {
 
   test("every tuned health check value is written, not left to defaults", () => {
     const setup = change(EXAMPLES[0]?.proposed as Setup, {
+      entry: "failover",
       interval: 10,
       timeout: 4,
       unhealthy: 3,
@@ -142,6 +143,20 @@ describe("the exported Terraform", () => {
     expect(file).toContain("healthy_threshold   = 5");
     expect(file).toContain('minimum_healthy_targets_percentage = "40"');
     expect(file).toContain('minimum_healthy_targets_percentage = "50"');
+  });
+
+  test("behind Global Accelerator no DNS failover threshold is set, as AWS says", () => {
+    const setup = change(EXAMPLES[0]?.proposed as Setup, {
+      entry: "accelerator",
+      routingPercent: 50,
+    });
+    expect(setup.dnsPercent).toBe("off");
+    const file = fileOf({ ...setup, dnsPercent: 50 });
+    expect(file).not.toContain("dns_failover");
+    expect(file).toContain(
+      "# No DNS failover threshold: AWS says to set none behind Global Accelerator.",
+    );
+    expect(file).toMatch(/minimum_healthy_targets_percentage = "50"/);
   });
 
   test("Route 53 failover keeps the tuned TTL and checks", () => {
@@ -163,7 +178,10 @@ describe("the exported Terraform", () => {
 
   test("the scaling grace period and least healthy counts are written, not left to defaults", () => {
     const file = fileOf(
-      change(EXAMPLES[0]?.proposed as Setup, { scaling: true }),
+      change(EXAMPLES[0]?.proposed as Setup, {
+        scaling: true,
+        entry: "failover",
+      }),
     );
     expect(file).toContain("health_check_grace_period = 300");
     expect(file.match(/minimum_healthy_targets_count {6}= "1"/g)).toHaveLength(
@@ -276,7 +294,7 @@ describe("18: hostile values cannot change the file", () => {
     ["an algorithm", { algorithm: attack as "round_robin" }],
     ["an entry point", { entry: attack as "alias" }],
     ["a health check interval", { interval: 1.5 }],
-    ["a percentage", { dnsPercent: 101 }],
+    ["a percentage", { entry: "failover", dnsPercent: 101 }],
     ["a target count", { targetsPerZone: Number.NaN }],
     ["too many targets", { targetsPerZone: 5001 }],
     ["a load balancer", { balancer: attack as "ALB" }],

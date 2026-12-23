@@ -100,6 +100,7 @@ export function simulate(
     loadBalancer,
     routing,
     autoScaling?.maxPerZone ?? 0,
+    stack.global?.type === "GlobalAccelerator",
   );
   const nodes = regions.flatMap((region) => region.nodes);
   const regionOfNode = regions.flatMap((r) => r.nodes.map(() => r.id));
@@ -433,7 +434,7 @@ export function simulate(
     // An accelerator has fixed addresses, so nothing about it is cached.
     const reachable =
       global?.type === "GlobalAccelerator"
-        ? (regions[globalRouting.choice[group] as number] as RegionState).answer
+        ? (regions[globalRouting.choice[group] as number] as RegionState).reach
         : caches.resolve(group, client, now);
     const node = reachable[Math.floor(routing() * reachable.length)] as Node;
     const step = Math.floor(now);

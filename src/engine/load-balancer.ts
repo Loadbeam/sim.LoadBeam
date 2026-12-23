@@ -74,6 +74,13 @@ export interface RegionState {
   checkers: Checker[];
   /** The nodes DNS gives out. Replaced, never changed, so clients can keep it. */
   answer: readonly Node[];
+  /**
+   * The nodes Global Accelerator sends to. It never looks up the load
+   * balancer's name, so DNS failover plays no part.
+   */
+  reach: readonly Node[];
+  /** Behind Global Accelerator, whose choice of zone is what changes. */
+  accelerated: boolean;
   /** Whether any checker sees a healthy target. */
   healthy: boolean;
   /** What last changed that. */
@@ -97,6 +104,7 @@ export function createRegions(
   loadBalancer: LoadBalancer,
   routing: Stream,
   spares = 0,
+  accelerated = false,
 ): RegionState[] {
   let nextTarget = 0;
   let nextSpare = regions.reduce(
@@ -140,6 +148,8 @@ export function createRegions(
       nodes,
       checkers: [],
       answer: nodes,
+      reach: nodes,
+      accelerated,
       healthy: true,
       because: { setting: INITIAL_CHECK, value: 1 },
       // Until launched, a spare is not in the target group.
@@ -237,17 +247,16 @@ export function updateDns(
   // In a lost region every address is dead, so which ones DNS gives out does
   // not matter.
   if (region.nodes.every((node) => node.down)) return;
-  const present = region.nodes.filter(
-    (node) => node.inDns && !node.lost && node !== region.shifted,
-  );
-  if (present.length === 0) {
-    // With every zone out of DNS, AWS sends traffic to all of them.
-    region.answer = region.nodes;
-    return;
-  }
-  region.answer = present;
+  const open = (node: Node) => !node.lost && node !== region.shifted;
+  const present = region.nodes.filter((node) => node.inDns && open(node));
+  const reached = region.nodes.filter(open);
+  // With every zone out, AWS sends traffic to all of them.
+  region.answer = present.length > 0 ? present : region.nodes;
+  region.reach = reached.length > 0 ? reached : region.nodes;
+  const used = region.accelerated ? reached : present;
+  if (used.length === 0) return;
   for (const node of region.nodes) {
-    const listed = present.includes(node);
+    const listed = used.includes(node);
     if (listed === node.listed) continue;
     node.listed = listed;
     events.push({

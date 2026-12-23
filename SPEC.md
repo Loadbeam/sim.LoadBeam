@@ -122,6 +122,13 @@ typical for failover.
 14. **An expired certificate does not trigger failover.** Clients refuse to
     connect, but Route 53 HTTPS checks do not validate certificates. Target
     health is unaffected, so Global Accelerator does not move traffic either.
+15. **No DNS failover behind Global Accelerator.** Clients reach its static
+    anycast addresses, and it never looks up the load balancer's name, so the
+    load balancer's DNS plays no part. AWS says not to set a DNS failover
+    threshold there, so the setting is not offered and the export leaves it out.
+    Global Accelerator picks a region by endpoint health. Inside that region a
+    zone stops getting traffic only when it is lost or shifted away. AWS does not
+    say how it spreads traffic across zones, so that is approximated.
 
 ### 3.3 To confirm before coding the rule
 
@@ -379,7 +386,8 @@ stack.
 6, in Terraform's purple. It shows what to fill in for each region (VPC, a subnet
 per zone, an image, the certificate when imported), what came from the tuning,
 and what AWS has no setting for (traffic, customers, how clients treat DNS, the
-goal), which the file lists as comments. A copy button stays over the code as it
+goal), which the file lists as comments. Behind Global Accelerator it sets no
+DNS failover threshold, as AWS advises. A copy button stays over the code as it
 scrolls. Fixed targets become instances spread over the zones; auto scaling
 becomes a launch template, an Auto Scaling group and a CPU tracking policy.
 Failover and latency routing use CNAME records, as an alias record cannot keep

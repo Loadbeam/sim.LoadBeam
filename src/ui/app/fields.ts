@@ -191,6 +191,8 @@ const FIELDS = {
     help: "With fewer healthy targets than this, the zone leaves DNS.",
     docs: `${ALB}/load-balancer-target-groups.html`,
     options: percentages,
+    // AWS says to set none behind Global Accelerator.
+    applies: ({ entry }: Setup) => entry !== "accelerator",
   },
   recordInterval: {
     label: "Route 53 interval",
