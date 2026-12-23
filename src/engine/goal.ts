@@ -23,7 +23,7 @@ export interface Verdict {
 }
 
 /** The month that prices use too. */
-const MONTH = 730 * 3600;
+export const MONTH = 730 * 3600;
 /** The end of the run shows how fast an ongoing outage uses the budget. */
 const STEADY = 30;
 

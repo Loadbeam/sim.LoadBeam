@@ -7,16 +7,14 @@ import {
   useSyncExternalStore,
 } from "react";
 import { bill } from "../../cost/bill.ts";
-import { assess, type Verdict } from "../../engine/goal.ts";
+import type { Verdict } from "../../engine/goal.ts";
 import type { Result, Stack } from "../../engine/types.ts";
 import { ENGINE_VERSION } from "../../engine/version.ts";
-import { FAILURES, SURGE } from "../../scenarios/failures.ts";
+import { SURGE } from "../../scenarios/failures.ts";
 import { labelOf, listed, OWN, playsAs } from "../../scenarios/own.ts";
 import {
-  buildScenario,
   buildStack,
   buildUsage,
-  type Load,
   type Setup,
   zoneCount,
 } from "../../scenarios/setup.ts";
@@ -30,6 +28,7 @@ import { LAST } from "./draw-track.ts";
 import { FailurePanel } from "./FailurePanel.tsx";
 import { Finish } from "./Finish.tsx";
 import { Divider, FocusIcon, Rail, useWide } from "./Folding.tsx";
+import { AVAILABILITY, judge, normalRate } from "./judge.ts";
 import { LivePane } from "./LivePane.tsx";
 import { readLayout, saveLayout } from "./layout.ts";
 import { NumberField } from "./NumberField.tsx";
@@ -59,7 +58,6 @@ const PANELS: { id: Panel; label: string }[] = [
 ];
 /** Read once: the page never changes version while open. */
 const VERSION = readVersion().replace(/^(?=\d+\.\d+\.\d+$)/, "v");
-const AVAILABILITY = [0.99, 0.999, 0.9995, 0.9999];
 
 const prefersStill = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -621,16 +619,6 @@ export function App() {
     </>
   );
 }
-
-/** Every run first fails at the same moment, so any failure will do here. */
-function judge(result: Result, { load, today, goal }: Plan): Verdict {
-  const [first] = FAILURES;
-  const failures = first ? [first.build(buildStack(today))] : [];
-  const scenario = { ...buildScenario(load), failures };
-  return assess(result, scenario, goal, normalRate(load));
-}
-
-const normalRate = ({ traffic }: Load) => traffic;
 
 function pick<T>(
   both: Record<Side, Record<string, T>>,

@@ -11,6 +11,7 @@ import {
   type Setup,
 } from "../../src/scenarios/setup.ts";
 import { encodeLink } from "../../src/scenarios/share.ts";
+import { judge } from "../../src/ui/app/judge.ts";
 import { buildReport } from "../../src/ui/report/report.ts";
 import { escapeHtml, SvgPen } from "../../src/ui/report/svg-pen.ts";
 import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
@@ -54,6 +55,7 @@ function make(id: string, link?: string) {
     bills: { today: a.bill, proposed: b.bill },
     link: link ?? `https://sim.loadbeam.io/app/${encodeLink(shared)}`,
     date: new Date(2026, 11, 19),
+    version: "0.1.0",
   };
   return { input, page: buildReport(input) };
 }
@@ -74,7 +76,7 @@ test("23: the report's totals are the cockpit's, and its lines add up", () => {
     }
   }
   expect(page).toContain("December 19, 2026");
-  expect(page.match(/class="big"/g)).toHaveLength(2 + 2 * 7 + 3);
+  expect(page.match(/class="big"/g)).toHaveLength(2 + 2 * 7);
 });
 
 test("23: the report loads nothing and runs nothing", () => {
@@ -132,7 +134,97 @@ test("the report covers only what was tested, and says what was not", () => {
   expect(part).toContain("Failures tested, both stacks");
   expect(part).toContain("simulated through 2 failures");
   expect(part).toContain("Not tested: One target crashes, One target slows");
-  expect(part.match(/class="big"/g)).toHaveLength(2 + 2 * 2 + 3);
+  expect(part.match(/class="big"/g)).toHaveLength(2 + 2 * 2);
   // Certificates were not tested, so the key leaves that reason out.
   expect(part).not.toContain("</svg>certificate rejected</span>");
+});
+
+test("each stack is measured against the SLO, and against other targets", () => {
+  const { input, page } = make("most");
+  expect(page.match(/class="slo[ "]/g)).toHaveLength(2);
+  expect(page).toMatch(/Meets the SLO|Breaks the SLO/);
+  expect(page).toContain("SLO 99.9% a month");
+  const ladder = (html: string) =>
+    html.slice(
+      html.indexOf('class="ladder"'),
+      html.indexOf("</table>", html.indexOf('class="ladder"')),
+    );
+  expect(ladder(page).match(/<tr/g)).toHaveLength(1 + 4);
+  expect(ladder(page)).toContain("99.9%, your goal");
+  expect(ladder(page)).toContain("43 min 48 s");
+  // Each other target is judged as the cockpit would judge it.
+  const result = input.results.proposed.most;
+  if (!result) throw new Error("missing result");
+  const at = judge(result, {
+    load: input.shared.load,
+    today: input.shared.today,
+    goal: { ...input.shared.goal, availability: 0.99 },
+  });
+  const row = ladder(page)
+    .split("<tr")
+    .find((one) => one.includes(">99%<"));
+  expect(row).toContain(
+    at.budgetGoneAfter === null ? "used, holds" : "Gone after",
+  );
+});
+
+test("both stacks share one clock, and the first difference is marked", () => {
+  const { page } = make("most");
+  expect(page).toContain('class="stages"');
+  expect(page).toContain('class="events"');
+  expect(page).toContain('class="pin"');
+  expect(page).not.toContain("What Current did");
+});
+
+test("the worst failure is named above the list", () => {
+  const { page } = make("first");
+  expect(page).toMatch(/Worst of 7: [^<]+\.<\/strong>/);
+  expect(page).toContain("misses the 60 s recovery goal in");
+});
+
+test("costs sit side by side, and gold marks only what changes", () => {
+  const { input, page } = make("dns");
+  const gap = input.bills.proposed.total - input.bills.today.total;
+  expect(Math.abs(gap)).toBeGreaterThan(0.005);
+  expect(page).toContain(gap > 0 ? "▲" : "▼");
+  expect(page).toContain(`Proposed costs $`);
+  expect(page).toContain('class="trade"');
+  expect(page).toContain('class="num new"');
+  const same = buildReport({
+    ...input,
+    shared: { ...input.shared, proposed: input.shared.today },
+    bills: { today: input.bills.today, proposed: input.bills.today },
+  });
+  expect(same).toContain("Both stacks cost the same.");
+  expect(same).not.toContain('class="trade"');
+  expect(same).not.toMatch(/[▲▼]\s\$/);
+});
+
+test("the logo leads home, and the footer is the landing page's", () => {
+  const { page } = make("first");
+  expect(page).toContain('<a class="logo" href="https://sim.loadbeam.io/">');
+  expect(page).toContain("Version 0.1.0");
+  expect(page).toContain(
+    "Product names belong to their owners. Loadbeam is not affiliated with any vendor it simulates.",
+  );
+});
+
+test("the first routing change is the engine's, and shares never round up to all", () => {
+  const { input, page } = make("most");
+  const stages = page.slice(
+    page.indexOf('class="stages"'),
+    page.indexOf("</table>", page.indexOf('class="stages"')),
+  );
+  for (const side of ["today", "proposed"] as const) {
+    const detected = input.results[side].most?.timeToDetection;
+    if (detected === null || detected === undefined) continue;
+    expect(stages).toContain(`+${Math.round(detected)}s`);
+  }
+  expect(page).not.toMatch(/during the failure<\/dt><dd>100%/);
+  for (const side of ["today", "proposed"] as const) {
+    const result = input.results[side].most;
+    if (result && result.failed > 0) {
+      expect(page).not.toMatch(/the only failure<\/dt><dd>100%/);
+    }
+  }
 });
