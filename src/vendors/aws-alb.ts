@@ -72,6 +72,12 @@ export const ALB_BEHAVIOUR: readonly Behaviour[] = [
     checkedOn: "2026-12-23",
   },
   {
+    rule: "Either threshold can be off on its own. When both are set, dns_failover must be at least unhealthy_state_routing, so a zone leaves DNS before or as its node fails open.",
+    label: "documented",
+    source: TARGET_HEALTH,
+    checkedOn: "2026-12-23",
+  },
+  {
     rule: "Clients keep a zone's address for up to 60 s after it leaves DNS. When every zone has left, requests go to all of them.",
     label: "documented",
     source: TARGET_HEALTH,

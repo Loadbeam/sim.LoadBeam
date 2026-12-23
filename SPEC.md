@@ -131,15 +131,20 @@ typical for failover.
     or shifted away. AWS does not describe that spread behind Global Accelerator,
     so it is approximated.
 
-### 3.3 To confirm before coding the rule
+### 3.3 Rules AWS does not time
 
-These are believed correct but not yet checked against a vendor page. Each needs
-a source, or it ships labelled "approximated":
+Checked against AWS's pages on 2026-12-23. AWS describes these but gives no
+timing, so they ship labelled "approximated" with the page that comes closest:
 
-- How long Global Accelerator takes to notice an unhealthy load balancer.
-- How long a load balancer node in a lost zone stays in DNS. We assume 30 s.
-- Whether AWS accepts a percentage for routing failover while the one for DNS
-  failover is off. The engine allows it.
+- How long Global Accelerator takes to notice an unhealthy load balancer. AWS
+  says it uses the load balancer's own view of its targets, but not how soon.
+- How long a load balancer node in a lost zone stays in DNS. We assume 30 s. AWS
+  says Route 53 checks every node and removes a dead one, and that clients cache
+  the address for 60 s, but not how fast the removal is.
+
+Settled: routing failover and DNS failover can each be off on their own. When
+both are set, AWS requires DNS failover to be at least routing failover, which
+the engine enforces.
 
 ### 3.4 Prices
 
