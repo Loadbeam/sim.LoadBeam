@@ -149,7 +149,7 @@
 
 /* Keeps the words clear of the mark. */
 .failures .row > :not(svg) {
-  padding-right: 58px;
+  padding-right: 48px;
 }
 
 .failures .scores[aria-pressed="false"]:hover {

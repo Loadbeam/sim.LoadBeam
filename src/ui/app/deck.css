@@ -55,9 +55,57 @@
   touch-action: pan-y;
 }
 
-.finding {
+/* A result shows as a coloured bar, which goes back to a plain line. */
+.result {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   min-height: 2.8em;
   margin: 4px 0 0;
+  transition:
+    background-color 0.8s,
+    color 0.8s;
+}
+
+.finding {
+  flex: 1;
+  margin: 0;
+  padding: 6px 12px;
+}
+
+/* It appears at once, and only fades when it goes. */
+.result.met,
+.result.missed {
+  transition: none;
+}
+
+/* Dark text on both, which keeps 4.5:1 on either theme. */
+.result.met {
+  background: light-dark(#5fcf96, #4cc38a);
+  color: #101114;
+}
+
+.result.missed {
+  background: light-dark(#ff5c78, #ff4667);
+  color: #101114;
+}
+
+.cockpit .result .close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result {
+    transition: none;
+  }
 }
 
 .log {

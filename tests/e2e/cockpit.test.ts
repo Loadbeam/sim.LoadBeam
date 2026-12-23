@@ -509,7 +509,12 @@ test("ticked failures run one after another and fill in as they end", async ({
   await expect(page.getByText("Waiting", { exact: true })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
+  // The result stays a moment as a coloured bar. Closing it moves on at once.
+  const close = page.getByRole("button", { name: "Close the result" });
+  await expect(page.locator(".result.met")).toContainText("Proposed recovers");
+  await close.click();
   await expect(finding).toContainText("Lose 1 region, 2 of 3");
+  await expect(page.locator(".result.met")).toHaveCount(0);
   await expect(scores).toHaveCount(2);
 
   // Looking back at the first one waits at its end. Run carries on with the rest.
@@ -528,6 +533,8 @@ test("ticked failures run one after another and fill in as they end", async ({
   await expect(finding).toContainText("Lose 1 region, 2 of 3");
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
+  await expect(page.locator(".result.missed")).toBeVisible();
+  await close.click();
   await expect(finding).toContainText("Traffic doubles, 3 of 3");
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await skip.click();
@@ -852,4 +859,26 @@ test("each count goes from one up to all the larger stack has", async ({
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
   expect(violations).toEqual([]);
+});
+
+test("Test all shows one result, at the end of the run", async ({ page }) => {
+  await page.goto("/app/");
+  const skip = page.getByRole("button", { name: "Skip to the result" });
+  const finding = page.locator(".finding");
+  const bars = page.locator(".result.met, .result.missed");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  for (let i = 1; i <= 6; i++) {
+    await expect(finding).toContainText(`${i} of 6, is running`);
+    await expect(bars).toHaveCount(0);
+    await skip.click();
+  }
+  await expect(page.locator(".result.missed")).toContainText(
+    /Proposed meets the goal in \d of 6 failures tested\./,
+  );
+  // It stays until it is closed.
+  await page.waitForTimeout(4500);
+  await expect(bars).toHaveCount(1);
+  await page.getByRole("button", { name: "Close the result" }).click();
+  await expect(bars).toHaveCount(0);
+  await expect(finding).toContainText("failures tested");
 });

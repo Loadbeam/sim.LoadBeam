@@ -12,6 +12,7 @@ import {
   ownOnScreen,
   reduce,
   type State,
+  testsAll,
 } from "../../src/ui/app/state.ts";
 import { clientsAt, ratesAt, trafficAt } from "../../src/ui/app/traffic.ts";
 import { keysFor } from "../../src/ui/app/use-results.ts";
@@ -467,4 +468,22 @@ test("another count asks for a new result, for that failure only", () => {
   expect(keysFor(plan, "proposed").target).toBe(
     keysFor(other, "proposed").target,
   );
+});
+
+test("a held result stays on screen until the run moves on", () => {
+  const two = after({ do: "tick", failure: "target" }, { do: "run" });
+  const first = two.failure;
+  const held = reduce(two, { do: "end", hold: true });
+  expect(held.failure).toBe(first);
+  expect(held.shown?.done).toContain(first);
+  // Moving on from another failure, such as one watched since, does nothing.
+  expect(reduce(held, { do: "next", from: "zone" })).toBe(held);
+  const moved = reduce(held, { do: "next", from: first });
+  expect(moved.failure).not.toBe(first);
+  expect(reduce(two, { do: "end" }).failure).not.toBe(first);
+});
+
+test("Test all is every built-in simulation, without Custom", () => {
+  expect(testsAll(INITIAL.ticked)).toBe(true);
+  expect(testsAll(after({ do: "tick", failure: "zone" }).ticked)).toBe(false);
 });

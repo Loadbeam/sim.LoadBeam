@@ -119,7 +119,8 @@ async function record(theme) {
   const second = (await result.textContent()) ?? "";
   const [, fast] = second.match(/in (\d+) s/) ?? [];
   mark(`${fast} s, inside the goal, for free`, 3);
-  await page.waitForTimeout(4500);
+  // Ends while the green result is still up: it fades after 4 s.
+  await page.waitForTimeout(3200);
 
   const video = page.video();
   if (!video) throw new Error("Playwright did not record this page.");
