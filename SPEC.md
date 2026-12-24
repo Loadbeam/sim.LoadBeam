@@ -327,7 +327,7 @@ Everything happens on one screen that never scrolls as a page:
 | Left | Customers and traffic, then Current and Proposed side by side |
 | Centre | Live topology for Current above Proposed, with the settings that matter |
 | Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
-| Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
+| Bottom | Run, pause, speed and clock; beside them, tabs: Status (the timeline of both outages and the result line), Events, Attempts, Numbers and Table, each with the same height |
 
 **Room for the diagrams.** Where the three panels fit side by side, each side
 panel folds into a narrow rail with its name and a button to open it again. The
@@ -488,6 +488,17 @@ step's title takes keyboard focus, Back and Next move between steps, and Escape 
 × ends the tour. On a narrow screen the tour opens the tab that holds each part,
 and on a phone its card is a sheet along the bottom, or the top when the part is
 low. Under reduced motion the outline moves without sliding.
+
+**Events.** The run as a log, one line per event: its time after the failure to a
+tenth of a second, the stack (CUR or PRO, with the full name for screen readers),
+what happened, and the setting and value behind it. A line in the failure colour
+marks when the failure begins; Custom's own breaks say so instead. What both
+stacks did alike is one line. During a run each line appears when the clock first reaches
+it, before a steady cursor at the clock, and stays if the clock is moved back;
+once the failure has played to its end the whole log shows. All, Current or Proposed shows one stack's lines, Follow the clock
+keeps the newest in view, and Copy log copies what is shown as plain text.
+Clicking a line pauses and moves the clock to it. The log is dark in either theme,
+as a terminal is, and on a phone each event takes three short lines.
 
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 There are no rails, Focus or handle: the tabs already show one panel at a time.
@@ -663,6 +674,13 @@ HAProxy and Envoy are not scheduled, and can be added when users ask.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
 do, so more of v0.4 is likely to be approximated.
+
+**A command line for v0.2.** Export both stacks as a `stacks.yaml`, in the share
+link's schema and checked as strictly, and run it with a `loadbeam` command that
+uses the same engine. It prints the run as the Events log does and exits with an
+error when Proposed misses the goal, so a pull request that changes health checks,
+regions or failover can be blocked until it passes. The file records the engine
+version, as share links do.
 
 **Parked for v0.2.** Four ALB and Auto Scaling settings that AWS documents but
 v0.1 does not offer: the weighted random algorithm with automatic target weights

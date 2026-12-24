@@ -13,6 +13,10 @@ async function show(page: Page, panel: "Stacks" | "Live" | "Simulations") {
     .click();
 }
 
+/** The bottom bar shows one tab at a time; Status has the result line. */
+const tabTo = (page: Page, name: "Status" | "Events" | "Attempts") =>
+  page.getByRole("tab", { name }).click();
+
 /**
  * Opens the simulator with only the first example's own simulation ticked, as
  * these tests were written for. A fresh page ticks every built-in one.
@@ -89,9 +93,12 @@ test("tuning updates the result and keeps one attempt", async ({ page }) => {
   await slider.focus();
   for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
   await expect(slider).toHaveAttribute("aria-valuetext", "10 s");
+  await tabTo(page, "Attempts");
   await expect(page.locator(".attempts li")).toHaveCount(1);
+  await tabTo(page, "Status");
   await rerun(page);
   await expect(page.getByRole("status")).toContainText("inside the goal");
+  await tabTo(page, "Attempts");
   await expect(
     page.getByRole("button", { name: /^Check interval 10 s/ }),
   ).toHaveAttribute("aria-current", "true");
@@ -100,6 +107,7 @@ test("tuning updates the result and keeps one attempt", async ({ page }) => {
   await expect(page.locator(".attempts")).toContainText("of 1");
   await page.getByRole("button", { name: /^First run/ }).click();
   await expect(slider).toHaveAttribute("aria-valuetext", "30 s");
+  await tabTo(page, "Status");
   await expect(page.getByRole("status")).toContainText("over the goal");
 });
 
@@ -120,6 +128,7 @@ test("a slider let go where it began still finishes every result", async ({
   await rerun(page);
   await show(page, "Simulations");
   await expect(page.getByText("Running…")).toHaveCount(0, { timeout: 15_000 });
+  await tabTo(page, "Attempts");
   await expect(page.locator(".attempts li")).toHaveCount(1);
 });
 
@@ -135,7 +144,9 @@ test("a stack that cannot run says why, until it can", async ({ page }) => {
   await expect(page.locator(".finding")).toContainText(
     "Requests per second from United States (East) must be a number from 0.1 to 1000000",
   );
+  await tabTo(page, "Attempts");
   await page.getByRole("button", { name: /^First run/ }).click();
+  await tabTo(page, "Status");
   await expect(page.locator(".finding")).toContainText("Proposed recovers");
 });
 
@@ -178,7 +189,7 @@ test("19: keyboard alone can run, scrub, tune, go back and finish", async ({
   await page.keyboard.press("PageUp");
   await page.keyboard.press("ArrowRight");
   await expect(time).toHaveAttribute("aria-valuetext", "+5s");
-  await page.getByRole("tab", { name: "Events" }).focus();
+  await page.getByRole("tab", { name: "Attempts" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Numbers" })).toBeFocused();
   await expect(page.getByRole("tabpanel")).toContainText("Failed requests");
@@ -193,7 +204,6 @@ test("19: keyboard alone can run, scrub, tune, go back and finish", async ({
   await page.keyboard.type("10");
   await page.keyboard.press("Enter");
   await page.getByRole("tab", { name: "Numbers" }).focus();
-  await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("tab", { name: "Attempts" })).toBeFocused();
   await press(/^First run/);
@@ -245,7 +255,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await run(page);
     for (const panel of ["Stacks", "Live", "Simulations"] as const) {
       await show(page, panel);
-      for (const tab of ["Attempts", "Events", "Numbers", "Table"]) {
+      for (const tab of ["Status", "Events", "Attempts", "Numbers", "Table"]) {
         await page.getByRole("tab", { name: tab }).click();
         const { violations } = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
@@ -375,6 +385,7 @@ test("a shared link opens the same run", async ({ page }) => {
   await page.goto("about:blank");
   await page.goto(link);
   await expect(page.locator(".finding")).toHaveText(said);
+  await tabTo(page, "Attempts");
   await expect(
     page.getByRole("button", { name: /^Shared link/ }),
   ).toBeVisible();
@@ -482,6 +493,7 @@ test("nothing shows a result until the run has played to its end", async ({
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(finding).toContainText("running");
   await expect(finding).toContainText("Proposed", { timeout: 20_000 });
+  await tabTo(page, "Attempts");
   await expect(page.locator(".attempts li")).toHaveCount(2);
 });
 
@@ -577,6 +589,7 @@ test("ticked failures run one after another and fill in as they end", async ({
       (costs?.y ?? 0) + 1,
     );
   }
+  await tabTo(page, "Attempts");
   await expect(page.locator(".attempts li")).toHaveCount(1);
   await expect(page.locator(".attempts")).toContainText("2 of 3");
 
@@ -596,6 +609,7 @@ test("with reduced motion every ticked failure shows its result at once", async 
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await show(page, "Simulations");
   await expect(page.locator(".score")).toHaveCount(12, { timeout: 20_000 });
+  await tabTo(page, "Attempts");
   await expect(page.locator(".attempts")).toContainText("2 of 6");
 });
 
@@ -910,4 +924,103 @@ test("Test all shows one result, at the end of the run", async ({ page }) => {
   await page.getByRole("button", { name: "Close the result" }).click();
   await expect(bars).toHaveCount(0);
   await expect(finding).toContainText("failures tested");
+});
+
+test("Events is a log that follows the clock, filters, copies and seeks", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/app/");
+  await show(page, "Simulations");
+  await page.getByLabel("Test all 6").uncheck();
+  await page.getByLabel("Lose 1 zone").check();
+  await show(page, "Live");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  // Forty seconds after the failure, by the timeline on Status.
+  const time = page.getByRole("slider", { name: "Time since the failure" });
+  await time.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("PageUp");
+  for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowRight");
+  await expect(time).toHaveAttribute("aria-valuetext", "+40s");
+
+  await page.getByRole("tab", { name: "Events" }).click();
+  const log = page.locator(".console");
+  await expect(log).toContainText("Lose 1 zone begins");
+  await expect(log).toContainText("+30.0s");
+  await expect(log).toContainText("us-east-1a leaves DNS");
+  await expect(log).toContainText("nodeFailover 30");
+  // Nothing after the clock yet.
+  await expect(log).not.toContainText("+43.1s");
+
+  await page.getByRole("button", { name: "Proposed", exact: true }).click();
+  await expect(log).not.toContainText("us-east-1a leaves DNS");
+  await expect(log).toContainText("The load balancer stops using us-east-1a");
+  await page.getByRole("button", { name: "Copy log" }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("Proposed");
+  expect(copied).toContain("(nodeFailover 30)");
+  expect(copied).not.toContain("Current");
+
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await log.getByRole("button", { name: /us-east-1a leaves DNS/ }).click();
+  await expect(page.locator(".clock")).toHaveText("+30s");
+
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  // Once it has played to its end, the whole log shows.
+  await expect(log).toContainText("back in us-east-1");
+  const { violations } = await new AxeBuilder({ page })
+    .include(".deck")
+    .analyze();
+  expect(violations).toEqual([]);
+});
+
+test("the log pauses on a line, keeps what played, and works by keyboard", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Simulations");
+  await page.getByLabel("Test all 6").uncheck();
+  await page.getByLabel("Lose 1 zone").check();
+  await show(page, "Live");
+  await page.getByRole("tab", { name: "Events" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const log = page.locator(".console");
+  // Lines arrive while it plays.
+  await expect(log).toContainText("us-east-1a leaves DNS", { timeout: 30_000 });
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  // A line by keyboard pauses and moves the clock there.
+  const line = log.getByRole("button", { name: /us-east-1a leaves DNS/ });
+  await line.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Run", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".clock")).toHaveText("+30s");
+  // Moving back keeps what has already played.
+  await log.getByRole("button", { name: /begins/ }).click();
+  await expect(page.locator(".clock")).toHaveText("+0s");
+  await expect(log).toContainText("us-east-1a leaves DNS");
+  // Follow off: the view stays where the reader put it.
+  await page.getByLabel("Follow the clock").uncheck();
+  const panel = page.locator("#details");
+  await panel.evaluate((box) => {
+    box.scrollTop = 0;
+  });
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  await expect(log).toContainText("back in us-east-1");
+  expect(await panel.evaluate((box) => box.scrollTop)).toBe(0);
+  // Follow on again: the newest line is in view.
+  await page.getByLabel("Follow the clock").check();
+  await expect
+    .poll(() =>
+      panel.evaluate(
+        (box) => box.scrollHeight - box.clientHeight - box.scrollTop,
+      ),
+    )
+    .toBeLessThan(2);
 });
