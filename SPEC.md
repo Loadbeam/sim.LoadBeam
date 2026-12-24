@@ -490,13 +490,15 @@ and on a phone its card is a sheet along the bottom, or the top when the part is
 low. Under reduced motion the outline moves without sliding.
 
 **Events.** The run as a log, one line per event: its time after the failure to a
-tenth of a second, the stack (CUR or PRO, with the full name for screen readers),
+tenth of a second, the stack (CUR in blue or PRO in gold, with the full name for
+screen readers),
 what happened, and the setting and value behind it. A line in the failure colour
 marks when the failure begins; Custom's own breaks say so instead. What both
 stacks did alike is one line, tagged BOTH. During a run each line appears when the clock first reaches
 it, before a steady cursor at the clock, and stays if the clock is moved back;
 once the failure has played to its end the whole log shows. All, Current or Proposed shows one stack's lines, Follow the clock
-keeps the newest in view, and Copy log copies what is shown as plain text.
+keeps the newest in view, and Copy log copies what is shown as plain text and
+says Copied.
 Clicking a line pauses and moves the clock to it. The log is dark in either theme,
 as a terminal is, and on a phone each event takes three short lines.
 

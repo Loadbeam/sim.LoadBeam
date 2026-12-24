@@ -952,6 +952,15 @@ test("Events is a log that follows the clock, filters, copies and seeks", async 
   await expect(log).toContainText("+30.0s");
   await expect(log).toContainText("us-east-1a leaves DNS");
   await expect(log).toContainText("nodeFailover 30");
+  // Each stack's tag has its own colour.
+  await expect(log.locator(".tag.today").first()).toHaveCSS(
+    "color",
+    "rgb(157, 179, 244)",
+  );
+  await expect(log.locator(".tag.proposed").first()).toHaveCSS(
+    "color",
+    "rgb(232, 194, 90)",
+  );
   // Nothing after the clock yet.
   await expect(log).not.toContainText("+43.1s");
 
@@ -959,6 +968,9 @@ test("Events is a log that follows the clock, filters, copies and seeks", async 
   await expect(log).not.toContainText("us-east-1a leaves DNS");
   await expect(log).toContainText("The load balancer stops using us-east-1a");
   await page.getByRole("button", { name: "Copy log" }).click();
+  // The button says it worked, then goes back to its name.
+  await expect(page.locator(".copy-log")).toHaveText("Copied");
+  await expect(page.locator(".copy-log")).toHaveText("Copy log");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("Proposed");
   expect(copied).toContain("(nodeFailover 30)");

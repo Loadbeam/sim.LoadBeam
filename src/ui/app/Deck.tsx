@@ -83,6 +83,12 @@ export function Deck(props: Props) {
   const [only, setOnly] = useState<Side | null>(null);
   const [follow, setFollow] = useState(true);
   const [copied, setCopied] = useState("");
+  // The button says what happened, then goes back to its name.
+  useEffect(() => {
+    if (!copied) return;
+    const back = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(back);
+  }, [copied]);
   // Every tab but Status can stand over the diagram, on a wide screen. It comes
   // back to the same height on return within a visit, and starts down on the next.
   const wide = useWide();
@@ -243,7 +249,11 @@ export function Deck(props: Props) {
                   );
                 }}
               >
-                Copy log
+                {copied === "Log copied."
+                  ? "Copied"
+                  : copied
+                    ? "Not copied"
+                    : "Copy log"}
               </button>
               <span className="hidden" role="status">
                 {copied}

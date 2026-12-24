@@ -215,6 +215,7 @@
 }
 
 .cockpit .tools .copy-log {
+  min-width: 7.5em;
   border: 1px solid var(--quiet);
 }
 
@@ -314,6 +315,15 @@
 
 .console .tag {
   font-weight: 600;
+}
+
+/* Each stack keeps a colour of its own; the tag's text names it as well. */
+.console .tag.today {
+  color: #9db3f4;
+}
+
+.console .tag.proposed {
+  color: #e8c25a;
 }
 
 .console .why {

@@ -60,7 +60,7 @@ export function Console({ lines, only, follow, finished, playback }: Props) {
             }}
           >
             <span className="when">{stamp(at)}</span>
-            <span className="tag">
+            <span className={`tag ${side ?? "both"}`}>
               {!begins && (
                 <>
                   <span aria-hidden="true">{side ? TAGS[side] : "BOTH"}</span>
