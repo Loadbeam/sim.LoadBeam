@@ -1,7 +1,7 @@
 # Applied by Cloudflare and by `pnpm preview`. Cache-Control is set in one
 # place only, because overlapping rules join their values.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; worker-src 'self'; frame-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()
@@ -11,3 +11,10 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Finish shows the report in a frame of this blank page. The report is one file
+# with its own styles and fonts inside, so this page lets those in, and only the
+# simulator may frame it.
+/app/report/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'

@@ -1,4 +1,7 @@
 import {
+  lazy,
+  Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useReducer,
@@ -54,9 +57,16 @@ import {
   testsAll,
 } from "./state.ts";
 import { Tuning } from "./Tuning.tsx";
+import { markToured, toured } from "./tour.ts";
 import { dotFor } from "./traffic.ts";
 import { keysFor, SIDES, type Side, useResults } from "./use-results.ts";
+import { Welcome } from "./Welcome.tsx";
 import { dollars, sequence } from "./words.ts";
+
+// Most visits have seen it, so it loads only when it shows.
+const Tour = lazy(() =>
+  import("./Tour.tsx").then(({ Tour }) => ({ default: Tour })),
+);
 
 const PANELS: { id: Panel; label: string }[] = [
   { id: "stacks", label: "Stacks" },
@@ -105,6 +115,34 @@ export function App() {
   const [state, dispatch] = useReducer(reduce, arrival.state);
   const [notice, setNotice] = useState(arrival.notice);
   const [finishing, setFinishing] = useState(false);
+  // A shared link came to show a result, so only a plain first visit is welcomed.
+  const [touring, setTouring] = useState<"welcome" | number | null>(() =>
+    window.location.hash.length <= 1 && !toured() ? "welcome" : null,
+  );
+  /** The tab the visitor had, put back when the tour ends. */
+  const tabBefore = useRef<Panel | null>(null);
+  /** A run would play on unseen behind the tour, so it waits and then carries on. */
+  const pausedForTour = useRef(false);
+  const startTour = () => {
+    pausedForTour.current = playback.running && playback.playing;
+    if (pausedForTour.current) playback.pause();
+    tabBefore.current = state.panel;
+    markToured();
+    setTouring(0);
+  };
+  const endTour = () => {
+    markToured();
+    setTouring(null);
+    if (tabBefore.current) dispatch({ do: "panel", panel: tabBefore.current });
+    tabBefore.current = null;
+    if (pausedForTour.current) playback.play();
+    pausedForTour.current = false;
+    moveTo.current = "Take the tour";
+  };
+  const showPanel = useCallback(
+    (panel: Panel) => dispatch({ do: "panel", panel }),
+    [],
+  );
   /** A failure whose result stays on screen before the run moves on. */
   const [held, setHeld] = useState<string | null>(null);
   /** The stack that takes most of the room, or null for half each. */
@@ -317,14 +355,17 @@ export function App() {
   const ready =
     (ran || known) &&
     SIDES.every((side) => results[side][playing] !== undefined);
+  // A run that is waiting to start waits for the tour to end, unseen otherwise.
+  const touringNow = touring !== null;
   useEffect(() => {
+    if (touringNow) return;
     if (ready && playback.held) playback.release(prefersStill());
     if (!ready || playback.running) return;
     playback.begin(known || prefersStill());
     if (!prefersStill()) return;
     playback.pause();
     playback.seek(goal.recovery);
-  }, [playback, ready, shown?.run, shown?.replay, playing]);
+  }, [playback, ready, shown?.run, shown?.replay, playing, touringNow]);
   // A change stops the run where it is.
   useEffect(() => {
     if (stale) playback.pause();
@@ -471,6 +512,15 @@ export function App() {
             Finish
           </button>
         )}
+        <button
+          type="button"
+          className="help"
+          aria-label="Take the tour"
+          title="Take the tour"
+          onClick={startTour}
+        >
+          ?
+        </button>
         <button
           type="button"
           className="focus"
@@ -659,6 +709,19 @@ export function App() {
         dispatch={dispatch}
         onLeaveFocus={focusing ? leaveFocus : null}
       />
+      {touring === "welcome" && (
+        <Welcome onStart={startTour} onClose={endTour} />
+      )}
+      {typeof touring === "number" && (
+        <Suspense fallback={null}>
+          <Tour
+            at={touring}
+            onGo={setTouring}
+            onClose={endTour}
+            onPanel={showPanel}
+          />
+        </Suspense>
+      )}
       {finishing && (
         <Finish
           shared={{

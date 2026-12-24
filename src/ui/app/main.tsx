@@ -13,6 +13,7 @@ import "./deck.css";
 import "./finish.css";
 import "./export.css";
 import "./folding.css";
+import "./tour.css";
 // Last, because it changes the others on small screens.
 import "./app.css";
 
