@@ -1,0 +1,22 @@
+name: Idea
+description: A failure, vendor or feature you'd like the simulator to cover.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to learn or test
+      description: The outage or question you'd use it for.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Vendor documentation or post-mortems that describe the behaviour.

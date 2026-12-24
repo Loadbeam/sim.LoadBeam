@@ -1,0 +1,31 @@
+name: Wrong vendor default
+description: A load balancer or router setting that doesn't match the vendor's documentation.
+labels: [bug]
+body:
+  - type: input
+    id: setting
+    attributes:
+      label: Setting
+      placeholder: AWS ALB health check interval
+    validations:
+      required: true
+  - type: input
+    id: shown
+    attributes:
+      label: What the simulator uses
+    validations:
+      required: true
+  - type: input
+    id: correct
+    attributes:
+      label: What it should be
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Link to the vendor's documentation
+      description: The page that states the correct value.
+      placeholder: https://docs.aws.amazon.com/…
+    validations:
+      required: true

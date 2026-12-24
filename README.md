@@ -53,7 +53,14 @@ Merging to `main` runs every check again and deploys. Versions come from
 
 ## Found a wrong vendor default?
 
-Please open an issue with a link to the vendor's documentation.
+Please [report it](https://github.com/mrkandoth/sim.loadbeam/issues/new?template=vendor-default.yml)
+with a link to the vendor's documentation.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). To report a security problem, follow
+[`SECURITY.md`](SECURITY.md). Everyone taking part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Licence
 
