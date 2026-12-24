@@ -34,6 +34,23 @@ test("the content security policy blocks outbound requests", async ({
   expect(outcome).toBe("blocked");
 });
 
+test("only the report frame relaxes the policy, and only for styles and fonts", async ({
+  request,
+}) => {
+  const app = (await request.get("/app/")).headers()["content-security-policy"];
+  expect(app).toContain("frame-src 'self'");
+  expect(app).not.toContain("unsafe");
+  const frame = await request.get("/app/report/");
+  const policies = frame
+    .headersArray()
+    .filter(({ name }) => name.toLowerCase() === "content-security-policy");
+  expect(policies).toHaveLength(1);
+  const policy = policies[0]?.value ?? "";
+  expect(policy).toContain("default-src 'none'");
+  expect(policy).toContain("frame-ancestors 'self'");
+  expect(policy).not.toContain("script-src");
+});
+
 test("sends the security and caching headers", async ({ page, request }) => {
   const response = await page.goto("/");
   const headers = response?.headers() ?? {};

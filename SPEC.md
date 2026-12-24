@@ -323,7 +323,7 @@ Everything happens on one screen that never scrolls as a page:
 
 | Area | Holds |
 |---|---|
-| Top | The goal and Finish. No headline: the panels show the result |
+| Top | The goal, Finish and a ? that starts the tour. No headline: the panels show the result |
 | Left | Customers and traffic, then Current and Proposed side by side |
 | Centre | Live topology for Current above Proposed, with the settings that matter |
 | Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
@@ -404,8 +404,13 @@ built-in simulation.
    brings back the height the handle gave each.
 
 **Finish.** A summary lists what to change, what still misses, and the monthly
-cost of both stacks. It copies a share link, downloads a report and exports the
-stack.
+cost of both stacks. It copies a share link, shows the report and exports the
+stack. View report shows the report in Finish's place, as Export stack does,
+with Download report and Back to Finish. The report shows in a frame of a blank
+page of our own, whose policy lets in the report's own styles and fonts and
+nothing else, no scripts even if that policy changes, and Escape leaves Finish
+from inside it too. It is the report that downloads, with its links opening in a
+new tab.
 
 **Export stack.** Proposed, as tuned, as one Terraform file for the AWS provider
 6, in Terraform's purple. It shows what to fill in for each region (VPC, a subnet
@@ -466,8 +471,23 @@ Rules for drawing:
 - The arcs of the logo run around beside the simulation that is running. They follow
   the clock of the run, then close around a tick. The tick says that it has run, not
   that it met the goal.
-- No metric tiles, gauges, tours or decorative animation. The report's SLO cards,
-  with their error budget bar, are the one exception.
+- No metric tiles, gauges or decorative animation. The report's SLO cards,
+  with their error budget bar, are the one exception. The tour below is the only
+  tour.
+
+**Tour.** A first visit, but not one that opens a share link, starts with a
+welcome: Start the tour or Close. Either is remembered in the browser, and the ?
+in the top bar starts the tour again. Ten steps outline one part each, or the rail
+of a folded panel, and dim the rest: the goal, the stacks, the simulations, the
+live traffic, Run, then Finish, Export stack, View report, the report and Download
+report. From Finish on it shows a finished sample: the first example with every
+built-in failure tested, simulated in a worker of its own, so nothing the visitor
+set or ran changes: a run waits behind the tour and carries on after, and the tab
+they had comes back. The sample's results are the engine's, met or missed. Each
+step's title takes keyboard focus, Back and Next move between steps, and Escape or
+× ends the tour. On a narrow screen the tour opens the tab that holds each part,
+and on a phone its card is a sheet along the bottom, or the top when the part is
+low. Under reduced motion the outline moves without sliding.
 
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 There are no rails, Focus or handle: the tabs already show one panel at a time.
@@ -539,7 +559,8 @@ Defaults apply unless stated. These run in CI.
 | 20 | One ALB processing 1.08 GB an hour for 30 days | $22.42, as in AWS's own pricing example |
 | 21 | Only the health check interval changes | Both totals stay the same |
 | 22 | Suggested fix applied | The total changes by the amount the suggestion showed |
-| 23 | Report downloaded | Its totals equal the cockpit's, it loads nothing from outside, and names containing HTML appear as text |
+| 23 | Report viewed, then downloaded | It shows inside Finish with its own styles and no blocked content; its totals equal the cockpit's, it loads nothing from outside, and names containing HTML appear as text |
+| 24 | First visit, keyboard only: the tour from the welcome to Download report | Completes; nothing the visitor set or ran changes, and a shared link opens without it |
 
 ## 7. Engineering
 
@@ -561,8 +582,10 @@ tests/          acceptance tests, numbered as in section 6
 ```
 
 **Security:** content security policy of `default-src 'none'` with only our own
-scripts, styles, images and worker allowed, and `connect-src 'none'`. No inline
-scripts. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI,
+scripts, styles, images, worker and frames allowed, and `connect-src 'none'`. No
+inline scripts. The one exception is the blank page the report shows in, which
+allows inline styles and embedded fonts, no scripts, and only our own pages may
+frame it. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI,
 and so does a security workflow: CodeQL on the TypeScript and the workflows,
 zizmor on the workflows, and a dependency review that fails a pull request
 adding a moderate or worse vulnerability.

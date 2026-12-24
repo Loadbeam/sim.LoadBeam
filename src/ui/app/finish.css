@@ -103,3 +103,16 @@
 .finish [role="status"] {
   min-height: 1.4em;
 }
+
+/* The tour's sample opens without taking the keyboard, in Finish's place. */
+.finish.sample {
+  position: fixed;
+  z-index: 20;
+  height: fit-content;
+  margin: auto;
+  inset: 0;
+}
+
+.finish.sample.wide {
+  height: min(860px, 92dvh);
+}

@@ -290,23 +290,52 @@ async function finish(page: Page) {
   return page.getByRole("dialog", { name: "Finish this run" });
 }
 
-test("23: the downloaded report is complete and loads nothing", async ({
+test("23: the report shows in Finish, downloads complete and loads nothing", async ({
   page,
   context,
+  baseURL,
 }) => {
+  const refused: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") refused.push(message.text());
+  });
+  // The page and the report shown in it ask only this site, or nothing.
+  page.on("request", (request) => {
+    const url = request.url();
+    if (!/^(data|about|blob):/.test(url) && new URL(url).origin !== baseURL) {
+      refused.push(url);
+    }
+  });
   const dialog = await finish(page);
   await expect(dialog).toContainText("us-west-2, 2 zones");
   await expect(dialog).toContainText("Proposed meets the goal in");
   const total = (await dialog.locator("p").first().innerText()).match(
     /\$[\d,]+ a month/,
   );
+  await dialog.getByRole("button", { name: "View report" }).click();
+  const viewer = page.getByRole("dialog", { name: "Report" });
+  await expect(viewer.getByRole("heading", { name: "Report" })).toBeFocused();
+  // The same page as the download, with its own styles, inside Finish.
+  const shown = page.frameLocator('iframe[title="Report"]');
+  await expect(
+    shown.getByRole("heading", { name: "Lose 1 region" }).first(),
+  ).toBeVisible();
+  await expect(shown.locator("header.hero")).not.toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
   const waiting = page.waitForEvent("download");
-  await dialog.getByRole("button", { name: "Download report" }).click();
+  await viewer.getByRole("button", { name: "Download report" }).click();
   const file = await waiting;
   expect(file.suggestedFilename()).toMatch(
     /^loadbeam-report-\d{4}-\d\d-\d\d\.html$/,
   );
-  await expect(dialog.getByRole("status")).toHaveText("Report downloaded.");
+  await expect(viewer.getByRole("status")).toHaveText("Report downloaded.");
+  expect(refused).toEqual([]);
+  await viewer.getByRole("button", { name: "Back to Finish" }).click();
+  await expect(
+    dialog.getByRole("button", { name: "View report" }),
+  ).toBeFocused();
 
   const report = await context.newPage();
   const problems: string[] = [];

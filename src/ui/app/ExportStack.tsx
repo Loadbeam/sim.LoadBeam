@@ -262,6 +262,7 @@ export function ExportStack({ shared, link, onBack }: Props) {
         <button
           type="button"
           className="terraform"
+          data-tour="terraform"
           disabled={!exported}
           onClick={() => exported && download(exported.file)}
         >

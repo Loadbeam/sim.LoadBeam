@@ -8,8 +8,12 @@ import type { ReportInput } from "../report/report.ts";
 import { readVersion } from "../version.ts";
 import { differences } from "./differences.ts";
 import { ExportStack } from "./ExportStack.tsx";
+import { ReportView } from "./ReportView.tsx";
 import type { Results, Side } from "./use-results.ts";
 import { dollars } from "./words.ts";
+
+/** The summary, or the window one of its buttons opened in its place. */
+export type FinishView = "summary" | "export" | "report";
 
 interface Props {
   shared: Shared;
@@ -17,45 +21,46 @@ interface Props {
   verdicts: Record<Side, Record<string, Verdict>>;
   bills: Record<Side, Bill>;
   onClose: () => void;
+  /** The tour shows a finished sample here, at the view it is explaining. */
+  sample?: FinishView;
 }
 
 const linkTo = (shared: Shared) =>
   `${window.location.origin}/app/${encodeLink(shared)}`;
 
-/** Two digits each, in the reader's own time zone. */
-function fileName(date: Date): string {
-  const parts = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
-  const day = parts.map((part) => String(part).padStart(2, "0")).join("-");
-  return `loadbeam-report-${day}.html`;
-}
-
-async function download(input: ReportInput): Promise<void> {
-  // The report brings its own fonts, so it loads only when somebody wants one.
-  const { buildReport } = await import("../report/report.ts");
-  const page = new Blob([buildReport(input)], { type: "text/html" });
-  const url = URL.createObjectURL(page);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName(input.date);
-  anchor.click();
-  // The browser reads it after the click returns.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
+export function Finish({
+  shared,
+  results,
+  verdicts,
+  bills,
+  onClose,
+  sample,
+}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [said, setSaid] = useState("");
-  const [exporting, setExporting] = useState(false);
-  // Back from the export, keyboard focus returns to the button that opened it.
-  const exportButton = useRef<HTMLButtonElement>(null);
-  const [returning, setReturning] = useState(false);
+  const [chosen, setChosen] = useState<FinishView>("summary");
+  const view = sample ?? chosen;
+  // Back from a window, keyboard focus returns to the button that opened it.
+  const opener = useRef<Record<"export" | "report", HTMLButtonElement | null>>({
+    export: null,
+    report: null,
+  });
+  const [returning, setReturning] = useState<"export" | "report" | null>(null);
   useEffect(() => {
-    if (!exporting && returning) {
-      exportButton.current?.focus();
-      setReturning(false);
+    if (view === "summary" && returning) {
+      opener.current[returning]?.focus();
+      setReturning(null);
     }
-  }, [exporting, returning]);
-  useEffect(() => dialog.current?.showModal(), []);
+  }, [view, returning]);
+  // The sample sits behind the tour, which keeps the keyboard to itself.
+  useEffect(() => {
+    if (sample) dialog.current?.show();
+    else dialog.current?.showModal();
+  }, [sample]);
+  const back = (from: "export" | "report") => () => {
+    setChosen("summary");
+    setReturning(from);
+  };
 
   const link = linkTo(shared);
   const named = (id: string) => labelOf(id, shared.counts);
@@ -67,22 +72,38 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
     (id) => !tested.includes(id) && (id !== OWN || shared.own !== null),
   );
   const more = Math.round(bills.proposed.total - bills.today.total);
+  // Made once a visit to the report, so it is not rebuilt while it shows.
+  const report = useRef<ReportInput | null>(null);
+  if (view !== "report") report.current = null;
+  else
+    report.current ??= {
+      shared,
+      results,
+      verdicts,
+      bills,
+      link,
+      date: new Date(),
+      version: readVersion(),
+    };
 
   return (
     <dialog
       ref={dialog}
-      className={exporting ? "finish wide" : "finish"}
+      className={[
+        "finish",
+        view === "summary" ? "" : "wide",
+        sample ? "sample" : "",
+      ].join(" ")}
       aria-labelledby="finish-title"
+      data-tour="finish"
       onClose={onClose}
     >
-      {exporting ? (
-        <ExportStack
-          shared={shared}
-          link={link}
-          onBack={() => {
-            setExporting(false);
-            setReturning(true);
-          }}
+      {view === "export" ? (
+        <ExportStack shared={shared} link={link} onBack={back("export")} />
+      ) : view === "report" ? (
+        <ReportView
+          input={report.current as ReportInput}
+          onBack={back("report")}
         />
       ) : (
         <>
@@ -140,31 +161,23 @@ export function Finish({ shared, results, verdicts, bills, onClose }: Props) {
           </label>
           <div className="actions">
             <button
+              ref={(button) => {
+                opener.current.report = button;
+              }}
               type="button"
               className="run"
-              onClick={() => {
-                setSaid("Preparing the report…");
-                download({
-                  shared,
-                  results,
-                  verdicts,
-                  bills,
-                  link,
-                  date: new Date(),
-                  version: readVersion(),
-                }).then(
-                  () => setSaid("Report downloaded."),
-                  () => setSaid("The report could not be made. Try again."),
-                );
-              }}
+              data-tour="view-report"
+              onClick={() => setChosen("report")}
             >
-              Download report
+              View report
             </button>
             <button
-              ref={exportButton}
+              ref={(button) => {
+                opener.current.export = button;
+              }}
               type="button"
               className="export-stack"
-              onClick={() => setExporting(true)}
+              onClick={() => setChosen("export")}
             >
               <img
                 className="mark-light"

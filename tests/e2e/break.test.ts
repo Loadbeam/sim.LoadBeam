@@ -145,6 +145,7 @@ test("the report says what was broken, and when", async ({ page }) => {
   await page.waitForTimeout(1500);
   await skip(page).click();
   await page.getByRole("button", { name: "Finish" }).click();
+  await page.getByRole("button", { name: "View report" }).click();
   const [file] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download report" }).click(),
