@@ -107,18 +107,32 @@ export function FailurePanel(props: Props) {
                     : undefined
                 }
               >
-                <div className="row">
+                {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard selects it with its Watch button; this only widens the mouse's target. */}
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: the same: the Watch button is the control, this is a wider target for it. */}
+                <div
+                  className={tested ? "row pick" : "row"}
+                  // A test that has run is selected from anywhere on its tile.
+                  // Only the box ticks or unticks it.
+                  onClick={(event) => {
+                    const on = event.target as Element;
+                    if (!tested || on.closest("input, button, .box")) return;
+                    dispatch({ do: "watch", failure: id });
+                  }}
+                >
                   <div className="line">
-                    <label
+                    <span
                       className={alone && id !== OWN ? "tick idle" : "tick"}
                     >
-                      <input
-                        type="checkbox"
-                        checked={ticked.includes(id)}
-                        onChange={() => dispatch({ do: "tick", failure: id })}
-                      />
-                      {label}
-                    </label>
+                      <label className="box">
+                        <input
+                          type="checkbox"
+                          aria-labelledby={`failure-${id}`}
+                          checked={ticked.includes(id)}
+                          onChange={() => dispatch({ do: "tick", failure: id })}
+                        />
+                      </label>
+                      <span id={`failure-${id}`}>{label}</span>
+                    </span>
                     {counted && (
                       <Stepper
                         failure={counted}

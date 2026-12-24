@@ -558,18 +558,11 @@ test("ticked failures run one after another and fill in as they end", async ({
   await expect(page.locator(".result.met")).toHaveCount(0);
   await expect(scores).toHaveCount(2);
 
-  // Looking back at the first one waits at its end. Run carries on with the rest.
+  // Looking back at the first one opens at its end. Run carries on with the rest.
   const time = page.getByRole("slider", { name: "Time since the failure" });
-  const now = async () => Number(await time.getAttribute("aria-valuenow"));
   await page.getByRole("button", { name: /^Watch 1 target crashes/ }).click();
   await expect(finding).toContainText("Proposed recovers in");
-  await expect.poll(now).toBeGreaterThan(20);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
-  const paused = await now();
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(finding).toContainText("Proposed recovers in");
-  expect(await now()).toBeGreaterThanOrEqual(paused);
-  await skip.click();
+  await expect(time).toHaveAttribute("aria-valuetext", "+600s");
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(finding).toContainText("Lose 1 region, 2 of 3");
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
@@ -613,16 +606,52 @@ test("with reduced motion every ticked failure shows its result at once", async 
   await expect(page.locator(".attempts")).toContainText("2 of 6");
 });
 
-test("a lone result plays again when it is chosen", async ({ page }) => {
+test("a finished result opens at its end, and Run plays it again", async ({
+  page,
+}) => {
   await run(page);
   await show(page, "Simulations");
   const time = page.getByRole("slider", { name: "Time since the failure" });
   await expect(time).toHaveAttribute("aria-valuetext", "+600s");
   await page.getByRole("button", { name: /^Watch Lose 1 region/ }).click();
+  await expect(time).toHaveAttribute("aria-valuetext", "+600s");
+  const again = page.getByRole("button", { name: "Run", exact: true });
+  await expect(again).toBeVisible();
+  await again.click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect
     .poll(async () => Number(await time.getAttribute("aria-valuenow")))
     .toBeLessThan(100);
+  // It plays as a fresh run: the result is not given away before its end.
+  await expect(page.locator(".finding")).toContainText("is running");
+});
+
+test("a tile that has run is selected from anywhere on it; only its box unticks it", async ({
+  page,
+}) => {
+  // With reduced motion every result arrives at once.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await show(page, "Simulations");
+  await expect(page.locator(".score")).toHaveCount(12, { timeout: 30_000 });
+  await show(page, "Simulations");
+  const box = page.getByLabel("1 target crashes", { exact: true });
+  const tile = page.locator(".failures li").filter({ has: box });
+  // Its name is not the box's label any more.
+  await tile.locator('[id^="failure-"]').click();
+  await expect(box).toBeChecked();
+  await expect(tile).toHaveClass(/now/);
+  const time = page.getByRole("slider", { name: "Time since the failure" });
+  await show(page, "Live");
+  await expect(time).toHaveAttribute("aria-valuetext", "+600s");
+  await expect(
+    page.getByRole("button", { name: "Run", exact: true }),
+  ).toBeVisible();
+  // The box alone unticks it.
+  await show(page, "Simulations");
+  await box.uncheck();
+  await expect(box).not.toBeChecked();
 });
 
 test("dragging to the end finishes one failure, not all of them", async ({
@@ -1102,4 +1131,30 @@ test("the bottom panel rises over the diagram without shrinking it", async ({
   await page.reload();
   await tabTo(page, "Events");
   await expect(lift).toHaveAttribute("aria-valuenow", "0");
+});
+
+test("a replay builds up its log again, as a fresh run does", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  await show(page, "Simulations");
+  await page.getByLabel("Test all 6").uncheck();
+  await page.getByLabel("Lose 1 zone").check();
+  await show(page, "Live");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  await tabTo(page, "Events");
+  const log = page.locator(".console");
+  await expect(log).toContainText("back in us-east-1");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  // It starts again: nothing from late in the run yet, and a cursor at the clock.
+  await expect(log).not.toContainText("back in us-east-1");
+  await expect(log.locator(".now")).toHaveCount(1);
+  await expect(log).toContainText("Lose 1 zone begins", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Skip to the result" }).click();
+  await expect(log).toContainText("back in us-east-1");
 });

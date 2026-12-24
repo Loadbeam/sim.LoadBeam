@@ -348,7 +348,11 @@ files, which can contain secrets.
 **Run.** The ticked failures play one after another from the top of the list, except
 that what was just broken by hand plays first,
 each on both stacks on one clock. One is ticked at first, and one box ticks them all. Each result shows as its
-failure ends, and selecting it plays that failure again. No result shows
+failure ends. A failure that has run is selected by clicking anywhere on its tile
+but its box, which alone ticks and unticks it. It opens at its end, paused, with its
+result and its whole log, without playing again; Run then plays it from the start
+as a fresh run, its timeline and events building up again, or carries on with the
+failures still to run. No result shows
 before Run. After a change to a stack, the customers or the goal, the last run
 stays on screen where it stopped, marked as the last run, until Run starts a new
 one. One button says Run, or Pause while playing, and Run carries on after a pause
