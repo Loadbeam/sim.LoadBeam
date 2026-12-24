@@ -562,7 +562,10 @@ tests/          acceptance tests, numbered as in section 6
 
 **Security:** content security policy of `default-src 'none'` with only our own
 scripts, styles, images and worker allowed, and `connect-src 'none'`. No inline
-scripts. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI.
+scripts. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI,
+and so does a security workflow: CodeQL on the TypeScript and the workflows,
+zizmor on the workflows, and a dependency review that fails a pull request
+adding a moderate or worse vulnerability.
 
 **Budgets, enforced in CI:** under 150 KB of gzipped JavaScript to open any page,
 Lighthouse performance 95+, the speeds in section 4.3, and no main-thread task
