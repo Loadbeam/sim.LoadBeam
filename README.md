@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+  <a href="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/security.yml?query=branch%3Amain"><img src="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/security.yml/badge.svg?branch=main" alt="Security scans on main: CodeQL, zizmor and dependency review"></a>
   <a href="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/prices.yml"><img src="https://github.com/mrkandoth/sim.loadbeam/actions/workflows/prices.yml/badge.svg" alt="Monthly AWS price update status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-FSL--1.1--ALv2-4c66c9" alt="Licence: FSL-1.1-ALv2"></a>
   <a href="https://sim.loadbeam.io/app/"><img src="https://img.shields.io/badge/try_it-sim.loadbeam.io-e0284f" alt="Try it at sim.loadbeam.io"></a>
