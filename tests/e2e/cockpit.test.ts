@@ -1024,3 +1024,70 @@ test("the log pauses on a line, keeps what played, and works by keyboard", async
     )
     .toBeLessThan(2);
 });
+
+test("the bottom panel rises over the diagram without shrinking it", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  const lift = page.getByRole("separator", {
+    name: "Height of the bottom panel",
+  });
+  const bar = page.locator("footer.deck");
+  const live = page.locator("section.live");
+  if (isPhone(page)) {
+    await tabTo(page, "Events");
+    await expect(lift).toHaveCount(0);
+    return;
+  }
+  // Status keeps the timeline at its usual height, with no handle.
+  await expect(lift).toHaveCount(0);
+  const usual = (await bar.boundingBox())?.height ?? 0;
+  const diagram = await live.boundingBox();
+
+  for (const tab of ["Events", "Attempts", "Numbers", "Table"] as const) {
+    await page.getByRole("tab", { name: tab }).click();
+    await expect(lift).toBeVisible();
+  }
+  await tabTo(page, "Events");
+  // By keyboard, to half the window.
+  await lift.focus();
+  await page.keyboard.press("End");
+  const half = (page.viewportSize()?.height ?? 0) / 2;
+  await expect
+    .poll(async () => Math.round((await bar.boundingBox())?.height ?? 0))
+    .toBeGreaterThan(half - 3);
+  expect((await bar.boundingBox())?.height ?? 0).toBeLessThan(half + 3);
+  // The diagram behind it keeps its size and place.
+  expect(await live.boundingBox()).toEqual(diagram);
+  await page.keyboard.press("ArrowDown");
+  await expect(lift).toHaveAttribute(
+    "aria-valuenow",
+    String(Math.round(half - usual) - 30),
+  );
+
+  // Status shows the timeline at its usual height; Events comes back raised.
+  await tabTo(page, "Status");
+  await expect.poll(async () => (await bar.boundingBox())?.height).toBe(usual);
+  await tabTo(page, "Events");
+  await expect
+    .poll(async () => (await bar.boundingBox())?.height)
+    .toBeGreaterThan(usual);
+
+  // By mouse: dragged down past its usual top, it stops there.
+  const grip = await lift.boundingBox();
+  if (!grip) throw new Error("no handle");
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + 900, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await bar.boundingBox())?.height).toBe(usual);
+
+  // A double click puts it back, and the next visit starts down.
+  await page.keyboard.press("End");
+  await lift.dblclick();
+  await expect(lift).toHaveAttribute("aria-valuenow", "0");
+  await page.keyboard.press("End");
+  await page.reload();
+  await tabTo(page, "Events");
+  await expect(lift).toHaveAttribute("aria-valuenow", "0");
+});

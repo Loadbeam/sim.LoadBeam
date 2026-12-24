@@ -23,12 +23,13 @@ const results = { today: runOf("today"), proposed: runOf("proposed") };
 
 test("the failure and both stacks' events are in one list, in time order", () => {
   const lines = logOf("Lose 1 zone", results, stacks, "zone", null);
-  const start = lines.findIndex(({ side }) => side === null);
+  const start = lines.findIndex(({ begins }) => begins);
   expect(lines[start]).toEqual({
     at: 0,
     side: null,
     text: "Lose 1 zone begins",
     because: "",
+    begins: true,
   });
   // Nothing at the same moment comes before the failure.
   expect(lines[start - 1]?.at ?? -1).toBeLessThan(0);
@@ -39,7 +40,7 @@ test("the failure and both stacks' events are in one list, in time order", () =>
   );
   // Every stack line names the setting behind it.
   expect(
-    lines.every(({ side, because }) => side === null || because.length > 0),
+    lines.every(({ begins, because }) => begins || because.length > 0),
   ).toBe(true);
 });
 
@@ -89,6 +90,7 @@ test("what both stacks did alike is one line", () => {
   const both = { today: stacks.today, proposed: stacks.today };
   const lines = logOf("Lose 1 zone", same, both, "zone", null);
   expect(lines.every(({ side }) => side === null)).toBe(true);
+  expect(lines.filter(({ begins }) => begins)).toHaveLength(1);
   expect(lines.length).toBe(
     logOf("Lose 1 zone", { today: results.today }, stacks, "zone", null).length,
   );

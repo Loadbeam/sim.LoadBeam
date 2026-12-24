@@ -7,11 +7,13 @@ import { stories } from "./words.ts";
 export interface Line {
   /** Seconds after the failure. */
   at: number;
-  /** The stack it happened in, or null for the failure itself. */
+  /** The stack it happened in, or null for both. */
   side: Side | null;
   text: string;
   /** The setting behind it, and its value. */
   because: string;
+  /** The failure itself, which starts the run. */
+  begins?: true;
 }
 
 export const TAGS: Record<Side, string> = { today: "CUR", proposed: "PRO" };
@@ -45,7 +47,15 @@ export function logOf(
   const start: Line[] =
     failure === OWN
       ? []
-      : [{ at: 0, side: null, text: `${label} begins`, because: "" }];
+      : [
+          {
+            at: 0,
+            side: null,
+            text: `${label} begins`,
+            because: "",
+            begins: true,
+          },
+        ];
   // A stable sort keeps this order among lines at the same moment.
   const sorted: Line[] = [...start, ...lines].sort((a, b) => a.at - b.at);
   // What both stacks were told alike, such as a break to both, is one line.

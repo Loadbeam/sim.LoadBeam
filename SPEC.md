@@ -493,12 +493,20 @@ low. Under reduced motion the outline moves without sliding.
 tenth of a second, the stack (CUR or PRO, with the full name for screen readers),
 what happened, and the setting and value behind it. A line in the failure colour
 marks when the failure begins; Custom's own breaks say so instead. What both
-stacks did alike is one line. During a run each line appears when the clock first reaches
+stacks did alike is one line, tagged BOTH. During a run each line appears when the clock first reaches
 it, before a steady cursor at the clock, and stays if the clock is moved back;
 once the failure has played to its end the whole log shows. All, Current or Proposed shows one stack's lines, Follow the clock
 keeps the newest in view, and Copy log copies what is shown as plain text.
 Clicking a line pauses and moves the clock to it. The log is dark in either theme,
 as a terminal is, and on a phone each event takes three short lines.
+
+On a wide screen, every tab but Status has a handle on the bar's top edge that
+raises the bar over the diagram, as far as half the window. The diagram keeps its
+size behind it. Arrow keys, Page Up, Page Down, Home and End move the handle, and a
+double click puts it back. The height comes back on return to the tab within a
+visit, and every visit starts at the usual height. Status always shows the
+timeline at the usual height. On a phone there is no handle: the page already
+scrolls.
 
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 There are no rails, Focus or handle: the tabs already show one panel at a time.

@@ -1,4 +1,5 @@
 import {
+  type CSSProperties,
   type Dispatch,
   useEffect,
   useMemo,
@@ -15,7 +16,8 @@ import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { Console } from "./Console.tsx";
 import { drawTrack, FIRST, LAST, timeAt } from "./draw-track.ts";
-import { FocusIcon } from "./Folding.tsx";
+import { FocusIcon, useWide } from "./Folding.tsx";
+import { Lift } from "./Lift.tsx";
 import { logOf, plainLog, reachedBy } from "./log.ts";
 import type { Playback } from "./playback.ts";
 import { STACK_NAMES } from "./StackPanel.tsx";
@@ -81,6 +83,12 @@ export function Deck(props: Props) {
   const [only, setOnly] = useState<Side | null>(null);
   const [follow, setFollow] = useState(true);
   const [copied, setCopied] = useState("");
+  // Every tab but Status can stand over the diagram, on a wide screen. It comes
+  // back to the same height on return within a visit, and starts down on the next.
+  const wide = useWide();
+  const [raise, setRaise] = useState(0);
+  const lifts = wide && !props.onLeaveFocus && tab !== "Status";
+  const raised = lifts ? raise : 0;
   // Built only while Events shows, from inputs that keep their identity.
   const { today, proposed } = props.results;
   const events = tab === "Events";
@@ -110,7 +118,14 @@ export function Deck(props: Props) {
   const waiting = ran && !running && error === null;
 
   return (
-    <footer className={props.onLeaveFocus ? "deck slim" : "deck"}>
+    <footer
+      className={props.onLeaveFocus ? "deck slim" : "deck"}
+      data-raised={raised > 0 ? "" : undefined}
+      style={
+        raised > 0 ? ({ "--raise": `${raised}px` } as CSSProperties) : undefined
+      }
+    >
+      {lifts && <Lift raise={raise} onRaise={setRaise} />}
       <div className="transport">
         <button type="button" className="run" onClick={onRun}>
           {waiting ? "Running…" : running && playing ? "Pause" : "Run"}

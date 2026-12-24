@@ -1,8 +1,52 @@
+/*
+ * Raised, it keeps its usual place in the page and grows upwards over the
+ * diagram, which keeps its size behind it.
+ */
 .deck {
+  position: relative;
+  z-index: 3;
   display: grid;
   grid-template-columns: 318px minmax(0, 1fr);
+  margin-top: calc(-1 * var(--raise, 0px));
   border-top: 2px solid var(--ink);
   background: var(--empty);
+}
+
+.deck[data-raised] {
+  box-shadow: 0 -14px 28px #00000080;
+}
+
+.lift {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  z-index: 1;
+  width: 64px;
+  height: 24px;
+  cursor: row-resize;
+  touch-action: none;
+  translate: -50% 0;
+}
+
+.lift .grip {
+  position: absolute;
+  inset: 2px 8px;
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--ground) 0 0) center calc(50% - 3px) / 20px 2px
+    no-repeat,
+    linear-gradient(var(--ground) 0 0) center calc(50% + 3px) / 20px 2px
+    no-repeat,
+    var(--ink);
+}
+
+.lift:focus-visible {
+  outline: 0;
+}
+
+.lift:focus-visible .grip {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .deck > div {
@@ -185,7 +229,7 @@
  * tabs have Status's height: the timeline and the result line under it.
  */
 #details {
-  height: 118px;
+  height: calc(118px + var(--raise, 0px));
   margin-top: 4px;
   overflow-y: auto;
   font-size: 0.8125rem;
@@ -241,7 +285,7 @@
 .cockpit .console button,
 .console .now {
   display: grid;
-  grid-template-columns: 5.5em 2.6em minmax(0, 1fr) auto;
+  grid-template-columns: 5.5em 3.2em minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
   width: 100%;

@@ -50,8 +50,8 @@ export function Console({ lines, only, follow, finished, playback }: Props) {
 
   return (
     <ol ref={list} className="console">
-      {shown.map(({ at, side, text, because }, i) => (
-        <li key={`${i}${at}${side}`} className={side ? undefined : "start"}>
+      {shown.map(({ at, side, text, because, begins }, i) => (
+        <li key={`${i}${at}${side}`} className={begins ? "start" : undefined}>
           <button
             type="button"
             onClick={() => {
@@ -61,10 +61,12 @@ export function Console({ lines, only, follow, finished, playback }: Props) {
           >
             <span className="when">{stamp(at)}</span>
             <span className="tag">
-              {side && (
+              {!begins && (
                 <>
-                  <span aria-hidden="true">{TAGS[side]}</span>
-                  <span className="hidden">{STACK_NAMES[side]}</span>
+                  <span aria-hidden="true">{side ? TAGS[side] : "BOTH"}</span>
+                  <span className="hidden">
+                    {side ? STACK_NAMES[side] : "Both stacks"}
+                  </span>
                 </>
               )}
             </span>
