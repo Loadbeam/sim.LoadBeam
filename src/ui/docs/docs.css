@@ -101,29 +101,20 @@ thead th {
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr);
   gap: 0 clamp(2rem, 6vw, 6rem);
-  padding: 0 var(--gutter) 8rem;
+  padding: clamp(2rem, 5vw, 4rem) var(--gutter) 8rem;
 }
 
 .docs .top {
   position: sticky;
 }
 
-.title {
-  grid-column: 1 / -1;
-  padding: clamp(2.5rem, 6vw, 5rem) 0 clamp(2.5rem, 5vw, 4rem);
-}
-
-.title h1 {
-  max-width: 14em;
-  font-size: clamp(2.4rem, 4.6vw, 4rem);
-  line-height: 1;
-  letter-spacing: -0.028em;
-}
-
-.title p {
-  max-width: 40rem;
-  margin-top: 1.6rem;
-  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+/* The sections name themselves; the heading is for screen readers. */
+.page-name {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 
 .contents {
@@ -165,11 +156,6 @@ thead th {
   background: var(--empty);
   color: var(--ink);
   font-weight: 600;
-}
-
-.docs .top strong a {
-  font: inherit;
-  text-decoration: none;
 }
 
 @media (max-width: 900px) {

@@ -24,7 +24,8 @@ Everything runs in your browser: no backend, no accounts and no tracking.
 **Try it:** https://sim.loadbeam.io/app/
 
 **Status:** in development. The network layer on AWS works today.
-[SPEC.md](SPEC.md) describes v0.1 and is published at
+[SPEC.md](SPEC.md) describes what Loadbeam does today, how the engine works and
+the roadmap. It is published at
 https://sim.loadbeam.io/docs/.
 
 The simulator shows how a configuration behaves and why. It does not predict the
