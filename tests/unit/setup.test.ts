@@ -241,7 +241,7 @@ test("the suggested second region never needs an opt-in", () => {
   expect(spareRegion("us-east-1")).toBe("us-west-2");
   for (const region of REGION_IDS) {
     expect(spareRegion(region)).not.toMatch(
-      /^(af|il|me|mx)-|ca-west|eu-south|eu-central-2/,
+      /^(?:(?:af|il|me|mx)-|ca-west|eu-south|eu-central-2)/,
     );
   }
 });

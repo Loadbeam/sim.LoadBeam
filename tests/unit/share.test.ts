@@ -376,7 +376,7 @@ test.each<[string, string, string]>([
   expect(() => decodeLink(link)).toThrow(BadLink);
   expect(() => decodeLink(link)).toThrow(message);
   // Nothing from the link itself is repeated back.
-  expect(() => decodeLink(link)).not.toThrow(/<script>|<img/);
+  expect(() => decodeLink(link)).not.toThrow(/<script|<img/i);
 });
 
 test("a link from before countries opens with the same traffic", () => {
