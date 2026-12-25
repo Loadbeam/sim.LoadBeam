@@ -132,8 +132,8 @@ test("24: the tour walks from the welcome to Download report by keyboard", async
   await expect(
     page.getByRole("button", { name: "Take the tour" }),
   ).toBeFocused();
-  // Nothing has run: the sample was the tour's alone.
-  await expect(page.getByRole("button", { name: "Finish" })).toHaveCount(0);
+  // Nothing has run: the sample was the tour's alone, so Finish still waits.
+  await expect(page.getByRole("button", { name: "Finish" })).toBeDisabled();
   expect(refused).toEqual([]);
 });
 

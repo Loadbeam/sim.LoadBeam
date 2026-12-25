@@ -259,3 +259,62 @@ test("Expand works in Focus too", async ({ page }) => {
   expect(await height(page, "Proposed")).toBeGreaterThan(500);
   await expect(page.getByRole("button", { name: "Leave focus" })).toBeVisible();
 });
+
+test("one button puts Proposed on top, keeps each stack's height, and is remembered", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  const tops = () =>
+    page
+      .locator(".live .pane")
+      .evaluateAll((panes) =>
+        panes.map((pane) => [
+          pane.querySelector("h2")?.textContent ?? "",
+          Math.round(pane.getBoundingClientRect().top),
+        ]),
+      );
+  const order = async () =>
+    (await tops())
+      .sort((a, b) => Number(a[1]) - Number(b[1]))
+      .map(([name]) => name);
+  expect(await order()).toEqual(["Current", "Proposed"]);
+  const divider = page.getByRole("separator", {
+    name: "Resize Current and Proposed",
+  });
+  await divider.focus();
+  await divider.press("End");
+  const tall = await height(page, "Current");
+
+  await page.getByRole("button", { name: "Put Proposed on top" }).click();
+  expect(await order()).toEqual(["Proposed", "Current"]);
+  // Current keeps the height it was given, now at the bottom.
+  expect(Math.abs((await height(page, "Current")) - tall)).toBeLessThan(4);
+  await expect(
+    page.getByRole("separator", { name: "Resize Proposed and Current" }),
+  ).toHaveAttribute("aria-valuenow", "20");
+
+  await page.reload();
+  expect(await order()).toEqual(["Proposed", "Current"]);
+  await page.getByRole("button", { name: "Put Current on top" }).click();
+  expect(await order()).toEqual(["Current", "Proposed"]);
+});
+
+test("Focus and Finish sit together at the end of the top bar", async ({
+  page,
+}) => {
+  await page.goto("/app/");
+  const focus = page.getByRole("button", { name: "Focus on the diagrams" });
+  const finish = page.getByRole("button", { name: "Finish" });
+  // An icon alone, as big as the tour's ?, with its name for screen readers.
+  await expect(focus).toHaveText("");
+  const help = await page
+    .getByRole("button", { name: "Take the tour" })
+    .boundingBox();
+  expect((await focus.boundingBox())?.height).toBe(help?.height);
+  // Finish waits for a run, in view.
+  await expect(finish).toBeVisible();
+  await expect(finish).toBeDisabled();
+  expect((await finish.boundingBox())?.x).toBeGreaterThan(
+    (await focus.boundingBox())?.x ?? Number.POSITIVE_INFINITY,
+  );
+});

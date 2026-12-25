@@ -10,15 +10,13 @@ import {
 } from "../../src/scenarios/terraform.ts";
 
 const GOAL = { recovery: 60, availability: 0.999 };
-const input = (setup: Setup, link = "https://sim.loadbeam.io/app/#v4.x") => ({
+const input = (setup: Setup) => ({
   setup,
   load: DEFAULT_LOAD,
   goal: GOAL,
-  link,
   day: "2026-12-22",
 });
-const fileOf = (setup: Setup, link?: string) =>
-  exportStack(input(setup, link)).file;
+const fileOf = (setup: Setup) => exportStack(input(setup)).file;
 
 /** Every way a stack can be exported: each example, and each switch. */
 export const VARIANTS: [string, Setup][] = EXAMPLES.flatMap(
@@ -281,10 +279,9 @@ describe("18: hostile values cannot change the file", () => {
     expect(hclString("\u2028\u0000")).toBe('"\\u2028\\u0000"');
   });
 
-  test("a link cannot leave its comment", () => {
-    const file = fileOf(EXAMPLES[0]?.proposed as Setup, `https://x/#${attack}`);
-    expect(file).not.toMatch(/^resource "aws_iam_user"/m);
-    expect(balanced(file)).toBe(true);
+  test("the file holds no link back to the simulator", () => {
+    // A share link is long and changes with every tweak; the file is code.
+    expect(fileOf(EXAMPLES[0]?.proposed as Setup)).not.toMatch(/https?:\/\//);
   });
 
   test.each<[string, Partial<Setup>]>([

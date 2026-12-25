@@ -413,7 +413,7 @@ Everything happens on one screen that never scrolls as a page:
 
 | Area | Holds |
 |---|---|
-| Top | The goal, Finish and a ? that starts the tour. No headline: the panels show the result |
+| Top | The goal, a ? that starts the tour, Focus, and Finish. Focus is its icon alone, four corners as big as the ?. Finish looks like Run, and stays disabled until a run has finished. No headline: the panels show the result |
 | Left | Customers and traffic, then Current and Proposed side by side |
 | Centre | Live topology for Current above Proposed, with the settings that matter |
 | Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
@@ -424,10 +424,11 @@ panel folds into a narrow rail with its name and a button to open it again. The
 Simulations rail shows how far a run has got. The browser remembers which panels
 are folded. Focus folds both, hides the top, shrinks the bottom to one row with
 run, pause, skip, speed, the clock, the timeline and the finding, and asks for full
-screen. Escape or Leave focus puts everything back as it was. A handle between
+screen. Escape or the Leave focus icon puts everything back as it was. A handle between
 Current and Proposed gives one more height, from a fifth to four fifths, by drag or
 arrow keys. A double click shares the height equally again, and the browser
-remembers it too.
+remembers it too. A button beside the handle puts Proposed on top and Current
+below, or back again; each keeps its height, and the browser remembers the order.
 
 **Start.** An example is loaded and traffic is already drawn. Each stack changes
 only when its own settings do. One button copies Current to Proposed, so users enter

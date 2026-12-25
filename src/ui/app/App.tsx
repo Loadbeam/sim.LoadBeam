@@ -36,7 +36,7 @@ import { Deck } from "./Deck.tsx";
 import { LAST } from "./draw-track.ts";
 import { FailurePanel } from "./FailurePanel.tsx";
 import { Finish } from "./Finish.tsx";
-import { Divider, FocusIcon, Rail, useWide } from "./Folding.tsx";
+import { Divider, FocusIcon, Rail, SwapIcon, useWide } from "./Folding.tsx";
 import { AVAILABILITY, judge, normalRate } from "./judge.ts";
 import { LivePane } from "./LivePane.tsx";
 import { readLayout, saveLayout } from "./layout.ts";
@@ -150,6 +150,11 @@ export function App() {
   const [playback] = useState(() => new Playback());
   const [layout, setLayout] = useState(readLayout);
   useEffect(() => saveLayout(layout), [layout]);
+  /** The stacks from top to bottom, and the upper one's share of the height. */
+  const order: readonly [Side, Side] = layout.flipped
+    ? ["proposed", "today"]
+    : ["today", "proposed"];
+  const upper = layout.flipped ? 1 - layout.split : layout.split;
   const wide = useWide();
   /**
    * Which panels Focus has open, and what was expanded before it; null outside
@@ -509,19 +514,6 @@ export function App() {
             ))}
           </select>
         </label>
-        {attempts.length > 0 && (
-          <button
-            type="button"
-            className="link"
-            disabled={!ran || done.length === 0 || !complete}
-            onClick={() => {
-              if (playback.running) playback.pause();
-              setFinishing(true);
-            }}
-          >
-            Finish
-          </button>
-        )}
         <button
           type="button"
           className="help"
@@ -539,7 +531,22 @@ export function App() {
           onClick={enterFocus}
         >
           <FocusIcon />
-          Focus
+        </button>
+        <button
+          type="button"
+          className="finish-button"
+          disabled={!ran || done.length === 0 || !complete}
+          title={
+            ran && done.length > 0 && complete
+              ? "What to change, what it costs, the report and the Terraform"
+              : "Run a simulation first"
+          }
+          onClick={() => {
+            if (playback.running) playback.pause();
+            setFinishing(true);
+          }}
+        >
+          Finish
         </button>
         <ThemeSwitch />
       </header>
@@ -587,22 +594,41 @@ export function App() {
         <section
           className="live"
           data-large={large ?? undefined}
+          data-flipped={layout.flipped || undefined}
           aria-label="Live traffic"
           style={
             wide && large === null
               ? {
-                  gridTemplateRows: `minmax(0, ${layout.split}fr) 1px minmax(0, ${1 - layout.split}fr)`,
+                  gridTemplateRows: `minmax(0, ${upper}fr) 1px minmax(0, ${1 - upper}fr)`,
                 }
               : undefined
           }
         >
-          {SIDES.flatMap((side, i) => [
+          {large === null && (
+            <button
+              type="button"
+              className="swap"
+              aria-label={`Put ${STACK_NAMES[order[1]]} on top`}
+              title={`Put ${STACK_NAMES[order[1]]} on top`}
+              style={{ top: `${(wide ? upper : 0.5) * 100}%` }}
+              onClick={() => setLayout({ ...layout, flipped: !layout.flipped })}
+            >
+              <SwapIcon />
+            </button>
+          )}
+          {order.flatMap((side, i) => [
             ...(i === 1 && wide && large === null
               ? [
                   <Divider
                     key="divider"
-                    split={layout.split}
-                    onSplit={(split) => setLayout({ ...layout, split })}
+                    split={upper}
+                    names={[STACK_NAMES[order[0]], STACK_NAMES[order[1]]]}
+                    onSplit={(split) =>
+                      setLayout({
+                        ...layout,
+                        split: layout.flipped ? 1 - split : split,
+                      })
+                    }
                   />,
                 ]
               : []),
