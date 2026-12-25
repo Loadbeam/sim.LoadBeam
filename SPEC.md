@@ -1,14 +1,23 @@
-# sim.loadbeam.io: v0.1 specification
+# sim.loadbeam.io: specification
 
-Status: approved 2026-12-19, revised the same day for AWS first and the
-cockpit interface. Vendor facts checked 2026-12-19.
+Status: approved 2026-12-19, revised 2026-12-25 for what Loadbeam does today
+and the roadmap. Vendor facts checked 2026-12-19. This is the working
+specification, and every vendor rule needs a source. Spot a mistake?
+[Suggest an edit](https://github.com/mrkandoth/sim.LoadBeam/edit/main/SPEC.md).
 
 ## 1. What it is
 
-A browser simulator that lets infrastructure engineers break a load balancer
-configuration before production does. They describe the stack they run now and
-the one they are considering, set a goal, and run the same failures against both.
-Then they tune until the proposed stack meets the goal, or learn that it cannot.
+A browser simulator for infrastructure architects and engineers, to see how a
+stack fails before production shows them. They describe the stack they run now and
+the one they are considering, set a goal for recovery and monthly cost, and run the
+same failures against both: crashed or slow targets, lost zones and regions, a
+traffic surge, an expired certificate. Then they tune until the proposed stack
+meets the goal, or learn that it cannot, and leave with a report and the Terraform
+for the stack that passed.
+
+Architects use it to compare designs, and what each costs, before anything is
+built. Engineers use it to check a change to health checks, failover, regions or
+scaling before it ships.
 
 **The goal is the whole infrastructure stack.** An outage rarely stays in one
 layer: traffic that survives a failover can overload the compute behind it, and
@@ -17,7 +26,9 @@ and show where the bottleneck is. The layers are
 network, compute and storage, built in that order because traffic arrives through
 the network.
 
-v0.1 is the network layer, on AWS, modelled properly. Section 11 covers the rest.
+Today Loadbeam covers the network layer on AWS, modelled properly: Route 53,
+Global Accelerator, ALB, NLB, certificates and EC2 Auto Scaling. The roadmap in
+section 11 covers the rest.
 
 It runs entirely in the browser: no backend, no API calls, no accounts, no
 tracking.
@@ -26,7 +37,7 @@ tracking.
 and why. It does not forecast the exact latency of a real system, and the UI
 says so.
 
-### A successful v0.1
+### What success looks like
 
 An engineer who has never seen the site can, without reading docs:
 
@@ -37,7 +48,7 @@ An engineer who has never seen the site can, without reading docs:
 
 ## 2. Scope
 
-| Area | In v0.1 |
+| Area | Today |
 |---|---|
 | Topologies | Single-AZ, multi-AZ, multi-region, global anycast |
 | Global routing | Route 53, AWS Global Accelerator |
@@ -50,9 +61,9 @@ An engineer who has never seen the site can, without reading docs:
 | Cost | Monthly AWS cost of each stack, what each change adds, and a link to the AWS Pricing Calculator |
 | Output | Metrics, traffic flow, outage plot, cause timeline, share link, downloadable HTML report, Terraform file |
 
-**Not in v0.1:** compute and storage behaviour beyond that one Auto Scaling group, anything outside AWS, security groups, attacks, WAF, retries,
+**Not yet:** compute and storage behaviour beyond that one Auto Scaling group, anything outside AWS, security groups, attacks, WAF, retries,
 multi-cloud, hybrid, drag-and-drop topologies, Terraform import, exporting Current,
-discounts and savings plans, deregistration delay, saved accounts. Section 11 says when most of these arrive.
+discounts and savings plans, deregistration delay, saved accounts. The roadmap in section 11 says when most of these arrive.
 
 Regional topologies (single-AZ, multi-AZ) have no global layer. Multi-region
 uses Route 53. Global anycast uses Global Accelerator.
@@ -76,7 +87,7 @@ Every behaviour in the product carries one of two labels, shown in the UI:
 | NLB | Unhealthy / healthy threshold | 2 / 5 |
 | NLB | Cross-zone | Off |
 | Route 53 | Check interval / failure threshold | 30 s / 3 |
-| Global Accelerator | Check interval / threshold | 30 s / 3, **unused in v0.1**, see 3.2 |
+| Global Accelerator | Check interval / threshold | 30 s / 3, **not used yet**, see 3.2 |
 | ALB | Routing failover: `unhealthy_state_routing.minimum_healthy_targets` | count 1, percentage off |
 | ALB | DNS failover: `dns_failover.minimum_healthy_targets` | count 1, percentage off |
 
@@ -174,7 +185,7 @@ public price list files instead, which need no login:
 
 **Not counted, and said so next to the total:** storage, NAT, cross-zone traffic,
 public IPv4 addresses, taxes and discounts. Compute and storage services bring
-their own prices in v0.2 and v0.3.
+their own prices in the Compute and Storage stages.
 
 Estimates are for comparing designs, not for budgeting.
 
@@ -194,7 +205,86 @@ dependencies. It runs in a Web Worker.
   Above that, traffic and capacity scale down together and the UI shows the
   ratio.
 
-### 4.2 Model
+### 4.2 Architecture
+
+How Loadbeam reaches its visitors, then how its parts fit together inside.
+Nothing leaves the browser.
+
+#### How Loadbeam reaches you
+
+A static site. GitHub checks every change and
+deploys it when it is merged, Cloudflare serves the files over HTTPS, and the
+simulator runs in the visitor's browser. Nothing else is involved.
+
+![How Loadbeam reaches you](docs/diagrams/hosting.svg)
+
+- **Build and deploy.** Every change is a pull request that CI checks (section
+  7). Merging tags a release and deploys that build to Cloudflare (section 8).
+  AWS prices arrive the same way, as a monthly pull request.
+- **Cloudflare.** DNS for `loadbeam.io`, TLS at the edge with HSTS, and Workers
+  Static Assets: static files with no server code. Every response carries the
+  security headers in section 7.
+- **The browser.** Runs every simulation. Stacks live in the link after `#`,
+  which browsers never send to a server. Only the theme, the tour and the panel
+  layout are kept, in local storage. The report and the Terraform file are made
+  on the device.
+- **What isn't there.** No backend, API, database, accounts, analytics,
+  third-party scripts or cookies set by Loadbeam. `connect-src 'none'` stops the
+  page from sending any request.
+
+#### How Loadbeam runs
+
+Three parts pass only plain data to each other: the
+interface on the main thread, a pool of Web Workers, and the engine inside each
+worker.
+
+![How Loadbeam runs](docs/diagrams/runs.svg)
+
+- **Interface** (`src/ui/`, `src/scenarios/`). Turns what the visitor sets into a
+  `Stack` and a `Scenario`, sends one job per failure and stack, and draws the
+  results. It never simulates, so nothing on the main thread takes over 50 ms.
+- **Worker pool** (`src/ui/app/pool.ts`). Up to four workers, one fewer than the
+  device's cores. Dragging, Run and fix searches each have their own lane, and a
+  newer batch replaces an older one in its lane, so results never arrive out of
+  order.
+- **Engine** (`src/engine/`). One function, `simulate(scenario, stack)`, with no
+  imports from the interface. It checks the input against the limits, builds the
+  regions, then runs a single loop until the run ends.
+
+#### One run inside the engine
+
+![One run inside the engine](docs/diagrams/one-run.svg)
+
+- **Two sources of time.** Arrivals come from `traffic.ts`; everything else that
+  happens at a set time waits in the agenda (`agenda.ts`). The loop takes
+  whichever is due first, so time jumps from one event to the next instead of
+  ticking.
+- **Separate random streams** (`random.ts`) for arrivals, service times, routing,
+  the network, DNS caches, losses and each region's checks, so a change in one
+  place cannot move the others.
+- **Health checks share the target's queue** with real traffic, which is how
+  overload turns into failed checks and a cascade.
+- **Explanations come from the engine.** Every timeline event names the setting
+  that caused it, and the interface only shows those; it never guesses a cause.
+- **The goal is judged outside the run.** `goal.ts` compares a result with the
+  goal, so changing the goal reruns no simulation, only the search for a fix.
+- **`ENGINE_VERSION`** (`version.ts`) goes up whenever results change, and share
+  links and reports record it.
+
+#### The engine as the roadmap grows
+
+As the roadmap adds layers, the request path gets more stages and nothing else
+changes shape. Compute turns the target into a service that scales; Storage adds a
+database stage behind it that each target calls, with connection pools, timeouts
+and retries; the edge adds filtering stages in front of the load balancer; attacks
+add a hostile client group. The bottleneck is the first stage that fills up, and
+the timeline says which one.
+
+![The engine as the roadmap grows](docs/diagrams/roadmap.svg)
+
+### 4.3 Model
+
+Each part of a stack and its traffic, and how the engine models it.
 
 | Element | Model |
 |---|---|
@@ -227,10 +317,10 @@ normal traffic before it. Auto scaling needs about six of those minutes to add a
 target that serves.
 
 A request passes through an ordered list of stages, and traffic comes from a list
-of client groups. v0.1 has only the stages and groups AWS needs. Section 11 adds
-more of both, so neither list may be hard-coded.
+of client groups. Today there are only the stages and groups AWS needs. The roadmap
+adds more of both, so neither list may be hard-coded.
 
-### 4.3 Speed
+### 4.4 Speed
 
 Run must not keep anyone waiting, and one change means up to 12 runs: six
 failures on two stacks. So they start as soon as something changes, and stay
@@ -243,7 +333,7 @@ hidden until Run is pressed (section 5).
 - **A newer change cancels older work.** Results never arrive out of order.
 - The unchanged stack is never rerun.
 
-### 4.4 Limits
+### 4.5 Limits
 
 Maximum 4 regions, 6 zones per region, 60 targets, 20 client groups, 20 simulated
 minutes. In the interface each region uses at most as many zones as AWS lists for
@@ -274,7 +364,7 @@ targets, and the stack says how big its groups are. A failure of one target
 then hits one group, and auto scaling launches whole groups. A grouped stack is
 not offered fixes that change its size, which it can only make in groups.
 
-### 4.5 Results
+### 4.6 Results
 
 Per side: total and failed requests, error rate, p50 / p95 / p99, time to
 detection, time to recovery, peak error rate, and load per target.
@@ -296,7 +386,7 @@ every link in the topology and for every client and target row.
   rest of the run, which must be at least 30 s. A calm spell before a relapse does
   not count. If it never does, the result reads "Did not recover".
 
-### 4.6 Cause timeline
+### 4.7 Cause timeline
 
 The engine emits a structured event for every decision that changes routing:
 probe failed, target removed, target returned, record withdrawn, record restored,
@@ -616,7 +706,7 @@ zizmor on the workflows, and a dependency review that fails a pull request
 adding a moderate or worse vulnerability.
 
 **Budgets, enforced in CI:** under 150 KB of gzipped JavaScript to open any page,
-Lighthouse performance 95+, the speeds in section 4.3, and no main-thread task
+Lighthouse performance 95+, the speeds in section 4.4, and no main-thread task
 over 50 ms while simulating. Parts that not everyone needs, such as the report,
 Terraform export, another vendor or another layer, load when first used, and each
 stays under 50 KB.
@@ -642,7 +732,8 @@ deployment.
 
 ## 9. Phases
 
-Each ends with a local review.
+The first release, `v0.1.0`, was built in four phases. Each ended with a local
+review.
 
 1. **Foundation:** Claude Code rules, CI, security headers, empty page live.
 2. **Engine:** simulation, four AWS profiles, acceptance tests 1 to 11 and 13
@@ -658,48 +749,56 @@ Each ends with a local review.
 | Visibility and licence | Decided: public, so engineers can check and correct vendor rules. FSL-1.1-ALv2 from 2026-12-22: free to use, change and use at work, but not to sell or offer as a competing product or service. Each release also becomes Apache-2.0 two years after it is made available. Earlier releases stay Apache-2.0 |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
 | Interface | Decided: one-screen cockpit, Current against Proposed |
-| Cost | Decided: in v0.1, from AWS's public price list, with a link to the AWS Pricing Calculator |
+| Cost | Decided: from the first release, from AWS's public price list, with a link to the AWS Pricing Calculator |
 | First vendor | Decided: AWS, with the full stack finished before any other vendor |
 | Roadmap order | Decided: AWS end to end, then the edge and appliances, then the worst days, then other clouds (section 11) |
 
-## 11. After v0.1
+## 11. Roadmap
 
-Each version keeps the rules in section 3: every behaviour has a source, or it is
-labelled approximated. Contents may change; the order should not.
+Loadbeam grows in stages. Each stage adds a layer or a kind of failure to the same
+outage, until one failure runs through the whole stack. Stage 1 is open to try,
+and stage 2 is next. Each stage keeps the rules in section 3: every behaviour has a
+source, or it is labelled approximated. Contents may change; the order should not.
 
-| Milestone | Version | Adds | New to the engine |
+Stages are not release numbers. Every merge to `main` makes a release (section 8),
+so a stage spans many releases, and the version shown in the simulator counts
+releases, not stages.
+
+| Stage | Status | Adds | New to the engine |
 |---|---|---|---|
-| 1. AWS, end to end | v0.1 | Network: Route 53, Global Accelerator, ALB, NLB, certificates, and an EC2 Auto Scaling group | This specification, with capacity that changes during a run |
-| 1. AWS, end to end | v0.2 | Compute: EC2, ECS, EKS, Fargate and Lambda, with more scaling policies, startup time and queues | Scaling for each compute service, building on v0.1's Auto Scaling group |
-| 1. AWS, end to end | v0.3 | Storage: RDS, Aurora, DynamoDB and ElastiCache, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
-| 2. Edge and appliances | v0.4 | CloudFront, AWS WAF, firewalls and load balancer appliances, then hybrid | Filtering and stateful inspection stages, appliance pairs, links to a data centre |
-| 3. The worst days | v0.5 | DDoS and other attacks, retry storms, security groups, several failures at once | A hostile client group, combined failures |
-| 4. Multi-cloud | v0.6 | Other cloud providers, each end to end, then stacks that span two | Vendor profiles per layer, several clouds in one topology |
+| 1. Network | Open to try | Route 53, Global Accelerator, ALB, NLB, certificates, and an EC2 Auto Scaling group | This specification, with capacity that changes during a run |
+| 2. Compute | Next | EC2, ECS, EKS, Fargate and Lambda, with more scaling policies, startup time and queues | Scaling for each compute service, building on stage 1's Auto Scaling group |
+| 3. Storage | Later | RDS, Aurora, DynamoDB and ElastiCache, with connection limits, replicas and failover | Calls from one layer to the next, with timeouts and simple retries; finding the bottleneck |
+| 4. Edge and appliances | Later | CloudFront, AWS WAF, firewalls and load balancer appliances, then hybrid | Filtering and stateful inspection stages, appliance pairs, links to a data centre |
+| 5. The worst days | Later | DDoS and other attacks, retry storms, security groups, several failures at once | A hostile client group, combined failures |
+| 6. Multi-cloud | Later | Other cloud providers, each end to end, then stacks that span two | Vendor profiles per layer, several clouds in one topology |
+
+Stages 1 to 3 finish AWS end to end, before any other vendor.
 
 **Why this order.** One complete stack shows where an outage really ends, which no
 number of load balancers can. The edge follows, because it is what an attack meets
 first. The worst days come after both: an attack or a retry storm does its damage
 in the layers behind the load balancer, and the defences must exist to be tested.
 Other clouds come once every layer is proven, so that each adds vendor rules and
-not new machinery. Every version is released on its own.
+not new machinery. Each stage can be used as soon as it is released.
 
-Vendors for milestones 2 and 4 are chosen when each milestone starts. NGINX,
+Vendors for stages 4 and 6 are chosen when each stage starts. NGINX,
 HAProxy and Envoy are not scheduled, and can be added when users ask.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
-do, so more of v0.4 is likely to be approximated.
+do, so more of stage 4 is likely to be approximated.
 
-**A command line for v0.2.** Export both stacks as a `stacks.yaml`, in the share
+**A command line, with stage 2.** Export both stacks as a `stacks.yaml`, in the share
 link's schema and checked as strictly, and run it with a `loadbeam` command that
 uses the same engine. It prints the run as the Events log does and exits with an
 error when Proposed misses the goal, so a pull request that changes health checks,
 regions or failover can be blocked until it passes. The file records the engine
 version, as share links do.
 
-**Parked for v0.2.** Four ALB and Auto Scaling settings that AWS documents but
-v0.1 does not offer: the weighted random algorithm with automatic target weights
-(anomaly mitigation), a tunable healthy threshold count (v0.1 uses the default,
-5), slow start, and the Auto Scaling health check grace period (v0.1 uses 300 s,
+**Parked for stage 2.** Four ALB and Auto Scaling settings that AWS documents but
+Loadbeam does not offer yet: the weighted random algorithm with automatic target weights
+(anomaly mitigation), a tunable healthy threshold count (Loadbeam uses the default,
+5), slow start, and the Auto Scaling health check grace period (Loadbeam uses 300 s,
 the console default).
 
 ## Sources

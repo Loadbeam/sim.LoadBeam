@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 248 1520 620" width="1520" height="620" role="img" aria-labelledby="roadmap-title roadmap-desc">
+<title id="roadmap-title">The engine as the roadmap grows</title>
+<desc id="roadmap-desc">Each stage adds steps to the same request path. Today: client group, Route 53 or Global Accelerator, and the load balancer. Stage 2 adds compute, stage 3 storage behind it, stage 4 an edge in front of the load balancer, and stage 5 attackers who meet the edge first. Stage 6 repeats the stages on other clouds.</desc>
+<style>
+.dg-text{font-family:Barlow,"Arial Narrow",Arial,sans-serif}.dg-mono{font-family:"Red Hat Mono",Menlo,monospace;font-weight:600}
+.dg-ground{fill:#fff}.dg-ink{fill:#111214}.dg-quiet{fill:#55585f}.dg-zone{fill:#f6f6f8;stroke:#d9dade}.dg-card{fill:#fff;stroke:#c4c6cc}
+.dg-key{stroke:#2b50d8}.dg-key-f{fill:#2b50d8}.dg-line{fill:none;stroke:#55585f}.dg-line-f{fill:#55585f}
+.dg-red{stroke:#d3123f}.dg-red-f{fill:#d3123f}.dg-band{fill:#fde4e9}.dg-inner{stroke:#9db3f4}.dg-grey{stroke:#8a8d94}
+.dg-gold{stroke:#9a7600}.dg-gold-f{fill:#9a7600}.dg-violet{stroke:#7a4fc0}.dg-violet-f{fill:#7a4fc0}
+.dg-stone{stroke:#6b6e75}.dg-stone-f{fill:#6b6e75}.dg-teal-f{fill:#1f7a6f}.dg-ink-s{stroke:#111214}
+@media (prefers-color-scheme:dark){.dg-ground{fill:#101114}.dg-ink{fill:#f3f3f0}.dg-quiet{fill:#a9acb3}.dg-zone{fill:#16171b;stroke:#34363c}
+.dg-card{fill:#1c1e22;stroke:#45484f}.dg-key{stroke:#8fa6ff}.dg-key-f{fill:#8fa6ff}.dg-line{stroke:#a9acb3}.dg-line-f{fill:#a9acb3}
+.dg-red{stroke:#ff4667}.dg-red-f{fill:#ff4667}.dg-band{fill:#3a1520}.dg-inner{stroke:#4c66c9}.dg-gold{stroke:#e8c25a}
+.dg-gold-f{fill:#e8c25a}.dg-violet{stroke:#b896ee}.dg-violet-f{fill:#b896ee}.dg-stone{stroke:#9a9da4}.dg-stone-f{fill:#9a9da4}
+.dg-teal-f{fill:#8fd6cb}.dg-ink-s{stroke:#f3f3f0}}
+</style>
+<defs><marker id="roadmap-line" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="dg-line-f"/></marker><marker id="roadmap-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="dg-red-f"/></marker></defs>
+<rect x="40" y="248" width="1520" height="620" class="dg-ground"/>
+<rect x="72" y="280" width="196" height="200" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="324" y="280" width="196" height="200" rx="10" class="dg-card dg-violet" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="576" y="280" width="196" height="200" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="828" y="280" width="196" height="200" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="1080" y="280" width="196" height="200" rx="10" class="dg-card dg-gold" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="1332" y="280" width="196" height="200" rx="10" class="dg-card dg-stone" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="72" y="560" width="196" height="136" rx="10" class="dg-card dg-red" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="72" y="792" width="64" height="28" rx="6" class="dg-card" stroke-width="1"/>
+<rect x="380" y="792" width="64" height="28" rx="6" class="dg-card dg-stone" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M 268 380 L 322 380" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#roadmap-line)"/>
+<path d="M 520 380 L 574 380" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#roadmap-line)"/>
+<path d="M 772 380 L 826 380" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#roadmap-line)"/>
+<path d="M 1024 380 L 1078 380" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#roadmap-line)"/>
+<path d="M 1276 380 L 1330 380" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#roadmap-line)"/>
+<path d="M 268 628 L 422 628 L 422 482" class="dg-red" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#roadmap-red)"/>
+<text x="86" y="357" text-anchor="start" class="dg-text dg-key-f" font-size="16" font-weight="700">Stage 1, today</text>
+<text x="86" y="386" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Client group</text>
+<text x="86" y="413" text-anchor="start" class="dg-text dg-quiet" font-size="19">One per country</text>
+<text x="338" y="344" text-anchor="start" class="dg-text dg-violet-f" font-size="16" font-weight="700">Stage 4</text>
+<text x="338" y="373" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Edge</text>
+<text x="338" y="400" text-anchor="start" class="dg-text dg-quiet" font-size="19">CloudFront, WAF,</text>
+<text x="338" y="426" text-anchor="start" class="dg-text dg-quiet" font-size="19">firewalls</text>
+<text x="590" y="344" text-anchor="start" class="dg-text dg-key-f" font-size="16" font-weight="700">Stage 1, today</text>
+<text x="590" y="373" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Route 53 or GA</text>
+<text x="590" y="400" text-anchor="start" class="dg-text dg-quiet" font-size="19">Failover or</text>
+<text x="590" y="426" text-anchor="start" class="dg-text dg-quiet" font-size="19">anycast</text>
+<text x="842" y="357" text-anchor="start" class="dg-text dg-key-f" font-size="16" font-weight="700">Stage 1, today</text>
+<text x="842" y="386" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Load balancer</text>
+<text x="842" y="413" text-anchor="start" class="dg-text dg-quiet" font-size="19">ALB or NLB nodes</text>
+<text x="1094" y="344" text-anchor="start" class="dg-text dg-gold-f" font-size="16" font-weight="700">Stage 2, next</text>
+<text x="1094" y="373" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Compute</text>
+<text x="1094" y="400" text-anchor="start" class="dg-text dg-quiet" font-size="19">EC2, ECS, EKS,</text>
+<text x="1094" y="426" text-anchor="start" class="dg-text dg-quiet" font-size="19">Fargate, Lambda</text>
+<text x="1346" y="331" text-anchor="start" class="dg-text dg-stone-f" font-size="16" font-weight="700">Stage 3</text>
+<text x="1346" y="360" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Storage</text>
+<text x="1346" y="387" text-anchor="start" class="dg-text dg-quiet" font-size="19">RDS, Aurora,</text>
+<text x="1346" y="413" text-anchor="start" class="dg-text dg-quiet" font-size="19">DynamoDB,</text>
+<text x="1346" y="439" text-anchor="start" class="dg-text dg-quiet" font-size="19">ElastiCache</text>
+<text x="86" y="592" text-anchor="start" class="dg-text dg-red-f" font-size="16" font-weight="700">Stage 5</text>
+<text x="86" y="621" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Attackers</text>
+<text x="86" y="648" text-anchor="start" class="dg-text dg-quiet" font-size="19">A hostile client</text>
+<text x="86" y="674" text-anchor="start" class="dg-text dg-quiet" font-size="19">group</text>
+<text x="440" y="604" class="dg-text dg-red-f" font-size="16" font-weight="700" text-anchor="start">attack traffic</text>
+<text class="dg-text dg-quiet" font-size="19" x="828" y="579"><tspan x="828" dy="0"><tspan class="dg-ink" font-weight="700">The </tspan><tspan class="dg-ink" font-weight="700">bottleneck </tspan><tspan class="dg-ink" font-weight="700">is </tspan><tspan class="dg-ink" font-weight="700">the </tspan><tspan class="dg-ink" font-weight="700">first </tspan><tspan class="dg-ink" font-weight="700">stage </tspan><tspan class="dg-ink" font-weight="700">that </tspan><tspan class="dg-ink" font-weight="700">fills </tspan><tspan class="dg-ink" font-weight="700">up, </tspan>and the timeline</tspan><tspan x="828" dy="26">names it.</tspan></text>
+<text class="dg-text dg-quiet" font-size="19" x="828" y="667"><tspan x="828" dy="0"><tspan class="dg-ink" font-weight="700">Stage </tspan><tspan class="dg-ink" font-weight="700">6, </tspan><tspan class="dg-ink" font-weight="700">other </tspan><tspan class="dg-ink" font-weight="700">clouds: </tspan>the same stages with each provider's rules.</tspan></text>
+<text x="148" y="813" class="dg-text dg-quiet" font-size="19" font-weight="600" text-anchor="start">In Loadbeam today</text>
+<text x="456" y="813" class="dg-text dg-quiet" font-size="19" font-weight="600" text-anchor="start">On the roadmap</text>
+</svg>

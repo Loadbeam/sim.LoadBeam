@@ -19,13 +19,29 @@ if (details && window.matchMedia("(min-width: 901px)").matches) {
   details.open = true;
 }
 
-// Marks the section being read.
+// The docs were once one page, so old links name a section after #. Send them
+// to the page that now holds it, on arrival or when a link changes the #.
+const goHome = () => {
+  const wanted = decodeURIComponent(window.location.hash.slice(1));
+  if (!wanted || document.getElementById(wanted)) return;
+  // A subsection's link comes after its section's, and is the closer match.
+  const home = [...document.querySelectorAll<HTMLAnchorElement>("[data-was]")]
+    .filter((link) => link.dataset.was?.split(" ").includes(wanted))
+    .at(-1);
+  if (home && home.pathname !== window.location.pathname) {
+    window.location.replace(`${home.pathname}#${wanted}`);
+  }
+};
+window.addEventListener("hashchange", goHome);
+goHome();
+
+// Marks the heading being read in "On this page".
 const links = new Map(
-  [...document.querySelectorAll<HTMLAnchorElement>(".contents a")].map(
-    (link) => [link.hash.slice(1), link],
-  ),
+  [
+    ...document.querySelectorAll<HTMLAnchorElement>(".on-page a[href^='#']"),
+  ].map((link) => [link.hash.slice(1), link]),
 );
-const headings = [...document.querySelectorAll("article h2")];
+const headings = [...document.querySelectorAll("article h2[id]")];
 const follow = () => {
   const line = window.innerHeight * 0.3;
   const passed = headings.filter(
@@ -39,3 +55,40 @@ const follow = () => {
 };
 window.addEventListener("scroll", follow, { passive: true });
 follow();
+
+// A diagram is drawn for a wide screen; View larger shows it across the window.
+// The copy's ids are renamed, so the page never has two of one id.
+const viewer = document.createElement("dialog");
+viewer.className = "diagram-view";
+viewer.setAttribute("aria-label", "Diagram");
+const close = document.createElement("button");
+close.type = "button";
+close.className = "outline";
+close.textContent = "Close";
+close.addEventListener("click", () => viewer.close());
+viewer.addEventListener("click", (event) => {
+  if (event.target === viewer) viewer.close();
+});
+document.body.append(viewer);
+for (const button of document.querySelectorAll<HTMLButtonElement>(".enlarge")) {
+  button.addEventListener("click", () => {
+    const svg = button.parentElement?.querySelector("svg");
+    if (!svg) return;
+    const copy = svg.cloneNode(true) as SVGSVGElement;
+    for (const named of copy.querySelectorAll("[id]")) named.id += "-large";
+    for (const part of copy.querySelectorAll("[marker-end]")) {
+      const end = part.getAttribute("marker-end") ?? "";
+      part.setAttribute("marker-end", end.replace(/\)$/, "-large)"));
+    }
+    const label = copy.getAttribute("aria-labelledby") ?? "";
+    copy.setAttribute(
+      "aria-labelledby",
+      label
+        .split(" ")
+        .map((id) => `${id}-large`)
+        .join(" "),
+    );
+    viewer.replaceChildren(close, copy);
+    viewer.showModal();
+  });
+}

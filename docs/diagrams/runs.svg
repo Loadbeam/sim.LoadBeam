@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 176 1376 760" width="1376" height="760" role="img" aria-labelledby="runs-title runs-desc">
+<title id="runs-title">How Loadbeam runs</title>
+<desc id="runs-desc">On the main thread, the cockpit turns settings into a Stack and a Scenario, and the worker pool sends one job per failure and stack to a Web Worker. There, jobs.ts builds the failures and calls the engine, simulate.ts, which runs one stack. The result is copied back and drawn on the page.</desc>
+<style>
+.dg-text{font-family:Barlow,"Arial Narrow",Arial,sans-serif}.dg-mono{font-family:"Red Hat Mono",Menlo,monospace;font-weight:600}
+.dg-ground{fill:#fff}.dg-ink{fill:#111214}.dg-quiet{fill:#55585f}.dg-zone{fill:#f6f6f8;stroke:#d9dade}.dg-card{fill:#fff;stroke:#c4c6cc}
+.dg-key{stroke:#2b50d8}.dg-key-f{fill:#2b50d8}.dg-line{fill:none;stroke:#55585f}.dg-line-f{fill:#55585f}
+.dg-red{stroke:#d3123f}.dg-red-f{fill:#d3123f}.dg-band{fill:#fde4e9}.dg-inner{stroke:#9db3f4}.dg-grey{stroke:#8a8d94}
+.dg-gold{stroke:#9a7600}.dg-gold-f{fill:#9a7600}.dg-violet{stroke:#7a4fc0}.dg-violet-f{fill:#7a4fc0}
+.dg-stone{stroke:#6b6e75}.dg-stone-f{fill:#6b6e75}.dg-teal-f{fill:#1f7a6f}.dg-ink-s{stroke:#111214}
+@media (prefers-color-scheme:dark){.dg-ground{fill:#101114}.dg-ink{fill:#f3f3f0}.dg-quiet{fill:#a9acb3}.dg-zone{fill:#16171b;stroke:#34363c}
+.dg-card{fill:#1c1e22;stroke:#45484f}.dg-key{stroke:#8fa6ff}.dg-key-f{fill:#8fa6ff}.dg-line{stroke:#a9acb3}.dg-line-f{fill:#a9acb3}
+.dg-red{stroke:#ff4667}.dg-red-f{fill:#ff4667}.dg-band{fill:#3a1520}.dg-inner{stroke:#4c66c9}.dg-gold{stroke:#e8c25a}
+.dg-gold-f{fill:#e8c25a}.dg-violet{stroke:#b896ee}.dg-violet-f{fill:#b896ee}.dg-stone{stroke:#9a9da4}.dg-stone-f{fill:#9a9da4}
+.dg-teal-f{fill:#8fd6cb}.dg-ink-s{stroke:#f3f3f0}}
+</style>
+<defs><marker id="runs-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="dg-key-f"/></marker><marker id="runs-line" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="dg-line-f"/></marker></defs>
+<rect x="32" y="176" width="1376" height="760" class="dg-ground"/>
+<rect x="64" y="200" width="600" height="704" rx="12" class="dg-zone" stroke-width="1"/>
+<rect x="776" y="200" width="600" height="704" rx="12" class="dg-zone" stroke-width="1"/>
+<rect x="128" y="272" width="472" height="104" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="128" y="424" width="472" height="104" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="128" y="576" width="472" height="104" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="128" y="728" width="472" height="104" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="840" y="576" width="472" height="104" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="840" y="728" width="472" height="104" rx="10" class="dg-card dg-key" stroke-width="2"/>
+<path d="M 364 376 L 364 422" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#runs-line)"/>
+<path d="M 364 528 L 364 574" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#runs-line)"/>
+<path d="M 600 628 L 838 628" class="dg-key" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#runs-key)"/>
+<path d="M 1076 680 L 1076 726" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#runs-line)"/>
+<path d="M 840 780 L 602 780" class="dg-key" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#runs-key)"/>
+<text x="96" y="236" class="dg-text dg-quiet" font-size="18" font-weight="700" text-anchor="start">The page, on the main thread</text>
+<text x="808" y="236" class="dg-text dg-quiet" font-size="18" font-weight="700" text-anchor="start">Web Workers, 1 to 4</text>
+<text x="148" y="318" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Cockpit</text>
+<text x="148" y="345" text-anchor="start" class="dg-text dg-quiet" font-size="19">Two stacks, a goal, failures, a share link</text>
+<text x="148" y="470" class="dg-text dg-ink" font-size="22" font-weight="700">Stack and Scenario<tspan class="dg-mono dg-quiet" font-size="16" dx="12">scenarios/</tspan></text>
+<text x="148" y="497" text-anchor="start" class="dg-text dg-quiet" font-size="19">Settings become plain data</text>
+<text x="148" y="622" class="dg-text dg-ink" font-size="22" font-weight="700">Worker pool<tspan class="dg-mono dg-quiet" font-size="16" dx="12">pool.ts</tspan></text>
+<text x="148" y="649" text-anchor="start" class="dg-text dg-quiet" font-size="19">Drag, Run and fix lanes; newest wins</text>
+<text x="148" y="774" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Results on screen</text>
+<text x="148" y="801" text-anchor="start" class="dg-text dg-quiet" font-size="19">Diagram, timeline, Events, report, cost</text>
+<text x="860" y="622" class="dg-text dg-ink" font-size="22" font-weight="700">Job<tspan class="dg-mono dg-quiet" font-size="16" dx="12">jobs.ts</tspan></text>
+<text x="860" y="649" text-anchor="start" class="dg-text dg-quiet" font-size="19">Builds the failures, runs the engine</text>
+<text x="860" y="774" class="dg-text dg-ink" font-size="22" font-weight="700">Engine<tspan class="dg-mono dg-quiet" font-size="16" dx="12">engine/simulate.ts</tspan></text>
+<text x="860" y="801" text-anchor="start" class="dg-text dg-quiet" font-size="19">One run of one stack, no UI imports</text>
+<text class="dg-text dg-quiet" font-size="19" x="840" y="291"><tspan x="840" dy="0"><tspan class="dg-ink" font-weight="700">Up </tspan><tspan class="dg-ink" font-weight="700">to </tspan><tspan class="dg-ink" font-weight="700">12 </tspan><tspan class="dg-ink" font-weight="700">runs </tspan><tspan class="dg-ink" font-weight="700">per </tspan><tspan class="dg-ink" font-weight="700">change: </tspan>six failures on</tspan><tspan x="840" dy="26">two stacks.</tspan></text>
+<text class="dg-text dg-quiet" font-size="19" x="840" y="395"><tspan x="840" dy="0"><tspan class="dg-ink" font-weight="700">Deterministic: </tspan>the same input gives a</tspan><tspan x="840" dy="26">byte-identical result.</tspan></text>
+<text class="dg-text dg-quiet" font-size="19" x="840" y="499"><tspan x="840" dy="0"><tspan class="dg-ink" font-weight="700">In </tspan><tspan class="dg-ink" font-weight="700">order: </tspan>a newer batch replaces an older</tspan><tspan x="840" dy="26">one.</tspan></text>
+<text x="720" y="616" class="dg-text dg-key-f" font-size="17" font-weight="700" text-anchor="middle">job</text>
+<text x="720" y="806" class="dg-text dg-key-f" font-size="17" font-weight="700" text-anchor="middle">result</text>
+</svg>

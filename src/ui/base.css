@@ -162,6 +162,12 @@ a:hover {
   font-weight: 600;
 }
 
+/* The logo is a link home on every page, but looks like the wordmark. */
+.top strong a {
+  font: inherit;
+  text-decoration: none;
+}
+
 .top nav .brand {
   display: inline-flex;
   gap: 0.4rem;

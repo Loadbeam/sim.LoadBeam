@@ -117,7 +117,7 @@ test("with reduced motion the 404 shows the whole run at once", async ({
   ).toBeVisible();
 });
 
-for (const path of ["/", "/docs/"]) {
+for (const path of ["/", "/docs/", "/docs/simulation-engine/architecture/"]) {
   for (const theme of ["dark", "light"] as const) {
     test(`${path} has no accessibility violations in ${theme}`, async ({
       page,
@@ -159,20 +159,122 @@ test("follows the system theme until the visitor chooses", async ({ page }) => {
   await expect(body).toHaveCSS("background-color", dark);
 });
 
-test("the docs page shows the specification", async ({ page }) => {
+test("every docs page opens, with no errors and no broken links in it", async ({
+  page,
+}) => {
   const problems: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") problems.push(message.text());
   });
+  page.on("pageerror", (error) => problems.push(error.message));
   await page.goto("/docs/");
-  const links = page.locator(".contents a");
-  expect(await links.count()).toBeGreaterThan(5);
-  for (const id of await links.evaluateAll((all) =>
-    all.map((link) => (link as HTMLAnchorElement).hash.slice(1)),
-  )) {
-    await expect(page.locator(`article [id="${id}"]`)).toHaveCount(1);
+  const sections = await page
+    .locator(".contents > details > ol > li > a")
+    .evaluateAll((all) =>
+      all.map((link) => (link as HTMLAnchorElement).pathname),
+    );
+  expect(sections.length).toBeGreaterThan(10);
+  const paths = new Set(sections);
+  for (const path of sections) {
+    await page.goto(path);
+    for (const child of await page
+      .locator(".contents ol ol a")
+      .evaluateAll((all) =>
+        all.map((link) => (link as HTMLAnchorElement).pathname),
+      )) {
+      paths.add(child);
+    }
+  }
+  for (const path of paths) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(200);
+    await expect(page.locator("h1")).not.toBeEmpty();
+    for (const id of await page
+      .locator(".on-page a[href^='#']")
+      .evaluateAll((all) =>
+        all.map((link) => (link as HTMLAnchorElement).hash.slice(1)),
+      )) {
+      await expect(
+        page.locator(`article [id="${id}"]`),
+        `${path}#${id}`,
+      ).toHaveCount(1);
+    }
   }
   expect(problems).toEqual([]);
+});
+
+test("the tree leads to a subsection, which leads on to the next", async ({
+  page,
+}) => {
+  await page.goto("/docs/");
+  const tree = page.getByRole("navigation", { name: "Specification" });
+  // On a phone the tree starts folded above the page.
+  const menu = tree.locator("details");
+  if (
+    !(await menu.evaluate((details) => (details as HTMLDetailsElement).open))
+  ) {
+    await tree.getByText("Specification").click();
+  }
+  await tree.getByRole("link", { name: "4. Simulation engine" }).click();
+  await expect(page).toHaveURL("/docs/simulation-engine/");
+  await page
+    .locator(".subpages")
+    .getByRole("link", { name: "4.2 Architecture" })
+    .click();
+  await expect(page).toHaveURL("/docs/simulation-engine/architecture/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "4.2 Architecture",
+  );
+  // Phones fold the tree and hide "On this page", so read them from the page.
+  await expect(tree.locator('a[aria-current="page"]')).toHaveText(
+    "Architecture",
+  );
+  await expect(page.locator(".on-page ol a")).toHaveText([
+    "How Loadbeam reaches you",
+    "How Loadbeam runs",
+    "One run inside the engine",
+    "The engine as the roadmap grows",
+  ]);
+  await expect(
+    page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link"),
+  ).toHaveText(["Docs", "4. Simulation engine"]);
+  await page.getByRole("link", { name: "Next 4.3 Model" }).click();
+  await expect(page).toHaveURL("/docs/simulation-engine/model/");
+});
+
+test("a link to a section of the old single page still finds it", async ({
+  page,
+}) => {
+  await page.goto("/docs/#4-2-architecture");
+  await expect(page).toHaveURL(
+    "/docs/simulation-engine/architecture/#4-2-architecture",
+  );
+  await page.goto("/docs/#11-roadmap");
+  await expect(page).toHaveURL("/docs/roadmap/#11-roadmap");
+});
+
+test("a diagram can be viewed larger, and closed again", async ({ page }) => {
+  await page.goto("/docs/simulation-engine/architecture/");
+  await page.getByRole("button", { name: "View larger" }).first().click();
+  const view = page.getByRole("dialog", { name: "Diagram" });
+  await expect(
+    view.getByRole("img", { name: /How Loadbeam reaches you/ }),
+  ).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+  await view.getByRole("button", { name: "Close" }).click();
+  await expect(view).toBeHidden();
+});
+
+test("the docs header links to the repository on GitHub", async ({ page }) => {
+  await page.goto("/docs/");
+  // Phones hide the header's text links, as on the landing page.
+  const github = page.locator(".top a.brand");
+  await expect(github).toHaveAttribute(
+    "href",
+    "https://github.com/mrkandoth/sim.LoadBeam",
+  );
+  await expect(github).toHaveText("GitHub");
 });
 
 test("a region stays down until the visitor brings it back", async ({
@@ -309,6 +411,13 @@ for (const path of ["/", "/docs/"]) {
   });
 }
 
+for (const path of ["/", "/docs/", "/app/"]) {
+  test(`${path} links the logo home`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("a.logo").first()).toHaveAttribute("href", "/");
+  });
+}
+
 test("a kill in the first moments still starts the outage", async ({
   page,
 }) => {
@@ -334,7 +443,7 @@ test("the page presents the whole stack, not only load balancers", async ({
   ]);
 });
 
-test("the roadmap adds one layer with each release", async ({ page }) => {
+test("the roadmap adds one layer with each stage", async ({ page }) => {
   await page.goto("/");
   const road = page.locator(".road > li");
   await expect(road.locator("h3")).toHaveText([
@@ -344,6 +453,15 @@ test("the roadmap adds one layer with each release", async ({ page }) => {
     "Edge and appliances",
     "The worst days",
     "Multi-cloud",
+  ]);
+  // Stages, not release numbers: every merge makes a release.
+  await expect(road.locator(".version")).toHaveText([
+    "Stage 1Open to try",
+    "Stage 2Next",
+    "Stage 3",
+    "Stage 4",
+    "Stage 5",
+    "Stage 6",
   ]);
   for (let step = 0; step < 6; step += 1) {
     await expect(road.nth(step).locator(".stack i")).toHaveCount(step + 1);

@@ -1,6 +1,10 @@
-// Turns SPEC.md into the body of the docs page at build time.
+// Turns SPEC.md into the docs pages at build time. SPEC.md stays one file;
+// each numbered section becomes a page, and each numbered subsection of it
+// (4.2, say) a page of its own under it.
 import { readFileSync } from "node:fs";
 import { Marked } from "marked";
+
+const EDIT = "https://github.com/mrkandoth/sim.LoadBeam/edit/main/SPEC.md";
 
 /** @param {string} text */
 const slug = (text) =>
@@ -9,49 +13,313 @@ const slug = (text) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/** @param {string} markdown */
-export function renderSpec(markdown) {
+/** @param {string} text */
+const safe = (text) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+
+/**
+ * A diagram in SPEC.md is an image, so GitHub shows it. The docs page puts the
+ * SVG itself in the page instead, so its classes take the site's light or dark
+ * colours. Its own <style> is for GitHub; the page's policy would block it.
+ * @param {string} file
+ * @param {string} alt
+ */
+const diagram = (file, alt) => {
+  const svg = readFileSync(file, "utf8").replace(
+    /<style>[\s\S]*?<\/style>\n?/,
+    "",
+  );
+  return `<figure class="diagram"><div class="scroll" role="region" aria-label="${alt}" tabindex="0">${svg}</div><button type="button" class="enlarge outline">View larger</button></figure>`;
+};
+
+/**
+ * @typedef {object} Page
+ * @property {string} path The address, such as /docs/simulation-engine/.
+ * @property {string} title The heading as written, such as "4. Simulation engine".
+ * @property {number} depth 2 for a section, 3 for a subsection.
+ * @property {import("marked").Token[]} tokens
+ * @property {string[]} ids The single page's anchors that now lead here.
+ * @property {Page | null} parent
+ * @property {Page[]} children
+ */
+
+/**
+ * Cuts the specification into pages, in reading order.
+ * @param {string} markdown
+ */
+export function splitSpec(markdown) {
+  const tokens = new Marked().lexer(markdown);
+  /** @type {import("marked").Token[]} */
+  const status = [];
+  /** @type {Page[]} */
+  const pages = [];
+  /** @type {Page | null} */
+  let section = null;
+  /** @type {Page | null} */
+  let current = null;
+  for (const token of tokens) {
+    if (token.type === "heading" && token.depth === 1) continue;
+    if (token.type === "heading" && token.depth === 2) {
+      const name = slug(token.text.replace(/^\d+\.\s*/, ""));
+      section = {
+        path: pages.length === 0 ? "/docs/" : `/docs/${name}/`,
+        title: token.text,
+        depth: 2,
+        tokens: [],
+        ids: [slug(token.text)],
+        parent: null,
+        children: [],
+      };
+      pages.push(section);
+      current = section;
+      continue;
+    }
+    if (
+      token.type === "heading" &&
+      token.depth === 3 &&
+      section &&
+      /^\d+\.\d+\s/.test(token.text)
+    ) {
+      const name = slug(token.text.replace(/^\d+\.\d+\s*/, ""));
+      current = {
+        path: `${section.path}${name}/`,
+        title: token.text,
+        depth: 3,
+        tokens: [],
+        ids: [slug(token.text)],
+        parent: section,
+        children: [],
+      };
+      section.children.push(current);
+      pages.push(current);
+      continue;
+    }
+    if (!current) {
+      status.push(token);
+      continue;
+    }
+    if (token.type === "heading") current.ids.push(slug(token.text));
+    current.tokens.push(token);
+  }
+  // Sections first, each followed by its subsections, as the tree reads.
+  const ordered = pages
+    .filter((page) => page.depth === 2)
+    .flatMap((page) => [page, ...page.children]);
+  return { status, pages: ordered };
+}
+
+/**
+ * The body of one page, with its headings moved up so the page starts at h2,
+ * and the list of headings for "On this page".
+ * @param {Page} page
+ * @param {import("marked").Token[]} before
+ */
+function renderBody(page, before) {
   /** @type {Array<{ id: string, html: string }>} */
-  const sections = [];
+  const headings = [];
   let tables = 0;
+  const lift = page.depth === 2 ? 1 : 2;
   const marked = new Marked({
     renderer: {
       heading({ tokens, depth, text }) {
         const html = this.parser.parseInline(tokens);
-        // The page has its own title.
-        if (depth === 1) return "";
         const id = slug(text);
-        if (depth === 2) sections.push({ id, html });
-        return `<h${depth} id="${id}">${html}</h${depth}>\n`;
+        const level = Math.max(2, depth - lift);
+        if (level === 2) headings.push({ id, html });
+        return `<h${level} id="${id}">${html}</h${level}>\n`;
       },
     },
   });
-  const body = String(marked.parse(markdown))
+  const list = /** @type {import("marked").TokensList} */ (
+    Object.assign([...before, ...page.tokens], { links: {} })
+  );
+  const body = String(marked.parser(list))
     .replaceAll("<table>", () => {
       tables += 1;
       return `<div class="scroll" role="region" aria-label="Table ${tables}" tabindex="0"><table>`;
     })
     .replaceAll("</table>", "</table></div>")
+    .replace(
+      /<p><img src="(docs\/diagrams\/[a-z-]+\.svg)" alt="([^"]*)"><\/p>/g,
+      (_, file, alt) => diagram(file, alt),
+    )
     // Keyboard users can only scroll what they can focus.
     .replaceAll("<pre>", '<pre tabindex="0">');
-  const contents = sections
-    .map(({ id, html }) => `<li><a href="#${id}">${html}</a></li>`)
+  return { body, headings };
+}
+
+/** The first sentence of a page, for its description and its parent's list. @param {Page} page */
+function firstSentence(page) {
+  // Only an opening paragraph describes the page; one after a table does not.
+  const paragraph = page.tokens.find((token) => token.type !== "space");
+  if (paragraph?.type !== "paragraph") return "";
+  const text = paragraph.text
+    .replace(/\*\*|`|\[|\]\([^)]*\)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const sentence = text.match(/^.*?[.:](?=\s|$)/)?.[0] ?? text;
+  return sentence.replace(/:$/, ".");
+}
+
+/** @param {Page[]} pages @param {Page} here */
+function tree(pages, here) {
+  const open = here.parent ?? here;
+  return pages
+    .filter((page) => page.depth === 2)
+    .map((page) => {
+      // A section also answers for its subsections, which the tree may hide.
+      const ids = [page.ids, ...page.children.map((child) => child.ids)].flat();
+      const was = ` data-was="${ids.join(" ")}"`;
+      const current = page === here ? ' aria-current="page"' : "";
+      const fold = page.children.length
+        ? `<span aria-hidden="true">${page === open ? "▾" : "▸"}</span>`
+        : "";
+      const link = `<a class="section" href="${page.path}"${current}${was}>${safe(page.title)}${fold}</a>`;
+      if (page !== open || page.children.length === 0)
+        return `<li>${link}</li>`;
+      const children = page.children
+        .map((child) => {
+          const on = child === here ? ' aria-current="page"' : "";
+          const name = child.title.replace(/^\d+\.\d+\s*/, "");
+          return `<li><a class="sub" href="${child.path}"${on} data-was="${child.ids.join(" ")}">${safe(name)}</a></li>`;
+        })
+        .join("");
+      return `<li>${link}<ol>${children}</ol></li>`;
+    })
     .join("\n");
-  return { body, contents };
+}
+
+/**
+ * @param {Page[]} pages
+ * @param {Page} page
+ * @param {import("marked").Token[]} status
+ */
+function renderPage(pages, page, status) {
+  const { body, headings } = renderBody(page, page === pages[0] ? status : []);
+  const list = page.children.length
+    ? `<ul class="subpages">${page.children
+        .map(
+          (child) =>
+            `<li><a href="${child.path}">${safe(child.title)}</a>${
+              firstSentence(child) ? `<p>${safe(firstSentence(child))}</p>` : ""
+            }</li>`,
+        )
+        .join("")}</ul>`
+    : "";
+  const trail = [
+    `<li><a href="/docs/">Docs</a></li>`,
+    ...(page.parent
+      ? [
+          `<li><a href="${page.parent.path}">${safe(page.parent.title)}</a></li>`,
+        ]
+      : []),
+    `<li aria-current="page">${safe(page.title)}</li>`,
+  ].join("");
+  const index = pages.indexOf(page);
+  const step = (
+    /** @type {Page | undefined} */ to,
+    /** @type {string} */ word,
+  ) =>
+    to
+      ? `<a class="${word.toLowerCase()}" href="${to.path}"><span>${word}</span>${safe(to.title)}</a>`
+      : "";
+  const pager = `${step(pages[index - 1], "Previous")}${step(pages[index + 1], "Next")}`;
+  const onPage = headings.length
+    ? `<h2>On this page</h2><ol>${headings
+        .map(
+          ({ id, html }) => `<li><a class="sub" href="#${id}">${html}</a></li>`,
+        )
+        .join("")}</ol>`
+    : "";
+  const name = page.title.replace(/^\d+(\.\d+)?\.?\s*/, "");
+  const title = page.parent
+    ? `${name}, ${page.parent.title.replace(/^\d+\.\s*/, "")} | Loadbeam docs`
+    : `${name} | Loadbeam docs`;
+  return {
+    "{{spec:title}}": safe(title),
+    "{{spec:description}}": safe(
+      firstSentence(page) || `${name}, from the Loadbeam specification.`,
+    ),
+    "{{spec:url}}": `https://sim.loadbeam.io${page.path}`,
+    "{{spec:tree}}": tree(pages, page),
+    "{{spec:trail}}": trail,
+    "{{spec:heading}}": safe(page.title),
+    "{{spec:body}}": body + list,
+    "{{spec:pager}}": pager,
+    "{{spec:onpage}}": onPage,
+    "{{spec:edit}}": EDIT,
+  };
+}
+
+/**
+ * Every docs page, by address, filled into the page template.
+ * @param {string} markdown
+ * @param {string} template
+ */
+export function renderSpec(markdown, template) {
+  const { status, pages } = splitSpec(markdown);
+  return new Map(
+    pages.map((page) => {
+      const values = renderPage(pages, page, status);
+      const html = Object.entries(values).reduce(
+        (out, [token, value]) => out.replaceAll(token, () => value),
+        template,
+      );
+      return [page.path, html];
+    }),
+  );
 }
 
 /** @returns {import("vite").Plugin} */
 export function specPage() {
+  const TEMPLATE = "docs/index.html";
   return {
     name: "spec-page",
+    // Vite writes the HTML late in the build, so this runs after it.
+    enforce: "post",
+    configureServer(server) {
+      // In development every docs address is served from the one template.
+      server.middlewares.use((request, _, next) => {
+        if (/^\/docs\/[a-z0-9-/]+\/$/.test(request.url ?? "")) {
+          request.url = "/docs/index.html";
+        }
+        next();
+      });
+    },
     transformIndexHtml: {
-      order: "pre",
-      handler(html) {
-        if (!html.includes("<!-- spec:body -->")) return html;
-        const { body, contents } = renderSpec(readFileSync("SPEC.md", "utf8"));
-        return html
-          .replace("<!-- spec:contents -->", () => contents)
-          .replace("<!-- spec:body -->", () => body);
+      order: "post",
+      handler(html, context) {
+        if (!html.includes("{{spec:body}}")) return html;
+        // A build fills every page in generateBundle, from this template.
+        if (!context.server) return html;
+        const pages = renderSpec(readFileSync("SPEC.md", "utf8"), html);
+        const path = (context.originalUrl ?? "/docs/").split(/[?#]/)[0] ?? "";
+        return pages.get(path) ?? pages.get("/docs/") ?? html;
+      },
+    },
+    generateBundle: {
+      order: "post",
+      handler(_, bundle) {
+        const asset = bundle[TEMPLATE];
+        if (asset?.type !== "asset") return;
+        const pages = renderSpec(
+          readFileSync("SPEC.md", "utf8"),
+          String(asset.source),
+        );
+        for (const [path, html] of pages) {
+          if (path === "/docs/") {
+            asset.source = html;
+            continue;
+          }
+          this.emitFile({
+            type: "asset",
+            fileName: `${path.slice(1)}index.html`,
+            source: html,
+          });
+        }
       },
     },
   };

@@ -4,16 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Loadbeam docs: the v0.1 specification</title>
-    <meta
-      name="description"
-      content="What Loadbeam v0.1 will do: the AWS behaviour it models, with sources, how the simulation works, and the tests it must pass."
-    />
-    <meta property="og:title" content="Loadbeam docs: the v0.1 specification" />
+    <title>{{spec:title}}</title>
+    <meta name="description" content="{{spec:description}}" />
+    <meta property="og:title" content="{{spec:title}}" />
     <meta property="og:type" content="article" />
-    <meta property="og:url" content="https://sim.loadbeam.io/docs/" />
+    <meta property="og:url" content="{{spec:url}}" />
     <meta property="og:image" content="https://sim.loadbeam.io/share.png" />
-    <link rel="canonical" href="https://sim.loadbeam.io/docs/" />
+    <link rel="canonical" href="{{spec:url}}" />
     <!-- The first screen uses these. Loading them early stops the text jumping. -->
     <link rel="preload" href="/src/ui/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/ui/fonts/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -29,6 +26,10 @@
         <nav aria-label="Main">
           <a href="/docs/" aria-current="page">Docs</a>
           <a href="/#collaborate">Collaborate</a>
+          <a class="brand" href="https://github.com/mrkandoth/sim.LoadBeam"
+            ><img class="mark-light" src="/src/ui/landing/brands/github-black.svg" alt="" width="20" height="20" /><img
+              class="mark-dark" src="/src/ui/landing/brands/github-white.svg" alt="" width="20" height="20" />GitHub</a
+          >
           <a class="solid" href="/app/" aria-label="Open simulator"><span class="wide">Open</span> <span>simulator</span></a>
         </nav>
         <button type="button" role="switch" class="switch" aria-checked="true">
@@ -37,27 +38,24 @@
       </div>
     </header>
     <main>
-      <div class="title">
-        <h1>What v0.1 will do, and how we will know it works</h1>
-        <p>
-          This is the working specification. Every vendor rule needs a source.
-          Spot a mistake?
-          <a href="https://github.com/mrkandoth/sim.LoadBeam/edit/main/SPEC.md"
-            >Suggest an edit</a
-          >.
-        </p>
-      </div>
-      <nav class="contents" aria-label="On this page">
+      <nav class="contents" aria-label="Specification">
         <details>
-          <summary>On this page</summary>
+          <summary>Specification</summary>
           <ol>
-            <!-- spec:contents -->
+            {{spec:tree}}
           </ol>
         </details>
       </nav>
       <article>
-        <!-- spec:body -->
+        <nav class="trail" aria-label="Breadcrumb"><ol>{{spec:trail}}</ol></nav>
+        <h1>{{spec:heading}}</h1>
+        {{spec:body}}
+        <nav class="pager" aria-label="Previous and next">{{spec:pager}}</nav>
       </article>
+      <aside class="on-page" aria-label="On this page">
+        {{spec:onpage}}
+        <p><a class="edit" href="{{spec:edit}}">Suggest an edit to this page</a></p>
+      </aside>
     </main>
     <nav class="up-rail" aria-label="Back to the top">
       <a class="up" href="#top"><span>Back to the top</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18V3M3 10l7-7 7 7" /></svg></a>

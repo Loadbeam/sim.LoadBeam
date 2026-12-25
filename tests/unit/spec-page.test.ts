@@ -1,9 +1,114 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { renderSpec } from "../../scripts/spec-page.mjs";
+import { renderSpec, splitSpec } from "../../scripts/spec-page.mjs";
 
-test("links each section of the specification", () => {
-  const { body, contents } = renderSpec("# Title\n\n## 1. One thing\n\nText\n");
-  expect(contents).toBe('<li><a href="#1-one-thing">1. One thing</a></li>');
-  expect(body).toContain('<h2 id="1-one-thing">1. One thing</h2>');
-  expect(body).not.toContain("Title");
+const TEMPLATE =
+  "<title>{{spec:title}}</title><nav>{{spec:tree}}</nav><h1>{{spec:heading}}</h1>{{spec:body}}<aside>{{spec:onpage}}</aside>{{spec:pager}}";
+
+const SAMPLE = `# Title
+
+Status line.
+
+## 1. One thing
+
+Intro.
+
+### What it means
+
+Text
+
+## 2. Engine
+
+### 2.1 Approach
+
+First sentence. Second.
+
+#### Part
+
+More
+
+### 2.2 Model
+
+| A | B |
+|---|---|
+| 1 | 2 |
+`;
+
+test("each section is a page, and each numbered subsection a page under it", () => {
+  const { pages } = splitSpec(SAMPLE);
+  expect(pages.map((page) => page.path)).toEqual([
+    "/docs/",
+    "/docs/engine/",
+    "/docs/engine/approach/",
+    "/docs/engine/model/",
+  ]);
+  // Old single-page anchors stay with the page that holds them.
+  expect(pages[0]?.ids).toEqual(["1-one-thing", "what-it-means"]);
+  expect(pages[2]?.ids).toEqual(["2-1-approach", "part"]);
+});
+
+test("a page starts at h2, lists its headings, and links its neighbours", () => {
+  const pages = renderSpec(SAMPLE, TEMPLATE);
+  const first = pages.get("/docs/") ?? "";
+  expect(first).toContain("<p>Status line.</p>");
+  expect(first).toContain('<h2 id="what-it-means">What it means</h2>');
+  expect(first).toContain(
+    '<a class="sub" href="#what-it-means">What it means</a>',
+  );
+  expect(first).not.toContain("Title");
+  const approach = pages.get("/docs/engine/approach/") ?? "";
+  expect(approach).toContain("<h1>2.1 Approach</h1>");
+  expect(approach).toContain('<h2 id="part">Part</h2>');
+  expect(approach).toContain("<title>Approach, Engine | Loadbeam docs</title>");
+  expect(approach).toContain('href="/docs/engine/"><span>Previous</span>');
+  expect(approach).toContain('href="/docs/engine/model/"><span>Next</span>');
+});
+
+test("a section lists its subsections, with their opening sentence", () => {
+  const engine = renderSpec(SAMPLE, TEMPLATE).get("/docs/engine/") ?? "";
+  expect(engine).toContain(
+    '<li><a href="/docs/engine/approach/">2.1 Approach</a><p>First sentence.</p></li>',
+  );
+  // A table is no description.
+  expect(engine).toContain(
+    '<li><a href="/docs/engine/model/">2.2 Model</a></li>',
+  );
+});
+
+test("the tree opens the current section and answers for its old anchors", () => {
+  const pages = renderSpec(SAMPLE, TEMPLATE);
+  const first = pages.get("/docs/") ?? "";
+  expect(first).toContain('data-was="2-engine 2-1-approach part 2-2-model"');
+  expect(first).not.toContain('href="/docs/engine/approach/"');
+  const approach = pages.get("/docs/engine/approach/") ?? "";
+  expect(approach).toContain(
+    '<a class="sub" href="/docs/engine/approach/" aria-current="page" data-was="2-1-approach part">Approach</a>',
+  );
+});
+
+test("puts each diagram in the page, without the style the policy blocks", () => {
+  const page =
+    renderSpec(
+      "## 4. Engine\n\n![How Loadbeam runs](docs/diagrams/runs.svg)\n",
+      TEMPLATE,
+    ).get("/docs/") ?? "";
+  expect(page).toContain('<figure class="diagram">');
+  expect(page).toContain('aria-label="How Loadbeam runs"');
+  expect(page).toContain("<svg");
+  expect(page).not.toContain("<style>");
+  expect(page).not.toContain("<img");
+});
+
+test("the real specification makes pages with unique addresses and ids", () => {
+  const { pages } = splitSpec(readFileSync("SPEC.md", "utf8"));
+  const paths = pages.map((page) => page.path);
+  expect(new Set(paths).size).toBe(paths.length);
+  expect(paths).toContain("/docs/simulation-engine/architecture/");
+  for (const html of renderSpec(
+    readFileSync("SPEC.md", "utf8"),
+    TEMPLATE,
+  ).values()) {
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  }
 });
