@@ -115,11 +115,10 @@ function download(file: string) {
 
 interface Props {
   shared: Shared;
-  link: string;
   onBack: () => void;
 }
 
-export function ExportStack({ shared, link, onBack }: Props) {
+export function ExportStack({ shared, onBack }: Props) {
   const [made, setMade] = useState<Exported | Error | null>(null);
   const code = useRef<HTMLPreElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -133,7 +132,6 @@ export function ExportStack({ shared, link, onBack }: Props) {
           setup: shared.proposed,
           load: shared.load,
           goal: shared.goal,
-          link,
           day: dayOf(new Date()),
         }),
       )
@@ -146,7 +144,7 @@ export function ExportStack({ shared, link, onBack }: Props) {
     return () => {
       current = false;
     };
-  }, [shared, link]);
+  }, [shared]);
 
   const exported = made instanceof Error ? null : made;
   const lines = exported ? exported.file.split("\n").length - 1 : 0;

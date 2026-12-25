@@ -15,7 +15,6 @@ export interface ExportInput {
   setup: Setup;
   load: Load;
   goal: Goal;
-  link: string;
   /** The day it was tuned, as yyyy-mm-dd. */
   day: string;
 }
@@ -170,7 +169,6 @@ export function exportStack(input: ExportInput): Exported {
   line(
     comment(`Loadbeam export: the Proposed stack, as tuned on ${input.day}.`),
   );
-  line(comment(`Run: ${input.link}`));
   line(comment("Fill in the variables, then: terraform init, plan, apply."));
   line("#");
   line(comment("Not in this file, because AWS has no setting for it:"));

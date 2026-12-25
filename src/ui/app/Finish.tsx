@@ -99,7 +99,7 @@ export function Finish({
       onClose={onClose}
     >
       {view === "export" ? (
-        <ExportStack shared={shared} link={link} onBack={back("export")} />
+        <ExportStack shared={shared} onBack={back("export")} />
       ) : view === "report" ? (
         <ReportView
           input={report.current as ReportInput}
