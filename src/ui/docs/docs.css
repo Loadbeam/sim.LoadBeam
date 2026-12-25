@@ -1,12 +1,10 @@
+/* Text, rules, tables and diagrams share one width, so nothing leaves a gap
+   beside the text. The column and the type are sized so that lines stay near
+   100 characters. */
 article {
-  max-width: 56rem;
+  max-width: 52rem;
   border-top: 2px solid var(--ink);
-}
-
-article > p,
-article > ul,
-article > ol {
-  max-width: 42rem;
+  font-size: 1.1875rem;
 }
 
 article > * + * {
@@ -183,7 +181,7 @@ thead th {
 .diagram svg {
   display: block;
   width: 100%;
-  min-width: 56rem;
+  min-width: 48rem;
   height: auto;
 }
 
