@@ -42,9 +42,11 @@ export function Landing({ version }: { version: string }) {
   return (
     <>
       <header className="top">
-        <strong className="logo">
-          <Logo />
-          Loadbeam
+        <strong>
+          <a className="logo" href="/">
+            <Logo />
+            Loadbeam
+          </a>
         </strong>
         <div className="top-end">
           <nav aria-label="Main">

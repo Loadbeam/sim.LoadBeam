@@ -7,17 +7,17 @@ import { useMotion } from "./motion.ts";
 const LAYERS = [
   {
     name: "Network",
-    status: "v0.1, open to try",
+    status: "Open to try",
     text: "A region dies and traffic fails over to the healthy one. This layer did its job.",
   },
   {
     name: "Compute",
-    status: "v0.2, next",
+    status: "Next",
     text: "One region now takes every request. Autoscaling needs minutes to add pods or instances, so requests queue and time out.",
   },
   {
     name: "Storage",
-    status: "v0.3, after that",
+    status: "After that",
     text: "Every new pod opens its own connection pool to the same database. It hits max_connections, and that is your bottleneck.",
   },
 ] as const;

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-// One band for each release, in the order they ship. Every column repeats the
+// One band for each stage, in the order they ship. Every column repeats the
 // bands below its own, so the stack grows from left to right, or down on phones.
 const RELEASES = [
   {
-    version: "v0.1",
+    stage: "Stage 1",
     status: "Open to try",
     name: "Network",
     band: "Network",
@@ -12,7 +12,7 @@ const RELEASES = [
     adds: "Route 53, Global Accelerator, ALB, NLB, certificates, EC2 auto scaling and monthly cost",
   },
   {
-    version: "v0.2",
+    stage: "Stage 2",
     status: "Next",
     name: "Compute",
     band: "Compute",
@@ -20,7 +20,7 @@ const RELEASES = [
     adds: "EC2, ECS, EKS, Fargate and Lambda: more scaling, startup time and queues",
   },
   {
-    version: "v0.3",
+    stage: "Stage 3",
     status: "",
     name: "Storage",
     band: "Storage",
@@ -29,7 +29,7 @@ const RELEASES = [
     adds: "RDS, Aurora, DynamoDB and ElastiCache: connection limits, replicas and failover",
   },
   {
-    version: "v0.4",
+    stage: "Stage 4",
     status: "",
     name: "Edge and appliances",
     band: "Edge",
@@ -37,7 +37,7 @@ const RELEASES = [
     adds: "CloudFront, AWS WAF, firewalls, load balancer appliances and links to your data centre",
   },
   {
-    version: "v0.5",
+    stage: "Stage 5",
     status: "",
     name: "The worst days",
     band: "Attacks",
@@ -45,7 +45,7 @@ const RELEASES = [
     adds: "Attack traffic, retry storms, security groups and several failures at once",
   },
   {
-    version: "v0.6",
+    stage: "Stage 6",
     status: "",
     name: "Multi-cloud",
     band: "Other clouds",
@@ -77,21 +77,21 @@ export function Roadmap() {
       <div className="layers-copy">
         <h2 id="road-title">Our roadmap</h2>
         <p>
-          Each release adds a layer to the same outage, until one failure runs
+          Each stage adds a layer to the same outage, until one failure runs
           through your whole stack.
         </p>
       </div>
       <ol ref={road} className={shown ? "road shown" : "road"}>
         {RELEASES.map((release, index) => (
-          <li key={release.version}>
+          <li key={release.stage}>
             <div className="stack" aria-hidden="true">
-              {RELEASES.slice(0, index + 1).map(({ version, band }, layer) => (
-                <i key={version}>{layer === index && <b>{band}</b>}</i>
+              {RELEASES.slice(0, index + 1).map(({ stage, band }, layer) => (
+                <i key={stage}>{layer === index && <b>{band}</b>}</i>
               ))}
             </div>
             <div className="release">
               <p className="version">
-                {release.version}
+                {release.stage}
                 {release.status && <span>{release.status}</span>}
               </p>
               <h3>{release.name}</h3>

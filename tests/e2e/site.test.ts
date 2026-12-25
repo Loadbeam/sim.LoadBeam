@@ -309,6 +309,13 @@ for (const path of ["/", "/docs/"]) {
   });
 }
 
+for (const path of ["/", "/docs/", "/app/"]) {
+  test(`${path} links the logo home`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("a.logo").first()).toHaveAttribute("href", "/");
+  });
+}
+
 test("a kill in the first moments still starts the outage", async ({
   page,
 }) => {
@@ -334,7 +341,7 @@ test("the page presents the whole stack, not only load balancers", async ({
   ]);
 });
 
-test("the roadmap adds one layer with each release", async ({ page }) => {
+test("the roadmap adds one layer with each stage", async ({ page }) => {
   await page.goto("/");
   const road = page.locator(".road > li");
   await expect(road.locator("h3")).toHaveText([
@@ -344,6 +351,15 @@ test("the roadmap adds one layer with each release", async ({ page }) => {
     "Edge and appliances",
     "The worst days",
     "Multi-cloud",
+  ]);
+  // Stages, not release numbers: every merge makes a release.
+  await expect(road.locator(".version")).toHaveText([
+    "Stage 1Open to try",
+    "Stage 2Next",
+    "Stage 3",
+    "Stage 4",
+    "Stage 5",
+    "Stage 6",
   ]);
   for (let step = 0; step < 6; step += 1) {
     await expect(road.nth(step).locator(".stack i")).toHaveCount(step + 1);
