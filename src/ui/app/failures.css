@@ -85,6 +85,30 @@
   accent-color: var(--ink);
 }
 
+/* The box alone ticks a failure, so it gets a target of its own. */
+.failures .box {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -5px;
+  cursor: pointer;
+}
+
+.failures .line .tick {
+  cursor: default;
+}
+
+.failures .row.pick {
+  cursor: pointer;
+}
+
+.failures li:not(.now) .row.pick:hover {
+  background: var(--empty);
+}
+
 /* The name and its count on one line, the count by the result's mark. */
 .failures .line {
   display: flex;

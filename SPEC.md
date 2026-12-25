@@ -327,7 +327,7 @@ Everything happens on one screen that never scrolls as a page:
 | Left | Customers and traffic, then Current and Proposed side by side |
 | Centre | Live topology for Current above Proposed, with the settings that matter |
 | Right | Every failure with a box to tick, then a pass or miss for each stack, a fix to try and its cost, and both monthly bills by part. The bills stay in view while the failures scroll |
-| Bottom | Run, pause, speed and clock; the timeline of both outages; attempts |
+| Bottom | Run, pause, speed and clock; beside them, tabs: Status (the timeline of both outages and the result line), Events, Attempts, Numbers and Table, each with the same height |
 
 **Room for the diagrams.** Where the three panels fit side by side, each side
 panel folds into a narrow rail with its name and a button to open it again. The
@@ -348,7 +348,11 @@ files, which can contain secrets.
 **Run.** The ticked failures play one after another from the top of the list, except
 that what was just broken by hand plays first,
 each on both stacks on one clock. One is ticked at first, and one box ticks them all. Each result shows as its
-failure ends, and selecting it plays that failure again. No result shows
+failure ends. A failure that has run is selected by clicking anywhere on its tile
+but its box, which alone ticks and unticks it. It opens at its end, paused, with its
+result and its whole log, without playing again; Run then plays it from the start
+as a fresh run, its timeline and events building up again, or carries on with the
+failures still to run. No result shows
 before Run. After a change to a stack, the customers or the goal, the last run
 stays on screen where it stopped, marked as the last run, until Run starts a new
 one. One button says Run, or Pause while playing, and Run carries on after a pause
@@ -488,6 +492,27 @@ step's title takes keyboard focus, Back and Next move between steps, and Escape 
 × ends the tour. On a narrow screen the tour opens the tab that holds each part,
 and on a phone its card is a sheet along the bottom, or the top when the part is
 low. Under reduced motion the outline moves without sliding.
+
+**Events.** The run as a log, one line per event: its time after the failure to a
+tenth of a second, the stack (CUR in blue or PRO in gold, with the full name for
+screen readers),
+what happened, and the setting and value behind it. A line in the failure colour
+marks when the failure begins; Custom's own breaks say so instead. What both
+stacks did alike is one line, tagged BOTH. During a run each line appears when the clock first reaches
+it, before a steady cursor at the clock, and stays if the clock is moved back;
+once the failure has played to its end the whole log shows. All, Current or Proposed shows one stack's lines, Follow the clock
+keeps the newest in view, and Copy log copies what is shown as plain text and
+says Copied.
+Clicking a line pauses and moves the clock to it. The log is dark in either theme,
+as a terminal is, and on a phone each event takes three short lines.
+
+On a wide screen, every tab but Status has a handle on the bar's top edge that
+raises the bar over the diagram, as far as half the window. The diagram keeps its
+size behind it. Arrow keys, Page Up, Page Down, Home and End move the handle, and a
+double click puts it back. The height comes back on return to the tab within a
+visit, and every visit starts at the usual height. Status always shows the
+timeline at the usual height. On a phone there is no handle: the page already
+scrolls.
 
 Below 1120 px wide, the three panels become tabs and the bottom stays in place.
 There are no rails, Focus or handle: the tabs already show one panel at a time.
@@ -663,6 +688,13 @@ HAProxy and Envoy are not scheduled, and can be added when users ask.
 
 Appliance and edge vendors publish less about internal behaviour than the clouds
 do, so more of v0.4 is likely to be approximated.
+
+**A command line for v0.2.** Export both stacks as a `stacks.yaml`, in the share
+link's schema and checked as strictly, and run it with a `loadbeam` command that
+uses the same engine. It prints the run as the Events log does and exits with an
+error when Proposed misses the goal, so a pull request that changes health checks,
+regions or failover can be blocked until it passes. The file records the engine
+version, as share links do.
 
 **Parked for v0.2.** Four ALB and Auto Scaling settings that AWS documents but
 v0.1 does not offer: the weighted random algorithm with automatic target weights

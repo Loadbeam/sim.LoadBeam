@@ -80,16 +80,18 @@ test("clicking during a run carries on from there, and again brings it back", as
   await region.focus();
   await page.keyboard.press("Enter");
   await expect(region).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("tab", { name: "Attempts" }).click();
   await expect(page.locator(".attempts li")).toHaveCount(1);
+  await page.getByRole("tab", { name: "Status" }).click();
   await expect.poll(now).toBeGreaterThan(before + 40);
   await skip(page).click();
   await expect(page.locator(".finding")).toContainText(/Proposed .*\./);
+  // The link opens the very same run.
+  const result = await page.locator(".finding").innerText();
   await page.getByRole("tab", { name: "Events" }).click();
   await expect(page.getByRole("tabpanel")).toContainText(
     "us-east-1 comes back",
   );
-  // The link opens the very same run.
-  const result = await page.locator(".finding").innerText();
   await page.getByRole("button", { name: "Finish" }).click();
   const link = await page.getByLabel("Link to this run").inputValue();
   await page.goto("about:blank");
@@ -180,6 +182,7 @@ test("reset clears the run and what broke, and ticks every built-in again", asyn
   await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
   await page.getByRole("button", { name: /^Reset/ }).click();
   await expect(run(page)).toBeVisible();
+  await page.getByRole("tab", { name: "Attempts" }).click();
   await expect(page.locator(".attempts li")).toHaveCount(0);
   await panel(page, "Simulations");
   await expect(page.getByLabel("Test all 6")).toBeChecked();

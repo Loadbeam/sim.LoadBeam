@@ -200,16 +200,6 @@
   .deck {
     grid-template-columns: 230px minmax(0, 1fr);
   }
-
-  .log {
-    grid-column: 1 / -1;
-    border-top: 1px solid var(--line);
-    border-left: 0;
-  }
-
-  #details {
-    height: 84px;
-  }
 }
 
 @media (max-width: 640px) {
@@ -255,6 +245,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .panel {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  /* Each event takes three short lines, so nothing scrolls sideways. */
+  .cockpit .console button,
+  .console .now {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 10px;
+    padding-block: 3px;
+  }
+
+  .console .what,
+  .console .why {
+    grid-column: 1 / -1;
+  }
+
   .deck > div {
     padding: 7px 14px;
   }
@@ -272,7 +280,8 @@
     height: 80px;
   }
 
+  /* Status's height here, which holds two events of three lines each. */
   #details {
-    height: 64px;
+    height: 138px;
   }
 }

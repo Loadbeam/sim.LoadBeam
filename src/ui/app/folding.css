@@ -134,7 +134,7 @@
 }
 
 .deck.slim .transport p:not(.scale),
-.deck.slim .log {
+.deck.slim .tabs {
   display: none;
 }
 

@@ -327,6 +327,9 @@ export function App() {
     else if (!playback.running) return;
     // It carries on where it was paused, then with what has not been tested.
     else if (playback.time >= LAST && next) dispatch({ do: "run" });
+    // Played again, it starts afresh, so its timeline and events build up as
+    // they did the first time.
+    else if (playback.time >= LAST) playback.begin(false);
     else playback.play();
   };
 
@@ -362,6 +365,13 @@ export function App() {
     if (ready && playback.held) playback.release(prefersStill());
     if (!ready || playback.running) return;
     playback.begin(known || prefersStill());
+    // A failure that has already run opens at its end, paused: its result and
+    // whole log, without playing it again. Run plays it again from the start.
+    if (known) {
+      playback.pause();
+      playback.seek(LAST);
+      return;
+    }
     if (!prefersStill()) return;
     playback.pause();
     playback.seek(goal.recovery);

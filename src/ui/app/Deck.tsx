@@ -1,6 +1,8 @@
 import {
+  type CSSProperties,
   type Dispatch,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -8,26 +10,21 @@ import {
 import type { Verdict } from "../../engine/goal.ts";
 import type { Result, Stack } from "../../engine/types.ts";
 import { FAILS_AT } from "../../scenarios/failures.ts";
-import { OWN, type Own, ownOf, playsAs } from "../../scenarios/own.ts";
+import { OWN, type Own, playsAs } from "../../scenarios/own.ts";
 import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
+import { Console } from "./Console.tsx";
 import { drawTrack, FIRST, LAST, timeAt } from "./draw-track.ts";
-import { FocusIcon } from "./Folding.tsx";
+import { FocusIcon, useWide } from "./Folding.tsx";
+import { Lift } from "./Lift.tsx";
+import { logOf, plainLog, reachedBy } from "./log.ts";
 import type { Playback } from "./playback.ts";
 import { STACK_NAMES } from "./StackPanel.tsx";
 import type { Action, Attempt } from "./state.ts";
 import { describeTraffic, ratesAt, TABLE_TIMES } from "./traffic.ts";
 import { SIDES, type Side } from "./use-results.ts";
-import {
-  clock,
-  dollars,
-  finding,
-  outcome,
-  percent,
-  reasons,
-  stories,
-} from "./words.ts";
+import { clock, dollars, finding, outcome, percent, reasons } from "./words.ts";
 
 export interface Score {
   met: number;
@@ -75,18 +72,66 @@ interface Props {
   onLeaveFocus: (() => void) | null;
 }
 
-const TABS = ["Attempts", "Events", "Numbers", "Table"] as const;
+const TABS = ["Status", "Events", "Attempts", "Numbers", "Table"] as const;
 const SPEEDS = [1, 2, 4];
 
 export function Deck(props: Props) {
   const { ran, finished, stale, playback, onRun, error } = props;
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Attempts");
+  const [chosen, setTab] = useState<(typeof TABS)[number]>("Status");
+  // Focus keeps one row: the timeline and its result.
+  const tab = props.onLeaveFocus ? "Status" : chosen;
+  const [only, setOnly] = useState<Side | null>(null);
+  const [follow, setFollow] = useState(true);
+  const [copied, setCopied] = useState("");
+  // The button says what happened, then goes back to its name.
+  useEffect(() => {
+    if (!copied) return;
+    const back = setTimeout(() => setCopied(""), 2000);
+    return () => clearTimeout(back);
+  }, [copied]);
+  // Every tab but Status can stand over the diagram, on a wide screen. It comes
+  // back to the same height on return within a visit, and starts down on the next.
+  const wide = useWide();
+  const [raise, setRaise] = useState(0);
+  const lifts = wide && !props.onLeaveFocus && tab !== "Status";
+  const raised = lifts ? raise : 0;
+  // Built only while Events shows, from inputs that keep their identity.
+  const { today, proposed } = props.results;
+  const events = tab === "Events";
+  const lines = useMemo(
+    () =>
+      events
+        ? logOf(
+            props.label,
+            { today, proposed },
+            props.stacks,
+            props.failure,
+            props.own,
+          )
+        : [],
+    [
+      events,
+      props.label,
+      today,
+      proposed,
+      props.stacks,
+      props.failure,
+      props.own,
+    ],
+  );
   useSyncExternalStore(playback.watch, playback.getVersion);
   const { playing, running, speed } = playback;
   const waiting = ran && !running && error === null;
 
   return (
-    <footer className={props.onLeaveFocus ? "deck slim" : "deck"}>
+    <footer
+      className={props.onLeaveFocus ? "deck slim" : "deck"}
+      data-raised={raised > 0 ? "" : undefined}
+      style={
+        raised > 0 ? ({ "--raise": `${raised}px` } as CSSProperties) : undefined
+      }
+    >
+      {lifts && <Lift raise={raise} onRaise={setRaise} />}
       <div className="transport">
         <button type="button" className="run" onClick={onRun}>
           {waiting ? "Running…" : running && playing ? "Pause" : "Run"}
@@ -137,49 +182,116 @@ export function Deck(props: Props) {
           {props.perDot === 1 ? "request" : "requests"} a second
         </p>
       </div>
-      <div className="timeline">
-        <TimelinePlot {...props} />
-        <ResultLine {...props} />
-      </div>
-      <div className="log">
-        <div role="tablist" aria-label="Details">
-          {TABS.map((name, i) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              id={`tab-${name}`}
-              aria-selected={name === tab}
-              aria-controls="details"
-              tabIndex={name === tab ? 0 : -1}
-              onClick={() => setTab(name)}
-              onKeyDown={(event) => {
-                const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-                const next = move && TABS.at((i + move) % TABS.length);
-                if (!next) return;
-                setTab(next);
-                document.getElementById(`tab-${next}`)?.focus();
-              }}
-            >
-              {name}
-            </button>
-          ))}
+      <div className="panel">
+        <div className="tabs">
+          <div role="tablist" aria-label="Run details">
+            {TABS.map((name, i) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                id={`tab-${name}`}
+                aria-selected={name === tab}
+                aria-controls="details"
+                tabIndex={name === tab ? 0 : -1}
+                onClick={() => setTab(name)}
+                onKeyDown={(event) => {
+                  const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+                  const next = move && TABS.at((i + move) % TABS.length);
+                  if (!next) return;
+                  setTab(next);
+                  document.getElementById(`tab-${next}`)?.focus();
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {tab === "Events" && (
+            <div className="tools">
+              <fieldset className="only">
+                <legend className="hidden">Show the events of</legend>
+                {[null, ...SIDES].map((side) => (
+                  <button
+                    key={side ?? "both"}
+                    type="button"
+                    aria-pressed={only === side}
+                    onClick={() => setOnly(side)}
+                  >
+                    {side ? STACK_NAMES[side] : "All"}
+                  </button>
+                ))}
+              </fieldset>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={follow}
+                  onChange={(event) => setFollow(event.target.checked)}
+                />
+                Follow the clock
+              </label>
+              <button
+                type="button"
+                className="copy-log"
+                onClick={() => {
+                  const played = finished
+                    ? lines
+                    : lines.slice(0, reachedBy(lines, playback.reached));
+                  const shown = played.filter(
+                    ({ side }) =>
+                      only === null || side === null || side === only,
+                  );
+                  // Cleared first, so a second copy is announced too.
+                  setCopied("");
+                  navigator.clipboard.writeText(plainLog(shown)).then(
+                    () => setCopied("Log copied."),
+                    () => setCopied("The log could not be copied."),
+                  );
+                }}
+              >
+                {copied === "Log copied."
+                  ? "Copied"
+                  : copied
+                    ? "Not copied"
+                    : "Copy log"}
+              </button>
+              <span className="hidden" role="status">
+                {copied}
+              </span>
+            </div>
+          )}
         </div>
         <div
           id="details"
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          // biome-ignore lint/a11y/noNoninteractiveTabindex: It scrolls, so keyboards must reach it.
-          tabIndex={0}
+          className={tab === "Status" ? "timeline" : undefined}
+          // The timeline takes the keyboard itself; the other tabs scroll.
+          tabIndex={tab === "Status" ? undefined : 0}
         >
-          {tab === "Attempts" && props.attempts.length > 0 ? (
+          {tab === "Status" ? (
+            <>
+              <TimelinePlot {...props} />
+              <ResultLine {...props} />
+            </>
+          ) : tab === "Attempts" && props.attempts.length > 0 ? (
             <Attempts {...props} />
           ) : !ran && !stale ? (
             <p className="quiet">Press Run to see what happens.</p>
+          ) : tab === "Events" ? (
+            props.results.today || props.results.proposed ? (
+              <Console
+                lines={lines}
+                only={only}
+                follow={follow}
+                finished={finished}
+                playback={playback}
+              />
+            ) : (
+              <p className="quiet">Running…</p>
+            )
           ) : !finished ? (
             <p className="quiet">This shows when the run ends.</p>
-          ) : tab === "Events" ? (
-            <Events {...props} />
           ) : tab === "Numbers" ? (
             <Numbers {...props} />
           ) : (
@@ -428,45 +540,6 @@ function Attempts(props: Props) {
       })}
     </ul>
   );
-}
-
-function Events({ results, stacks, playback, failure, own }: Props) {
-  return SIDES.map((side) => {
-    const result = results[side];
-    const events = result
-      ? stories(
-          result,
-          stacks[side],
-          failure === OWN && own ? ownOf(own, side) : null,
-        )
-      : [];
-    return (
-      <div key={side} className="events">
-        <h3>{STACK_NAMES[side]}</h3>
-        {events.length === 0 && (
-          <p className="quiet">Nothing changed its routing.</p>
-        )}
-        <ol>
-          {events.map(({ at, text, because }) => (
-            <li key={`${at}${text}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  playback.pause();
-                  playback.seek(at);
-                }}
-              >
-                <span className="when">{clock(at)}</span>
-                <span>
-                  {text} <span className="quiet">{because}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </div>
-    );
-  });
 }
 
 function Numbers({ results, verdicts }: Props) {

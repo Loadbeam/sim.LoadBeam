@@ -1,8 +1,52 @@
+/*
+ * Raised, it keeps its usual place in the page and grows upwards over the
+ * diagram, which keeps its size behind it.
+ */
 .deck {
+  position: relative;
+  z-index: 3;
   display: grid;
-  grid-template-columns: 318px minmax(0, 1fr) 316px;
+  grid-template-columns: 318px minmax(0, 1fr);
+  margin-top: calc(-1 * var(--raise, 0px));
   border-top: 2px solid var(--ink);
   background: var(--empty);
+}
+
+.deck[data-raised] {
+  box-shadow: 0 -14px 28px #00000080;
+}
+
+.lift {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  z-index: 1;
+  width: 64px;
+  height: 24px;
+  cursor: row-resize;
+  touch-action: none;
+  translate: -50% 0;
+}
+
+.lift .grip {
+  position: absolute;
+  inset: 2px 8px;
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--ground) 0 0) center calc(50% - 3px) / 20px 2px
+    no-repeat,
+    linear-gradient(var(--ground) 0 0) center calc(50% + 3px) / 20px 2px
+    no-repeat,
+    var(--ink);
+}
+
+.lift:focus-visible {
+  outline: 0;
+}
+
+.lift:focus-visible .grip {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .deck > div {
@@ -50,7 +94,7 @@
 .timeline canvas {
   display: block;
   width: 100%;
-  height: 104px;
+  height: 72px;
   cursor: crosshair;
   touch-action: pan-y;
 }
@@ -112,48 +156,96 @@
   }
 }
 
-.log {
+/* The tabs sit beside Run, with the whole width for what they show. */
+.panel {
   border-left: 1px solid var(--line);
 }
 
-.log [role="tablist"] {
+.tabs {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  justify-content: space-between;
 }
 
-.log [role="tab"] {
+.tabs [role="tablist"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+
+.tabs [role="tab"] {
   min-height: 28px;
   border-bottom: 3px solid transparent;
   color: var(--quiet);
   font: 700 1.05rem var(--display);
 }
 
-.log [role="tab"][aria-selected="true"] {
+.tabs [role="tab"][aria-selected="true"] {
   border-color: var(--ink);
   color: var(--ink);
 }
 
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+
+.only {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--quiet);
+}
+
+.cockpit .only button,
+.cockpit .tools .copy-log {
+  min-height: 26px;
+  padding: 0 10px;
+  font-weight: 600;
+}
+
+.cockpit .only button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.cockpit .tools .copy-log {
+  min-width: 7.5em;
+  border: 1px solid var(--quiet);
+}
+
+.tools label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/*
+ * With the tabs above, the bar keeps the height it had before them. The other
+ * tabs have Status's height: the timeline and the result line under it.
+ */
 #details {
-  height: 124px;
+  height: calc(118px + var(--raise, 0px));
   margin-top: 4px;
   overflow-y: auto;
   font-size: 0.8125rem;
 }
 
-.attempts,
-.events ol {
+#details.timeline {
+  height: auto;
+  overflow: visible;
+  font-size: inherit;
+}
+
+.attempts {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.cockpit .events button {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  min-height: 24px;
-  padding: 2px 0;
-  text-align: left;
 }
 
 .cockpit .attempts button {
@@ -163,11 +255,6 @@
   width: 100%;
   padding: 4px 6px;
   text-align: left;
-}
-
-.cockpit .attempts button:hover,
-.cockpit .events button:hover {
-  background: var(--line);
 }
 
 .attempts [aria-current="true"] {
@@ -181,19 +268,79 @@
   white-space: nowrap;
 }
 
-.events h3 {
-  margin-top: 4px;
-  font-size: 0.95rem;
-}
-
-.events p {
+/* A log, as the run's events read in a terminal: dark in either theme. */
+.console {
+  --console-ink: #e6e7e9;
+  --console-quiet: #a9acb3;
+  --console-fail: #ff6b84;
+  min-height: 100%;
   margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  background: #0b0c0e;
+  color: var(--console-ink);
+  font: 0.8125rem / 1.55 var(--mono);
 }
 
-.when {
-  flex: none;
-  width: 3.4em;
-  font-family: var(--mono);
+/* Each line is something to click, so it is at least 24 px tall. */
+.cockpit .console button,
+.console .now {
+  display: grid;
+  grid-template-columns: 5.5em 3.2em minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+  padding: 0 8px;
+  text-align: left;
+}
+
+.cockpit .attempts button:hover {
+  background: var(--line);
+}
+
+.cockpit .console button:hover {
+  background: #23262c;
+}
+
+.cockpit .console button:focus-visible {
+  outline: 2px solid #8fa6ff;
+  outline-offset: -2px;
+}
+
+.console .when {
+  color: var(--console-quiet);
+  text-align: right;
+}
+
+.console .tag {
+  font-weight: 600;
+}
+
+/* Each stack keeps a colour of its own; the tag's text names it as well. */
+.console .tag.today {
+  color: #9db3f4;
+}
+
+.console .tag.proposed {
+  color: #e8c25a;
+}
+
+.console .why {
+  color: var(--console-quiet);
+}
+
+/* The failure itself, in the one loud colour. */
+.console .start .what {
+  color: var(--console-fail);
+}
+
+/* Steady: a blink that never stops fails WCAG 2.2.2. */
+.console .cursor {
+  width: 0.6em;
+  height: 1.1em;
+  margin-top: 0.2em;
+  background: var(--console-ink);
 }
 
 .numbers {
