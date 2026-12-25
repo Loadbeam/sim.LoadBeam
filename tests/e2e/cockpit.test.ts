@@ -251,6 +251,9 @@ test("examples load both stacks and their failure", async ({ page }) => {
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`every panel is accessible, ${colorScheme}`, async ({ page }) => {
+    // Fifteen scans, one for each panel and tab, take longer than one test
+    // usually gets on a CI runner.
+    test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme });
     await run(page);
     for (const panel of ["Stacks", "Live", "Simulations"] as const) {
