@@ -207,7 +207,12 @@ dependencies. It runs in a Web Worker.
 
 ### 4.2 Architecture
 
-**How Loadbeam reaches you.** A static site. GitHub checks every change and
+How Loadbeam reaches its visitors, then how its parts fit together inside.
+Nothing leaves the browser.
+
+#### How Loadbeam reaches you
+
+A static site. GitHub checks every change and
 deploys it when it is merged, Cloudflare serves the files over HTTPS, and the
 simulator runs in the visitor's browser. Nothing else is involved.
 
@@ -227,7 +232,9 @@ simulator runs in the visitor's browser. Nothing else is involved.
   third-party scripts or cookies set by Loadbeam. `connect-src 'none'` stops the
   page from sending any request.
 
-**How Loadbeam runs.** Three parts pass only plain data to each other: the
+#### How Loadbeam runs
+
+Three parts pass only plain data to each other: the
 interface on the main thread, a pool of Web Workers, and the engine inside each
 worker.
 
@@ -244,7 +251,7 @@ worker.
   imports from the interface. It checks the input against the limits, builds the
   regions, then runs a single loop until the run ends.
 
-**One run inside the engine.**
+#### One run inside the engine
 
 ![One run inside the engine](docs/diagrams/one-run.svg)
 
@@ -264,7 +271,9 @@ worker.
 - **`ENGINE_VERSION`** (`version.ts`) goes up whenever results change, and share
   links and reports record it.
 
-**As the roadmap adds layers,** the request path gets more stages and nothing else
+#### The engine as the roadmap grows
+
+As the roadmap adds layers, the request path gets more stages and nothing else
 changes shape. Compute turns the target into a service that scales; Storage adds a
 database stage behind it that each target calls, with connection pools, timeouts
 and retries; the edge adds filtering stages in front of the load balancer; attacks
@@ -274,6 +283,8 @@ the timeline says which one.
 ![The engine as the roadmap grows](docs/diagrams/roadmap.svg)
 
 ### 4.3 Model
+
+Each part of a stack and its traffic, and how the engine models it.
 
 | Element | Model |
 |---|---|
