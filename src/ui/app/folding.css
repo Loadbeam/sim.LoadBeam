@@ -16,9 +16,7 @@
   border: 2px solid var(--ink);
 }
 
-.cockpit .fold svg,
-.cockpit .focus svg,
-.cockpit .leave svg {
+.cockpit .fold svg {
   width: 14px;
   height: 14px;
   fill: none;
@@ -57,13 +55,26 @@
   writing-mode: vertical-rl;
 }
 
-.cockpit .focus {
-  gap: 7px;
-  align-items: center;
-  min-height: 34px;
-  padding: 0 10px;
-  border: 2px solid var(--ink);
-  font-weight: 600;
+/* The corners alone say full screen: no frame, as big as the tour's ?. */
+.cockpit .focus,
+.cockpit .leave button {
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+
+.cockpit .focus svg,
+.cockpit .leave svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.95;
 }
 
 .bar[hidden] {
@@ -156,13 +167,7 @@
 }
 
 .cockpit .leave button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 42px;
-  padding: 0 12px;
-  border: 2px solid var(--ink);
-  font-weight: 600;
+  display: grid;
 }
 
 @media (width >= 1120px) {
@@ -171,7 +176,7 @@
   }
 
   .cockpit .focus {
-    display: flex;
+    display: grid;
   }
 
   .rail {
@@ -194,4 +199,38 @@
   main[data-failures="folded"] > .failures {
     display: none;
   }
+}
+
+/* On the line between the diagrams, beside the handle: one stack goes where
+   the other was. */
+.cockpit .swap {
+  position: absolute;
+  z-index: 3;
+  left: calc(50% + 40px);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ground);
+  color: var(--ink);
+  translate: 0 -50%;
+}
+
+.cockpit .swap svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+/* Expand still leaves the other stack a strip where it is drawn. */
+.live[data-flipped][data-large="today"] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.live[data-flipped][data-large="proposed"] {
+  grid-template-rows: minmax(0, 1fr) auto;
 }

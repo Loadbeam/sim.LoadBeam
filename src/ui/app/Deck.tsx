@@ -304,10 +304,10 @@ export function Deck(props: Props) {
           <button
             type="button"
             aria-label="Leave focus"
+            title="Leave focus. Escape does it too."
             onClick={props.onLeaveFocus}
           >
             <FocusIcon leave />
-            Leave focus
           </button>
         </div>
       )}

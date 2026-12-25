@@ -1,7 +1,28 @@
-.cockpit .bar .link:disabled {
+/* Finish looks like Run: the last step, as Run is the first. It waits, plainly
+   greyed, until a run has finished. */
+.cockpit .bar .finish-button {
+  flex: none;
+  min-width: 104px;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.cockpit .bar .finish-button:disabled {
+  border-color: var(--line);
+  background: none;
   color: var(--quiet);
-  cursor: default;
-  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.cockpit .bar .finish-button:hover:not(:disabled) {
+  border-color: var(--fail);
+  background: var(--fail);
+  color: #ffffff;
 }
 
 .notice {

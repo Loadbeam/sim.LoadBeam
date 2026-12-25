@@ -1,11 +1,20 @@
-/** Which side panels are open, and Current's share of the diagram height. */
+/**
+ * Which side panels are open, Current's share of the diagram height, and
+ * whether Proposed is drawn above Current.
+ */
 export interface Layout {
   stacks: boolean;
   failures: boolean;
   split: number;
+  flipped: boolean;
 }
 
-export const EVEN: Layout = { stacks: true, failures: true, split: 0.5 };
+export const EVEN: Layout = {
+  stacks: true,
+  failures: true,
+  split: 0.5,
+  flipped: false,
+};
 
 /** Below this share a diagram is too short to read. */
 export const LEAST_SPLIT = 0.2;
@@ -22,7 +31,7 @@ export function parseLayout(text: string | null): Layout {
   try {
     const raw: unknown = JSON.parse(text);
     if (typeof raw !== "object" || raw === null) return EVEN;
-    const { stacks, failures, split } = raw as Record<string, unknown>;
+    const { stacks, failures, split, flipped } = raw as Record<string, unknown>;
     return {
       stacks: typeof stacks === "boolean" ? stacks : EVEN.stacks,
       failures: typeof failures === "boolean" ? failures : EVEN.failures,
@@ -30,6 +39,7 @@ export function parseLayout(text: string | null): Layout {
         typeof split === "number" && Number.isFinite(split)
           ? clampSplit(split)
           : EVEN.split,
+      flipped: typeof flipped === "boolean" ? flipped : EVEN.flipped,
     };
   } catch {
     return EVEN;

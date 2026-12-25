@@ -69,11 +69,16 @@ const STEP = 0.05;
  * The handle between Current and Proposed. A window splitter in ARIA terms: its
  * value is Current's share of the height.
  */
+/**
+ * The line between the two diagrams. `split` is the upper one's share, and
+ * `names` the two stacks from top to bottom.
+ */
 export function Divider(props: {
   split: number;
+  names: [string, string];
   onSplit: (split: number) => void;
 }) {
-  const { split, onSplit } = props;
+  const { split, names, onSplit } = props;
   const share = Math.round(split * 100);
   const drag = (event: PointerEvent<HTMLDivElement>) => {
     const element = event.currentTarget;
@@ -100,11 +105,11 @@ export function Divider(props: {
       tabIndex={0}
       className="divider"
       aria-orientation="horizontal"
-      aria-label="Resize Current and Proposed"
+      aria-label={`Resize ${names[0]} and ${names[1]}`}
       aria-valuenow={share}
       aria-valuemin={LEAST_SPLIT * 100}
       aria-valuemax={MOST_SPLIT * 100}
-      aria-valuetext={`Current ${share}%, Proposed ${100 - share}%`}
+      aria-valuetext={`${names[0]} ${share}%, ${names[1]} ${100 - share}%`}
       title="Drag to resize. Double click to share equally."
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -118,10 +123,20 @@ export function Divider(props: {
   );
 }
 
+/** Two arrows, up and down: one stack goes where the other was. */
+export function SwapIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M5 14V2M2 5l3-3 3 3M11 2v12M8 11l3 3 3-3" />
+    </svg>
+  );
+}
+
 /** Enters Focus: the most room the diagrams can have, with the player kept. */
 export function FocusIcon({ leave = false }: { leave?: boolean }) {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
+    // The corners reach the edges, so the icon is as big as the tour's ?.
+    <svg viewBox="0.5 0.5 15 15" aria-hidden="true">
       <path
         d={
           leave

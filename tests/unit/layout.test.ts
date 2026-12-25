@@ -13,7 +13,7 @@ describe("the remembered layout", () => {
   });
 
   test("reads back what was saved", () => {
-    const saved = { stacks: false, failures: true, split: 0.65 };
+    const saved = { stacks: false, failures: true, split: 0.65, flipped: true };
     expect(parseLayout(JSON.stringify(saved))).toEqual(saved);
   });
 
