@@ -207,24 +207,31 @@ dependencies. It runs in a Web Worker.
 
 ### 4.2 Architecture
 
-Three parts, which only pass plain data to each other: the interface on the main
-thread, a pool of Web Workers, and the engine inside each worker. Nothing leaves
-the browser.
+**How Loadbeam reaches you.** A static site. GitHub checks every change and
+deploys it when it is merged, Cloudflare serves the files over HTTPS, and the
+simulator runs in the visitor's browser. Nothing else is involved.
 
-```text
- MAIN THREAD                                   WEB WORKERS (1 to 4)
-+------------------------------------+         +-------------------------------+
-| Cockpit: two stacks, goal,         |         | jobs.ts                       |
-| failures, share link               |         |  builds the failures,         |
-|        |                           |   job   |  runs the engine, or          |
-|        v                           | ------> |  searches for a fix           |
-| scenarios/: settings become a      |         |        |                      |
-| Stack and a Scenario               |         |        v                      |
-|                                    | result  | engine/simulate.ts            |
-| Diagram, timeline, Events, report, | <------ |  one run of one stack         |
-| Terraform, cost                    |         |                               |
-+------------------------------------+         +-------------------------------+
-```
+![How Loadbeam reaches you](docs/diagrams/hosting.svg)
+
+- **Build and deploy.** Every change is a pull request that CI checks (section
+  7). Merging tags a release and deploys that build to Cloudflare (section 8).
+  AWS prices arrive the same way, as a monthly pull request.
+- **Cloudflare.** DNS for `loadbeam.io`, TLS at the edge with HSTS, and Workers
+  Static Assets: static files with no server code. Every response carries the
+  security headers in section 7.
+- **The browser.** Runs every simulation. Stacks live in the link after `#`,
+  which browsers never send to a server. Only the theme, the tour and the panel
+  layout are kept, in local storage. The report and the Terraform file are made
+  on the device.
+- **What isn't there.** No backend, API, database, accounts, analytics,
+  third-party scripts or cookies set by Loadbeam. `connect-src 'none'` stops the
+  page from sending any request.
+
+**How Loadbeam runs.** Three parts pass only plain data to each other: the
+interface on the main thread, a pool of Web Workers, and the engine inside each
+worker.
+
+![How Loadbeam runs](docs/diagrams/runs.svg)
 
 - **Interface** (`src/ui/`, `src/scenarios/`). Turns what the visitor sets into a
   `Stack` and a `Scenario`, sends one job per failure and stack, and draws the
@@ -237,30 +244,9 @@ the browser.
   imports from the interface. It checks the input against the limits, builds the
   regions, then runs a single loop until the run ends.
 
-One run inside the engine:
+**One run inside the engine.**
 
-```text
-  Traffic (arrivals)              Agenda (timed events, earliest first)
-  Poisson, per client group       failures starting and ending, health
-                                  checks, DNS changes, scaling reviews
-        |                                     |
-        +--------------+----------------------+
-                       | whichever is due first
-                       v
-  The request path, one stage after another
-  +-------------+   +--------------------+   +---------------+   +------------+
-  | Client      |-->| DNS cache, or      |-->| Load balancer |-->| Target     |
-  | group       |   | Global Accelerator |   | node in zone  |   | slots and  |
-  | clients.ts  |   | global.ts          |   | load-balancer |   | queue      |
-  +-------------+   +--------------------+   +---------------+   +------------+
-                       |
-                       v
-  measure.ts: errors by reason and second, latencies, recovery
-  timeline events, each with the setting that caused it
-                       |
-                       v
-                    Result
-```
+![One run inside the engine](docs/diagrams/one-run.svg)
 
 - **Two sources of time.** Arrivals come from `traffic.ts`; everything else that
   happens at a set time waits in the agenda (`agenda.ts`). The loop takes
@@ -284,6 +270,8 @@ database stage behind it that each target calls, with connection pools, timeouts
 and retries; the edge adds filtering stages in front of the load balancer; attacks
 add a hostile client group. The bottleneck is the first stage that fills up, and
 the timeline says which one.
+
+![The engine as the roadmap grows](docs/diagrams/roadmap.svg)
 
 ### 4.3 Model
 

@@ -173,3 +173,115 @@ thead th {
     margin: 0;
   }
 }
+
+/* Diagrams are drawn at about 1,500 px. Narrow screens scroll them, so the
+   words never shrink below a readable size. Colours follow the site's theme. */
+.diagram {
+  margin: 2rem 0;
+}
+
+.diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 56rem;
+  height: auto;
+}
+
+.dg-text {
+  font-family: Barlow, sans-serif;
+}
+
+.dg-mono {
+  font-family: "Red Hat Mono", monospace;
+  font-weight: 600;
+}
+
+.dg-ink {
+  fill: var(--ink);
+}
+
+.dg-quiet {
+  fill: var(--quiet);
+}
+
+.dg-zone {
+  fill: light-dark(#f6f6f8, #16171b);
+  stroke: var(--line);
+}
+
+.dg-card {
+  fill: light-dark(#ffffff, #1c1e22);
+  stroke: light-dark(#c4c6cc, #45484f);
+}
+
+.dg-key {
+  stroke: var(--focus);
+}
+
+.dg-key-f {
+  fill: var(--focus);
+}
+
+.dg-line {
+  stroke: var(--quiet);
+}
+
+.dg-line-f {
+  fill: var(--quiet);
+}
+
+.dg-ink-s {
+  stroke: var(--ink);
+}
+
+.dg-red {
+  stroke: var(--fail);
+}
+
+.dg-red-f {
+  fill: var(--fail);
+}
+
+.dg-band {
+  fill: light-dark(#fde4e9, #3a1520);
+}
+
+.dg-inner {
+  stroke: light-dark(#9db3f4, #4c66c9);
+}
+
+.dg-grey {
+  stroke: #8a8d94;
+}
+
+.dg-gold {
+  stroke: light-dark(#9a7600, #e8c25a);
+}
+
+.dg-gold-f {
+  fill: light-dark(#9a7600, #e8c25a);
+}
+
+.dg-violet {
+  stroke: light-dark(#7a4fc0, #b896ee);
+}
+
+.dg-violet-f {
+  fill: light-dark(#7a4fc0, #b896ee);
+}
+
+.dg-stone {
+  stroke: light-dark(#6b6e75, #9a9da4);
+}
+
+.dg-stone-f {
+  fill: light-dark(#6b6e75, #9a9da4);
+}
+
+.dg-teal-f {
+  fill: light-dark(#1f7a6f, #8fd6cb);
+}
+
+.dg-ground {
+  fill: var(--ground);
+}

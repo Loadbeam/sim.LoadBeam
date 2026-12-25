@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 176 1560 720" width="1560" height="720" role="img" aria-labelledby="hosting-title hosting-desc">
+<title id="hosting-title">How Loadbeam reaches you</title>
+<desc id="hosting-desc">GitHub checks every change and deploys it to Cloudflare when it is merged. Cloudflare serves the site's static files over HTTPS. Your browser runs every simulation, keeps your stacks in the link after the # sign, and keeps the theme and layout. There is no backend, API, database, account, analytics, third-party script or cookie set by Loadbeam, and the page cannot call out.</desc>
+<style>
+.dg-text{font-family:Barlow,"Arial Narrow",Arial,sans-serif}.dg-mono{font-family:"Red Hat Mono",Menlo,monospace;font-weight:600}
+.dg-ground{fill:#fff}.dg-ink{fill:#111214}.dg-quiet{fill:#55585f}.dg-zone{fill:#f6f6f8;stroke:#d9dade}.dg-card{fill:#fff;stroke:#c4c6cc}
+.dg-key{stroke:#2b50d8}.dg-key-f{fill:#2b50d8}.dg-line{fill:none;stroke:#55585f}.dg-line-f{fill:#55585f}
+.dg-red{stroke:#d3123f}.dg-red-f{fill:#d3123f}.dg-band{fill:#fde4e9}.dg-inner{stroke:#9db3f4}.dg-grey{stroke:#8a8d94}
+.dg-gold{stroke:#9a7600}.dg-gold-f{fill:#9a7600}.dg-violet{stroke:#7a4fc0}.dg-violet-f{fill:#7a4fc0}
+.dg-stone{stroke:#6b6e75}.dg-stone-f{fill:#6b6e75}.dg-teal-f{fill:#1f7a6f}.dg-ink-s{stroke:#111214}
+@media (prefers-color-scheme:dark){.dg-ground{fill:#101114}.dg-ink{fill:#f3f3f0}.dg-quiet{fill:#a9acb3}.dg-zone{fill:#16171b;stroke:#34363c}
+.dg-card{fill:#1c1e22;stroke:#45484f}.dg-key{stroke:#8fa6ff}.dg-key-f{fill:#8fa6ff}.dg-line{stroke:#a9acb3}.dg-line-f{fill:#a9acb3}
+.dg-red{stroke:#ff4667}.dg-red-f{fill:#ff4667}.dg-band{fill:#3a1520}.dg-inner{stroke:#4c66c9}.dg-gold{stroke:#e8c25a}
+.dg-gold-f{fill:#e8c25a}.dg-violet{stroke:#b896ee}.dg-violet-f{fill:#b896ee}.dg-stone{stroke:#9a9da4}.dg-stone-f{fill:#9a9da4}
+.dg-teal-f{fill:#8fd6cb}.dg-ink-s{stroke:#f3f3f0}}
+</style>
+<defs><marker id="hosting-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="dg-ink"/></marker></defs>
+<rect x="40" y="176" width="1560" height="720" class="dg-ground"/>
+<rect x="512" y="400" width="656" height="440" rx="6" class="dg-zone" stroke-width="0"/>
+<rect x="512" y="400" width="656" height="440" rx="6" class="dg-red" fill="none" stroke-width="3"/>
+<rect x="560" y="448" width="560" height="344" rx="4" class="dg-inner" fill="none" stroke-width="2"/>
+<rect x="1256" y="400" width="328" height="440" rx="6" class="dg-grey" fill="none" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="296" y="560" width="264" height="88" rx="0" class="dg-band" stroke-width="0"/>
+<path d="M296 552 H560 M296 656 H560" class="dg-red" stroke-width="3" opacity=".55"/>
+<path d="M 840 312 L 840 486" class="dg-ink-s" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hosting-ink)"/>
+<path d="M 300 588 L 558 588" class="dg-ink-s" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hosting-ink)"/>
+<path d="M 558 620 L 300 620" class="dg-ink-s" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#hosting-ink)"/>
+<path d="M 1120 604 L 1255 604" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6"/>
+<svg x="736" y="196" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-ink-s" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-6 4-11 8.5"/></svg>
+<svg x="816" y="196" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-ink-s" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>
+<svg x="896" y="196" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-ink-s" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/></svg>
+<text x="840" y="280" class="dg-text dg-ink" font-size="20" font-weight="700" text-anchor="middle">GitHub: checks, release and deploy on every merge</text>
+<text x="856" y="368" class="dg-text dg-quiet" font-size="17" font-weight="600" text-anchor="start">deploy</text>
+<text x="72" y="428" class="dg-text dg-ink" font-size="36" font-weight="700" text-anchor="start">You</text>
+<svg x="148" y="476" width="72" height="72" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-red" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+<text x="184" y="580" class="dg-text dg-ink" font-size="24" font-weight="700" text-anchor="middle">Your browser</text>
+<text x="184" y="608" class="dg-text dg-quiet" font-size="19" font-weight="400" text-anchor="middle">Runs every simulation</text>
+<text x="428" y="536" class="dg-text dg-red-f" font-size="17" font-weight="700" text-anchor="middle">Encrypted with TLS</text>
+<text x="428" y="684" class="dg-text dg-quiet" font-size="17" font-weight="600" text-anchor="middle">requests and files only</text>
+<svg x="72" y="724" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-red" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+<text x="120" y="747" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">Stacks live in the link, after #</text>
+<svg x="72" y="780" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-red" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/><path d="M7 17h.01"/></svg>
+<text x="120" y="803" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">Theme and layout stay here</text>
+<svg x="72" y="836" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-red" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+<text x="120" y="859" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">Report and Terraform made here</text>
+<svg x="648" y="512" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-red" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+<text x="680" y="612" class="dg-text dg-ink" font-size="24" font-weight="700" text-anchor="middle">HTTPS</text>
+<text x="680" y="640" class="dg-text dg-quiet" font-size="19" font-weight="400" text-anchor="middle">TLS and HSTS</text>
+<svg x="808" y="512" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-red" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>
+<text x="840" y="612" class="dg-text dg-ink" font-size="24" font-weight="700" text-anchor="middle">Static files</text>
+<text x="840" y="640" class="dg-text dg-quiet" font-size="19" font-weight="400" text-anchor="middle">HTML, JS, CSS</text>
+<svg x="968" y="512" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-red" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4.5"/></svg>
+<text x="1000" y="612" class="dg-text dg-ink" font-size="24" font-weight="700" text-anchor="middle">Headers</text>
+<text x="1000" y="640" class="dg-text dg-quiet" font-size="19" font-weight="400" text-anchor="middle">Strict CSP</text>
+<text x="592" y="756" class="dg-text dg-ink" font-size="20" font-weight="700" text-anchor="start">Cloudflare: DNS, TLS, static hosting</text>
+<text x="1256" y="372" class="dg-text dg-ink" font-size="30" font-weight="700" text-anchor="start">What isn't there</text>
+<svg x="1280" y="452" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-line" aria-hidden="true"><rect x="4" y="3" width="16" height="7" rx="1"/><rect x="4" y="14" width="16" height="7" rx="1"/><path d="M8 6.5h.01M8 17.5h.01"/><path d="M3 3l18 18" class="dg-red" stroke-width="2.2"/></svg>
+<text x="1328" y="475" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">No backend or API</text>
+<svg x="1280" y="524" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-line" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/><path d="M3 3l18 18" class="dg-red" stroke-width="2.2"/></svg>
+<text x="1328" y="547" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">No database or accounts</text>
+<svg x="1280" y="596" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-line" aria-hidden="true"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/><path d="M3 3l18 18" class="dg-red" stroke-width="2.2"/></svg>
+<text x="1328" y="619" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">No analytics or tracking</text>
+<svg x="1280" y="668" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-line" aria-hidden="true"><path d="M9 7V3M15 7V3"/><path d="M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/><path d="M3 3l18 18" class="dg-red" stroke-width="2.2"/></svg>
+<text x="1328" y="691" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">No third-party scripts</text>
+<svg x="1280" y="740" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="dg-line" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/><path d="M3 3l18 18" class="dg-red" stroke-width="2.2"/></svg>
+<text x="1328" y="763" class="dg-text dg-ink" font-size="20" font-weight="400" text-anchor="start">No cookies set by us</text>
+<text x="1212" y="590" class="dg-text dg-red-f" font-size="15" font-weight="700" text-anchor="middle">blocked</text>
+</svg>

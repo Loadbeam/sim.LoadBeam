@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 192 1376 976" width="1376" height="976" role="img" aria-labelledby="one-run-title one-run-desc">
+<title id="one-run-title">One run inside the engine</title>
+<desc id="one-run-desc">Arrivals from traffic.ts and timed events from agenda.ts feed one loop, which takes whichever is due first. Each request passes its client group, Route 53 or Global Accelerator, a load balancer node and a target. Measures and timeline events, each naming its cause, make up the result.</desc>
+<style>
+.dg-text{font-family:Barlow,"Arial Narrow",Arial,sans-serif}.dg-mono{font-family:"Red Hat Mono",Menlo,monospace;font-weight:600}
+.dg-ground{fill:#fff}.dg-ink{fill:#111214}.dg-quiet{fill:#55585f}.dg-zone{fill:#f6f6f8;stroke:#d9dade}.dg-card{fill:#fff;stroke:#c4c6cc}
+.dg-key{stroke:#2b50d8}.dg-key-f{fill:#2b50d8}.dg-line{fill:none;stroke:#55585f}.dg-line-f{fill:#55585f}
+.dg-red{stroke:#d3123f}.dg-red-f{fill:#d3123f}.dg-band{fill:#fde4e9}.dg-inner{stroke:#9db3f4}.dg-grey{stroke:#8a8d94}
+.dg-gold{stroke:#9a7600}.dg-gold-f{fill:#9a7600}.dg-violet{stroke:#7a4fc0}.dg-violet-f{fill:#7a4fc0}
+.dg-stone{stroke:#6b6e75}.dg-stone-f{fill:#6b6e75}.dg-teal-f{fill:#1f7a6f}.dg-ink-s{stroke:#111214}
+@media (prefers-color-scheme:dark){.dg-ground{fill:#101114}.dg-ink{fill:#f3f3f0}.dg-quiet{fill:#a9acb3}.dg-zone{fill:#16171b;stroke:#34363c}
+.dg-card{fill:#1c1e22;stroke:#45484f}.dg-key{stroke:#8fa6ff}.dg-key-f{fill:#8fa6ff}.dg-line{stroke:#a9acb3}.dg-line-f{fill:#a9acb3}
+.dg-red{stroke:#ff4667}.dg-red-f{fill:#ff4667}.dg-band{fill:#3a1520}.dg-inner{stroke:#4c66c9}.dg-gold{stroke:#e8c25a}
+.dg-gold-f{fill:#e8c25a}.dg-violet{stroke:#b896ee}.dg-violet-f{fill:#b896ee}.dg-stone{stroke:#9a9da4}.dg-stone-f{fill:#9a9da4}
+.dg-teal-f{fill:#8fd6cb}.dg-ink-s{stroke:#f3f3f0}}
+</style>
+<defs><marker id="one-run-line" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="dg-line-f"/></marker></defs>
+<rect x="32" y="192" width="1376" height="976" class="dg-ground"/>
+<rect x="160" y="216" width="440" height="112" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="840" y="216" width="440" height="112" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="520" y="400" width="400" height="88" rx="10" class="dg-card dg-key" stroke-width="2"/>
+<rect x="64" y="560" width="1312" height="248" rx="12" class="dg-zone" stroke-width="1"/>
+<rect x="128" y="612" width="248" height="136" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="440" y="612" width="248" height="136" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="752" y="612" width="248" height="136" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="1064" y="612" width="248" height="136" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="128" y="880" width="560" height="112" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="752" y="880" width="560" height="112" rx="10" class="dg-card" stroke-width="1"/>
+<rect x="520" y="1048" width="400" height="88" rx="10" class="dg-card dg-key" stroke-width="2"/>
+<path d="M 380 328 L 380 444 L 518 444" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 1060 328 L 1060 444 L 922 444" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 376 680 L 438 680" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 688 680 L 750 680" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 1000 680 L 1062 680" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 720 488 L 720 588 L 252 588 L 252 610" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 408 808 L 408 878" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 1032 808 L 1032 878" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 408 992 L 408 1092 L 518 1092" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<path d="M 1032 992 L 1032 1092 L 922 1092" class="dg-line" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#one-run-line)"/>
+<text x="180" y="266" class="dg-text dg-ink" font-size="22" font-weight="700">Traffic<tspan class="dg-mono dg-quiet" font-size="16" dx="12">traffic.ts</tspan></text>
+<text x="180" y="293" text-anchor="start" class="dg-text dg-quiet" font-size="19">Poisson arrivals, with surges</text>
+<text x="860" y="266" class="dg-text dg-ink" font-size="22" font-weight="700">Agenda<tspan class="dg-mono dg-quiet" font-size="16" dx="12">agenda.ts</tspan></text>
+<text x="860" y="293" text-anchor="start" class="dg-text dg-quiet" font-size="19">Failures, checks, DNS, scaling</text>
+<text x="540" y="438" class="dg-text dg-ink" font-size="22" font-weight="700">The loop<tspan class="dg-mono dg-quiet" font-size="16" dx="12">simulate.ts</tspan></text>
+<text x="540" y="465" text-anchor="start" class="dg-text dg-quiet" font-size="19">Whichever is due first</text>
+<text x="450" y="432" class="dg-text dg-quiet" font-size="16" font-weight="600" text-anchor="middle">next arrival</text>
+<text x="990" y="432" class="dg-text dg-quiet" font-size="16" font-weight="600" text-anchor="middle">next event</text>
+<text x="96" y="792" class="dg-text dg-quiet" font-size="18" font-weight="700" text-anchor="start">The request path, one stage after another</text>
+<text x="148" y="663" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Client group</text>
+<text x="148" y="687" text-anchor="start" class="dg-mono dg-quiet" font-size="16">clients.ts</text>
+<text x="148" y="712" text-anchor="start" class="dg-text dg-quiet" font-size="19">1,000 clients each</text>
+<text x="460" y="663" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Route 53 or GA</text>
+<text x="460" y="687" text-anchor="start" class="dg-mono dg-quiet" font-size="16">global.ts</text>
+<text x="460" y="712" text-anchor="start" class="dg-text dg-quiet" font-size="19">DNS cache or anycast</text>
+<text x="772" y="663" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Load balancer</text>
+<text x="772" y="687" text-anchor="start" class="dg-mono dg-quiet" font-size="16">load-balancer.ts</text>
+<text x="772" y="712" text-anchor="start" class="dg-text dg-quiet" font-size="19">A node in each zone</text>
+<text x="1084" y="674" class="dg-text dg-ink" font-size="22" font-weight="700">Target<tspan class="dg-mono dg-quiet" font-size="16" dx="12">target.ts</tspan></text>
+<text x="1084" y="701" text-anchor="start" class="dg-text dg-quiet" font-size="19">Slots and a queue</text>
+<text x="732" y="532" class="dg-text dg-quiet" font-size="16" font-weight="600" text-anchor="start">a request</text>
+<text x="148" y="930" class="dg-text dg-ink" font-size="22" font-weight="700">Measures<tspan class="dg-mono dg-quiet" font-size="16" dx="12">measure.ts</tspan></text>
+<text x="148" y="957" text-anchor="start" class="dg-text dg-quiet" font-size="19">Errors, latency, detection, recovery</text>
+<text x="772" y="930" text-anchor="start" class="dg-text dg-ink" font-size="22" font-weight="700">Timeline events</text>
+<text x="772" y="957" text-anchor="start" class="dg-text dg-quiet" font-size="19">Each names the setting that caused it</text>
+<text x="420" y="850" class="dg-text dg-quiet" font-size="16" font-weight="600" text-anchor="start">every request</text>
+<text x="1044" y="850" class="dg-text dg-quiet" font-size="16" font-weight="600" text-anchor="start">every change</text>
+<text x="540" y="1086" class="dg-text dg-ink" font-size="22" font-weight="700">Result<tspan class="dg-mono dg-quiet" font-size="16" dx="12">types.ts</tspan></text>
+<text x="540" y="1113" text-anchor="start" class="dg-text dg-quiet" font-size="19">Copied back to the page</text>
+</svg>

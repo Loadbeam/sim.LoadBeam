@@ -1,6 +1,22 @@
 // Turns SPEC.md into the body of the docs page at build time.
 import { readFileSync } from "node:fs";
+
 import { Marked } from "marked";
+
+/**
+ * A diagram in SPEC.md is an image, so GitHub shows it. The docs page puts the
+ * SVG itself in the page instead, so its classes take the site's light or dark
+ * colours. Its own <style> is for GitHub; the page's policy would block it.
+ * @param {string} file
+ * @param {string} alt
+ */
+const diagram = (file, alt) => {
+  const svg = readFileSync(file, "utf8").replace(
+    /<style>[\s\S]*?<\/style>\n?/,
+    "",
+  );
+  return `<figure class="diagram"><div class="scroll" role="region" aria-label="${alt}" tabindex="0">${svg}</div></figure>`;
+};
 
 /** @param {string} text */
 const slug = (text) =>
@@ -32,6 +48,10 @@ export function renderSpec(markdown) {
       return `<div class="scroll" role="region" aria-label="Table ${tables}" tabindex="0"><table>`;
     })
     .replaceAll("</table>", "</table></div>")
+    .replace(
+      /<p><img src="(docs\/diagrams\/[a-z-]+\.svg)" alt="([^"]*)"><\/p>/g,
+      (_, file, alt) => diagram(file, alt),
+    )
     // Keyboard users can only scroll what they can focus.
     .replaceAll("<pre>", '<pre tabindex="0">');
   const contents = sections
