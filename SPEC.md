@@ -3,7 +3,7 @@
 Status: approved 2026-12-19, revised 2026-12-25 for what Loadbeam does today
 and the roadmap. Vendor facts checked 2026-12-19. This is the working
 specification, and every vendor rule needs a source. Spot a mistake?
-[Suggest an edit](https://github.com/mrkandoth/sim.LoadBeam/edit/main/SPEC.md).
+[Suggest an edit](https://github.com/Loadbeam/sim.LoadBeam/edit/main/SPEC.md).
 
 ## 1. What it is
 

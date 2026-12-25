@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { Marked } from "marked";
 
-const EDIT = "https://github.com/mrkandoth/sim.LoadBeam/edit/main/SPEC.md";
+const EDIT = "https://github.com/Loadbeam/sim.LoadBeam/edit/main/SPEC.md";
 
 /** @param {string} text */
 const slug = (text) =>

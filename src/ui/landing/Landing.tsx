@@ -10,7 +10,7 @@ import { Proof } from "./Proof.tsx";
 import { Roadmap } from "./Roadmap.tsx";
 import { TuneDemo } from "./TuneDemo.tsx";
 
-const REPOSITORY = "https://github.com/mrkandoth/sim.LoadBeam";
+const REPOSITORY = "https://github.com/Loadbeam/sim.LoadBeam";
 const DOCS = "/docs/";
 const SIMULATOR = "/app/";
 const ISSUES = `${REPOSITORY}/issues/new`;

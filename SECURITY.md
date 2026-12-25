@@ -3,7 +3,7 @@
 ## Report a vulnerability
 
 Please report it privately, not in a public issue:
-[open a private report](https://github.com/mrkandoth/sim.loadbeam/security/advisories/new)
+[open a private report](https://github.com/Loadbeam/sim.LoadBeam/security/advisories/new)
 on GitHub. Only the maintainer can see it, and you can follow the fix there.
 
 Include the steps to reproduce it, what an attacker gains, and the browser you

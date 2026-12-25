@@ -272,7 +272,7 @@ test("the docs header links to the repository on GitHub", async ({ page }) => {
   const github = page.locator(".top a.brand");
   await expect(github).toHaveAttribute(
     "href",
-    "https://github.com/mrkandoth/sim.LoadBeam",
+    "https://github.com/Loadbeam/sim.LoadBeam",
   );
   await expect(github).toHaveText("GitHub");
 });
