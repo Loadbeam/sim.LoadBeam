@@ -101,16 +101,24 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read # to fetch the commits to scan
-      pull-requests: read # gitleaks reads the pull request's commits
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GITLEAKS_ENABLE_COMMENTS: "false"
+      # The gitleaks Action needs a paid licence on an organisation; the tool
+      # itself does not. The whole history takes seconds, so every run scans
+      # all of it rather than working out which commits are new.
+      - name: Install gitleaks
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${file}"
+          echo "${GITLEAKS_SHA256}  ${file}" | sha256sum --check --strict
+          tar -xzf "$file" gitleaks
+      - run: ./gitleaks git --redact --no-banner .
 
   # Off until v0.1.0 is ready. Set the repository variable RELEASES_ENABLED to
   # "true" then, and the first tag will cover everything since v0.0.0.
