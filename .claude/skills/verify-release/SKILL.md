@@ -7,7 +7,8 @@ description: Check that a branch is ready for the user to review and merge. Use 
 # Verify a branch before review
 
 1. `pnpm install --frozen-lockfile`, then `pnpm verify`.
-2. `pnpm audit --prod`. Report any finding.
+2. `pnpm audit --prod`, and `zizmor --offline .github/workflows` if a workflow
+   changed. Report any finding.
 3. Ask the `reviewer` agent to compare the branch with `SPEC.md`. Fix gaps that
    affect correctness or security.
 4. List the commits since the last tag and state the version they will produce.
