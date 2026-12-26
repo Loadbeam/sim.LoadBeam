@@ -104,15 +104,21 @@
   border-bottom: 2px solid var(--ink);
 }
 
-.bar .logo {
+.bar .brand {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
   margin-right: auto;
+  white-space: nowrap;
+}
+
+.bar .logo {
   font: 700 1.45rem / 1 var(--display);
   text-decoration: none;
   white-space: nowrap;
 }
 
-.bar .logo .version {
-  margin-left: 0.5em;
+.bar .version {
   color: var(--quiet);
   font: 600 0.85rem / 1 var(--mono);
 }

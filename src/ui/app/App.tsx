@@ -31,7 +31,7 @@ import { BadLink, decodeLink } from "../../scenarios/share.ts";
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, setTheme, type Theme } from "../theme.ts";
-import { readVersion } from "../version.ts";
+import { readVersion, releaseOf } from "../version.ts";
 import { Deck } from "./Deck.tsx";
 import { LAST } from "./draw-track.ts";
 import { FailurePanel } from "./FailurePanel.tsx";
@@ -74,7 +74,8 @@ const PANELS: { id: Panel; label: string }[] = [
   { id: "failures", label: "Simulations" },
 ];
 /** Read once: the page never changes version while open. */
-const VERSION = readVersion().replace(/^(?=\d+\.\d+\.\d+$)/, "v");
+const BUILD = readVersion();
+const VERSION = releaseOf(BUILD).replace(/^(?=\d+\.\d+\.\d+$)/, "v");
 
 /** How long a result stays before the next ticked failure plays. */
 const HOLD_MS = 4000;
@@ -471,12 +472,16 @@ export function App() {
   return (
     <>
       <header className="bar" hidden={focusing}>
-        <a className="logo" href="/">
-          {/* The run's own arcs turn beside it, so it waits for them. */}
-          <Logo quiet={() => playback.playing} />
-          Loadbeam
-          <span className="version">{VERSION}</span>
-        </a>
+        <div className="brand">
+          <a className="logo" href="/">
+            {/* The run's own arcs turn beside it, so it waits for them. */}
+            <Logo quiet={() => playback.playing} />
+            Loadbeam
+          </a>
+          <span className="version" title={BUILD}>
+            {VERSION}
+          </span>
+        </div>
         <h1 className="hidden">Loadbeam cockpit</h1>
         <label className="goal" htmlFor="goal">
           Recovery goal

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { stampVersion } from "../../scripts/stamp-version.mjs";
+import { releaseOf } from "../../src/ui/version.ts";
 
 const html = readFileSync("index.html", "utf8");
 
@@ -24,4 +25,11 @@ test("the simulator page has the placeholder too", () => {
   expect(stampVersion(app, "0.1.0")).toContain(
     '<meta name="app-version" content="0.1.0" />',
   );
+});
+
+test("a build between releases shows as the release before it", () => {
+  expect(releaseOf("0.5.0-11-g0568fdb")).toBe("0.5.0");
+  expect(releaseOf("0.5.0")).toBe("0.5.0");
+  expect(releaseOf("dev")).toBe("dev");
+  expect(releaseOf("0.6.0-beta.1")).toBe("0.6.0-beta.1");
 });

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
+import { releaseOf } from "../version.ts";
 import { GITHUB_BLACK, GITHUB_WHITE } from "./brands.ts";
 import { CockpitDemo } from "./CockpitDemo.tsx";
 import { Cost } from "./Cost.tsx";
@@ -210,7 +211,9 @@ export function Landing({ version }: { version: string }) {
       </main>
 
       <footer className="band">
-        <p>Version {version}</p>
+        <p>
+          Version <span title={version}>{releaseOf(version)}</span>
+        </p>
         <p>
           Product names belong to their owners. Loadbeam is not affiliated with
           any vendor it simulates.
