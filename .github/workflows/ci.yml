@@ -45,6 +45,9 @@ jobs:
           printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose
 
       - run: pnpm check
+      - run: pnpm build:cli
+      - name: Run the CLI as a user would
+        run: node cli/dist/loadbeam.mjs --summary "$GITHUB_STEP_SUMMARY" -- tests/fixtures/stack.yaml
       - run: pnpm audit --prod
       - run: pnpm build
       - run: pnpm size
@@ -146,6 +149,55 @@ jobs:
       - run: pnpm exec semantic-release
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  # Publishes the command line to npm when a release was just made. Needs the
+  # repository variable NPM_PUBLISH_ENABLED set to "true", and the loadbeam
+  # package on npmjs.com set to trust this workflow (trusted publishing).
+  publish:
+    name: Publish CLI
+    needs: [release]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.NPM_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find the release
+        id: release
+        run: |
+          if tag="$(git describe --exact-match --tags --match 'v*' 2>/dev/null)"; then
+            echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.release.outputs.version
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: steps.release.outputs.version
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+      - if: steps.release.outputs.version
+        run: pnpm install --frozen-lockfile
+      - if: steps.release.outputs.version
+        run: pnpm build:cli
+        env:
+          LOADBEAM_VERSION: ${{ steps.release.outputs.version }}
+      - if: steps.release.outputs.version
+        working-directory: cli
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          cp ../LICENSE .
+          npm version "$VERSION" --no-git-tag-version
+          npm publish --provenance --access public
 
   # Needs the repository variable DEPLOY_ENABLED set to "true", and the two
   # Cloudflare secrets stored in the "production" environment.
