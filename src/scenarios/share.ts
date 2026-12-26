@@ -481,8 +481,24 @@ const opened = object<Opened>({
   counts: since(counts, ONE),
 });
 
+/**
+ * The shape of a stack file. A changed shape gets a new version, and an older
+ * one keeps being read, so people update their files rather than export again.
+ */
+export const API_VERSION = "loadbeam/v1";
+
+const apiVersion: Reader<typeof API_VERSION> = (value, name) => {
+  if (value === API_VERSION) return API_VERSION;
+  const newer = typeof value === "string" && /^loadbeam\/v\d+$/.test(value);
+  return fail(
+    name,
+    newer ? `${API_VERSION}. ${value} needs a newer loadbeam` : API_VERSION,
+  );
+};
+
 /** One stack to test against the goal, as a stack file holds it. */
 export interface StackFile {
+  apiVersion: typeof API_VERSION;
   /** The engine that wrote the file. Another one may give other results. */
   engine: number;
   stack: Setup;
@@ -505,6 +521,7 @@ const failureList: Reader<string[]> = (value, name) => {
 /** A stack file's contents, checked as strictly as a link's. */
 export const readStackFile = (value: unknown): StackFile =>
   object<StackFile>({
+    apiVersion,
     engine: number(1, 1_000_000),
     stack: setup,
     load,

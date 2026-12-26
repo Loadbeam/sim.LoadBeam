@@ -2,6 +2,10 @@
 # Made by sim.loadbeam.io 0.7.0 on 2026-12-26, engine 5.
 # Change any value and run it again. Every value is checked, as a share link is.
 
+# The shape of this file. Later releases keep reading it.
+apiVersion: loadbeam/v1
+# The simulator these results were checked on. If a later one warns that
+# results may differ, check them, then change this number.
 engine: 5
 # The stack to test. Each setting says what it is and what it may be.
 stack:

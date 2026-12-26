@@ -1,7 +1,12 @@
 import { Document, isMap, isScalar, parseDocument } from "yaml";
 import { ENGINE_VERSION } from "../engine/version.ts";
 import type { Setup } from "../scenarios/setup.ts";
-import { BadLink, readStackFile, type StackFile } from "../scenarios/share.ts";
+import {
+  API_VERSION,
+  BadLink,
+  readStackFile,
+  type StackFile,
+} from "../scenarios/share.ts";
 import { field, rangeOf } from "../ui/app/fields.ts";
 
 /** A stack file that will not be run. The message names the file and field. */
@@ -72,11 +77,11 @@ function explain(key: keyof Setup, stack: Setup): string {
 
 /** One stack, the goal and the failures, as a file people edit and CI runs. */
 export function writeStacks(
-  file: Omit<StackFile, "engine">,
+  file: Omit<StackFile, "apiVersion" | "engine">,
   made: { version: string; day: string },
 ): string {
   const document = new Document(
-    { engine: ENGINE_VERSION, ...file },
+    { apiVersion: API_VERSION, engine: ENGINE_VERSION, ...file },
     { version: "1.2" },
   );
   document.commentBefore = [
@@ -85,6 +90,9 @@ export function writeStacks(
     " Change any value and run it again. Every value is checked, as a share link is.",
   ].join("\n");
   const before: Record<string, string> = {
+    apiVersion: " The shape of this file. Later releases keep reading it.",
+    engine:
+      " The simulator these results were checked on. If a later one warns that\n results may differ, check them, then change this number.",
     stack:
       " The stack to test. Each setting says what it is and what it may be.",
     load: " The traffic: requests a second on a normal day, and where they come from.",

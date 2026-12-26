@@ -92,7 +92,7 @@ export function cli(args: readonly string[], io: Io): number {
   }
   if (stack.engine !== ENGINE_VERSION) {
     io.err(
-      `${file} was made with engine ${stack.engine}. This is engine ${ENGINE_VERSION}, so results may differ from when it was made.\n`,
+      `${file} was checked on engine ${stack.engine}. This is engine ${ENGINE_VERSION}, so results may differ. When they look right, set engine: ${ENGINE_VERSION} in ${file}.\n`,
     );
   }
 

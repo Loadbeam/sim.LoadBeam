@@ -50,6 +50,7 @@ test("a stack file holds one stack, and reads back exactly", () => {
   expect(file).toMatch(/^# Loadbeam stack\. Run it with: npx loadbeam/);
   expect(readStacks(file, "stack.yaml")).toEqual({
     ...contents,
+    apiVersion: "loadbeam/v1",
     engine: ENGINE_VERSION,
   });
 });
@@ -161,9 +162,24 @@ test("a file from another engine runs, with a warning", () => {
   for (const engine of [1, ENGINE_VERSION + 1]) {
     const other = quick.replace(/^engine: \d+$/m, `engine: ${engine}`);
     const { err } = run(["stack.yaml"], { "stack.yaml": other });
-    expect(err).toMatch(`made with engine ${engine}. This is engine`);
+    expect(err).toMatch(
+      `checked on engine ${engine}. This is engine ${ENGINE_VERSION}, so results may differ. When they look right, set engine: ${ENGINE_VERSION} in stack.yaml.`,
+    );
   }
 }, 60_000);
+
+test("a file names the shape it has, and a later shape asks for a newer loadbeam", () => {
+  expect(file).toMatch(/^apiVersion: loadbeam\/v1\n/m);
+  expect(refused(file.replace(/^apiVersion: .*$/m, "")).err).toMatch(
+    "stack.yaml is not valid: apiVersion must be loadbeam/v1.",
+  );
+  expect(
+    refused(file.replace(/^apiVersion: .*$/m, "apiVersion: loadbeam/v2")).err,
+  ).toMatch("loadbeam/v2 needs a newer loadbeam.");
+  expect(
+    refused(file.replace(/^apiVersion: .*$/m, "apiVersion: x loadbeam/v2")).err,
+  ).toMatch("apiVersion must be loadbeam/v1.\n");
+});
 
 test("help, version and mistakes in the command", () => {
   expect(run(["--help"])).toMatchObject({ code: PASSED });

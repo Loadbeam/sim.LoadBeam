@@ -704,6 +704,29 @@ repeated key, an alias, a merge, a tag, an older YAML version, a file over
 what it must be. Custom cannot be run from a file. A file from another engine
 runs, with a warning that results may differ.
 
+**Changes to the file.** Files live in people's repositories, so an upgrade must
+never make them export again and lose their history. Like Kubernetes manifests,
+a file names its shape, `apiVersion: loadbeam/v1`, apart from `engine`, which
+says which simulator its results were checked on:
+
+- **A new engine** never refuses a file. The warning says the results may
+  differ and to set `engine` to the new number once they look right, a one-line
+  change. When an engine changes results, the warning also says what changed.
+- **A new setting** is optional in files: a file without it runs with the
+  default, and a warning names the setting and the value to add.
+- **A renamed or removed setting** gets a new `apiVersion`. The older one keeps
+  running, with a warning that names the new field and the release that will
+  stop reading the old one, at least three minor releases and six months later.
+  `loadbeam migrate` rewrites the file in place, keeping its values and
+  comments, so the change is an ordinary diff.
+- **Warnings never change the exit code.** They go to standard error, the job
+  summary, and `warnings` in `--json`.
+- **A later `apiVersion`** than the command knows stops the run and says it
+  needs a newer `loadbeam`.
+
+The engine changelog, defaults for new settings, warnings in `--json` and
+`migrate` are built with the first change that needs them.
+
 **Output.** By default it prints each failure's events as the Events log shows
 them, with each event's setting, then a sentence and a verdict for the stack.
 For machines it takes YAML in and gives JSON out:
