@@ -20,6 +20,18 @@
   font-weight: 600;
 }
 
+/* The command line is ours, so it keeps the ink. */
+.cockpit .actions .export-ci {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+}
 .cockpit .actions .terraform:disabled {
   opacity: 0.5;
 }
@@ -161,6 +173,32 @@
   stroke-width: 1.6;
 }
 
+.cockpit .export-ci svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+/* A command or a workflow step, with its copy button in the corner. */
+.export .snippet {
+  position: relative;
+  margin: 8px 0;
+}
+.export .snippet pre {
+  padding-right: 52px;
+}
+/* The command line is ours, so its copy buttons keep the ink, not Terraform's purple. */
+.cockpit .ci .copy {
+  border-color: var(--ink);
+}
+.cockpit .copy.icon {
+  top: 6px;
+  right: 6px;
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
 .export .checked {
   margin-left: auto;
   font-size: 0.875rem;

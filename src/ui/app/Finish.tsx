@@ -7,13 +7,14 @@ import { TERRAFORM_ON_DARK, TERRAFORM_ON_LIGHT } from "../landing/brands.ts";
 import type { ReportInput } from "../report/report.ts";
 import { readVersion } from "../version.ts";
 import { differences } from "./differences.ts";
+import { ExportCi } from "./ExportCi.tsx";
 import { ExportStack } from "./ExportStack.tsx";
 import { ReportView } from "./ReportView.tsx";
 import type { Results, Side } from "./use-results.ts";
 import { dollars } from "./words.ts";
 
 /** The summary, or the window one of its buttons opened in its place. */
-export type FinishView = "summary" | "export" | "report";
+export type FinishView = "summary" | "export" | "ci" | "report";
 
 interface Props {
   shared: Shared;
@@ -41,11 +42,16 @@ export function Finish({
   const [chosen, setChosen] = useState<FinishView>("summary");
   const view = sample ?? chosen;
   // Back from a window, keyboard focus returns to the button that opened it.
-  const opener = useRef<Record<"export" | "report", HTMLButtonElement | null>>({
+  const opener = useRef<
+    Record<"export" | "ci" | "report", HTMLButtonElement | null>
+  >({
     export: null,
+    ci: null,
     report: null,
   });
-  const [returning, setReturning] = useState<"export" | "report" | null>(null);
+  const [returning, setReturning] = useState<"export" | "ci" | "report" | null>(
+    null,
+  );
   useEffect(() => {
     if (view === "summary" && returning) {
       opener.current[returning]?.focus();
@@ -57,7 +63,7 @@ export function Finish({
     if (sample) dialog.current?.show();
     else dialog.current?.showModal();
   }, [sample]);
-  const back = (from: "export" | "report") => () => {
+  const back = (from: "export" | "ci" | "report") => () => {
     setChosen("summary");
     setReturning(from);
   };
@@ -100,6 +106,8 @@ export function Finish({
     >
       {view === "export" ? (
         <ExportStack shared={shared} onBack={back("export")} />
+      ) : view === "ci" ? (
+        <ExportCi shared={shared} onBack={back("ci")} />
       ) : view === "report" ? (
         <ReportView
           input={report.current as ReportInput}
@@ -194,6 +202,19 @@ export function Finish({
                 height={20}
               />
               Export stack
+            </button>
+            <button
+              ref={(button) => {
+                opener.current.ci = button;
+              }}
+              type="button"
+              className="export-ci"
+              onClick={() => setChosen("ci")}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1.5 2.5h13v11h-13z M4 6l2.5 2L4 10 M8 10h4" />
+              </svg>
+              Export for CI
             </button>
             <button
               type="button"
