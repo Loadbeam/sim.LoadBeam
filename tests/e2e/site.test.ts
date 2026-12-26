@@ -21,6 +21,20 @@ test("loads without errors, policy violations or third-party requests", async ({
   expect(problems).toEqual([]);
 });
 
+test("robots.txt points search engines at a sitemap of every page", async ({
+  request,
+}) => {
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("Sitemap: https://sim.loadbeam.io/sitemap.xml");
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.ok()).toBe(true);
+  const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(
+    (m) => new URL(m[1] ?? "").pathname,
+  );
+  expect(urls).toContain("/docs/interface/requirements/");
+  for (const path of urls) expect((await request.get(path)).status()).toBe(200);
+});
+
 test("the content security policy blocks outbound requests", async ({
   page,
 }) => {
