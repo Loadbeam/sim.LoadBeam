@@ -400,7 +400,9 @@ Three pages. The theme follows the system until the visitor uses the switch:
 
 - `/` introduces the project and invites collaborators. It may use motion to
   explain an idea, with a pause control. Its numbers are arithmetic on documented
-  settings, and it says plainly what is not built yet.
+  settings, and it says plainly what is not built yet. It links to GitHub
+  issues for corrections, GitHub Discussions for ideas, and Loadbeam on
+  LinkedIn and X.
 - `/docs/` is this specification, generated from `SPEC.md` at build time.
 - `/app` is the simulator, described below. It arrives in phase 3, and share links
   point to it.

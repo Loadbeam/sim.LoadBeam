@@ -2,7 +2,14 @@ import { useSyncExternalStore } from "react";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
 import { releaseOf } from "../version.ts";
-import { GITHUB_BLACK, GITHUB_WHITE } from "./brands.ts";
+import {
+  GITHUB_BLACK,
+  GITHUB_WHITE,
+  LINKEDIN_BLUE,
+  LINKEDIN_WHITE,
+  X_BLACK,
+  X_WHITE,
+} from "./brands.ts";
 import { CockpitDemo } from "./CockpitDemo.tsx";
 import { Cost } from "./Cost.tsx";
 import { HeroFlow } from "./HeroFlow.tsx";
@@ -15,6 +22,9 @@ const REPOSITORY = "https://github.com/Loadbeam/sim.LoadBeam";
 const DOCS = "/docs/";
 const SIMULATOR = "/app/";
 const ISSUES = `${REPOSITORY}/issues/new`;
+const DISCUSSIONS = "https://github.com/orgs/Loadbeam/discussions";
+const LINKEDIN_PAGE = "https://www.linkedin.com/company/loadbeam";
+const X_PAGE = "https://x.com/loadbeamio";
 const CERTIFICATE_SOURCE =
   "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-failover-determining-health-of-endpoints.html";
 
@@ -198,6 +208,9 @@ export function Landing({ version }: { version: string }) {
               <a className="solid" href={ISSUES}>
                 Open a GitHub issue
               </a>
+              <a className="outline" href={DISCUSSIONS}>
+                Suggest an idea
+              </a>
               <a className="outline" href={DOCS}>
                 Read the docs
               </a>
@@ -218,6 +231,48 @@ export function Landing({ version }: { version: string }) {
           Product names belong to their owners. Loadbeam is not affiliated with
           any vendor it simulates.
         </p>
+        <ul className="social">
+          <li>
+            <a href={LINKEDIN_PAGE} aria-label="Loadbeam on LinkedIn">
+              <img
+                className="mark-light"
+                src={LINKEDIN_BLUE}
+                alt=""
+                width={24}
+                height={20}
+                loading="lazy"
+              />
+              <img
+                className="mark-dark"
+                src={LINKEDIN_WHITE}
+                alt=""
+                width={22}
+                height={20}
+                loading="lazy"
+              />
+            </a>
+          </li>
+          <li>
+            <a href={X_PAGE} aria-label="Loadbeam on X">
+              <img
+                className="mark-light"
+                src={X_BLACK}
+                alt=""
+                width={20}
+                height={20}
+                loading="lazy"
+              />
+              <img
+                className="mark-dark"
+                src={X_WHITE}
+                alt=""
+                width={20}
+                height={20}
+                loading="lazy"
+              />
+            </a>
+          </li>
+        </ul>
       </footer>
       <nav className="up-rail" aria-label="Back to the top">
         <a className="up" href="#top">

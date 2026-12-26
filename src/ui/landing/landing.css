@@ -1015,6 +1015,28 @@ footer.band {
   font-size: 1rem;
 }
 
+footer .social {
+  display: flex;
+  gap: 0.25rem;
+  /* The marks line up with the text, not their larger targets. */
+  margin: 0 -11px;
+  padding: 0;
+  list-style: none;
+}
+
+/* A 44px target around a small mark. */
+footer .social a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+/* Each mark keeps its own proportions inside the box it is given. */
+footer .social img {
+  object-fit: contain;
+}
+
 /* Room for the button that leads back up. */
 @media (max-width: 1200px) {
   footer.band {
