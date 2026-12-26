@@ -409,7 +409,9 @@ export function buildReport(input: ReportInput): string {
       id === OWN && own
         ? `<p>${escapeHtml(sequence(own, stacks))}.</p>`
         : capped && `<p>${escapeHtml(capped)}</p>`;
-    return `<h3>${nameFor(id)}</h3>${how}${cells}`;
+    // The name and its note share a cell, so every failure fills exactly one
+    // row of three: the failure, Current and Proposed.
+    return `<div class="what"><h3>${nameFor(id)}</h3>${how}</div>${cells}`;
   };
 
   const seen = REASONS.filter((reason) =>

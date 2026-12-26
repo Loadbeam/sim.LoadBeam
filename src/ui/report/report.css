@@ -184,6 +184,9 @@ body:has(#still:checked) .dot {
   margin: 0;
   font-size: 1.45rem;
 }
+.tests .what p {
+  margin: 10px 0 0;
+}
 .tests .lane .plot {
   height: 34px;
 }
@@ -290,7 +293,7 @@ tfoot td {
     border: 0;
     padding: 0 0 16px;
   }
-  .tests h3 {
+  .tests .what {
     border-top: 2px solid;
     padding: 16px 0 10px;
   }

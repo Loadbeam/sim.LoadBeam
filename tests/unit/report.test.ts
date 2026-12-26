@@ -241,3 +241,21 @@ test("a count larger than a stack is explained under its failure", () => {
   expect(page).toContain("<h3>Lose 3 regions</h3>");
   expect(page).toMatch(/Current has 1 region: it loses it, a full outage\./);
 });
+
+test("a failure's note stays in its row, so every row is the failure, Current and Proposed", () => {
+  const { input } = make("first");
+  const counts = { target: 1, slow: 10, zone: 1, region: 3 };
+  const page = buildReport({
+    ...input,
+    shared: { ...input.shared, counts },
+  });
+  const tests = page.slice(page.indexOf('<div class="tests">'));
+  // The name and any note close their own cell before Current's cell opens.
+  const rows = tests.match(
+    /<div class="what"><h3>[^<]*<\/h3>(?:<p>[^<]*<\/p>)?<\/div><div class="(?:bad)?"><span class="who">Current<\/span>/g,
+  );
+  expect(rows).toHaveLength(FAILURES.length);
+  expect(tests).toMatch(
+    /<p>Current has \d+ targets?: [^<]*slow[^<]*<\/p><\/div>/,
+  );
+});
