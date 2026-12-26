@@ -159,6 +159,34 @@ test("follows the system theme until the visitor chooses", async ({ page }) => {
   await expect(body).toHaveCSS("background-color", dark);
 });
 
+test("the landing page links to ideas and to Loadbeam on LinkedIn and X", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Suggest an idea" }),
+  ).toHaveAttribute("href", "https://github.com/orgs/Loadbeam/discussions");
+  const footer = page.locator("footer");
+  await expect(
+    footer.getByRole("link", { name: "Loadbeam on LinkedIn" }),
+  ).toHaveAttribute("href", "https://www.linkedin.com/company/loadbeam");
+  await expect(
+    footer.getByRole("link", { name: "Loadbeam on X" }),
+  ).toHaveAttribute("href", "https://x.com/loadbeamio");
+  // Each theme shows one mark per link, and it loads.
+  await footer.scrollIntoViewIfNeeded();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const shown = footer.locator(".social img:visible");
+    await expect(shown).toHaveCount(2);
+    for (const img of await shown.all()) {
+      await expect
+        .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+  }
+});
+
 test("every docs page opens, with no errors and no broken links in it", async ({
   page,
 }) => {
