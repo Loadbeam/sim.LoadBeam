@@ -273,6 +273,22 @@ export function renderSpec(markdown, template) {
   );
 }
 
+/**
+ * A sitemap of the landing page, the simulator and every docs page, so search
+ * engines find the docs without having to follow the tree.
+ * @param {string[]} docs Addresses of the docs pages, such as /docs/engine/.
+ */
+export function sitemap(docs) {
+  const urls = ["/", "/app/", ...docs]
+    .map((path) => `  <url><loc>https://sim.loadbeam.io${path}</loc></url>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>
+`;
+}
+
 /** @returns {import("vite").Plugin} */
 export function specPage() {
   const TEMPLATE = "docs/index.html";
@@ -309,6 +325,11 @@ export function specPage() {
           readFileSync("SPEC.md", "utf8"),
           String(asset.source),
         );
+        this.emitFile({
+          type: "asset",
+          fileName: "sitemap.xml",
+          source: sitemap([...pages.keys()]),
+        });
         for (const [path, html] of pages) {
           if (path === "/docs/") {
             asset.source = html;

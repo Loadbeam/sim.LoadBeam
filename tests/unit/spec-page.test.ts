@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { renderSpec, splitSpec } from "../../scripts/spec-page.mjs";
+import { renderSpec, sitemap, splitSpec } from "../../scripts/spec-page.mjs";
 
 const TEMPLATE =
   "<title>{{spec:title}}</title><nav>{{spec:tree}}</nav><h1>{{spec:heading}}</h1>{{spec:body}}<aside>{{spec:onpage}}</aside>{{spec:pager}}";
@@ -110,5 +110,20 @@ test("the real specification makes pages with unique addresses and ids", () => {
   ).values()) {
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
     expect(new Set(ids).size).toBe(ids.length);
+  }
+});
+
+test("the sitemap lists the landing page, the simulator and every docs page", () => {
+  const pages = renderSpec(readFileSync("SPEC.md", "utf8"), "{{spec:url}}");
+  const xml = sitemap([...pages.keys()]);
+  const listed = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  expect(listed).toEqual([
+    "https://sim.loadbeam.io/",
+    "https://sim.loadbeam.io/app/",
+    ...[...pages.keys()].map((path) => `https://sim.loadbeam.io${path}`),
+  ]);
+  // Each address is also the canonical address its page declares.
+  for (const [path, html] of pages) {
+    expect(html).toBe(`https://sim.loadbeam.io${path}`);
   }
 });
