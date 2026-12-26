@@ -651,6 +651,37 @@ page. The run is the same for every address, which is never shown. A key or a
 click skips to the end; with reduced motion the whole run shows at once. Without
 JavaScript the ending shows alone. Search engines are asked not to index it.
 
+### 5.4 Requirements
+
+Loadbeam runs in the visitor's browser, so the browser and the device are all it
+needs. No account, plug-in or install, and nothing after the page loads.
+
+| | Minimum |
+|---|---|
+| Browser | Chrome or Edge 123, Firefox 125, or Safari 17.5 |
+| Operating system | Windows 10, macOS 12 Monterey, iOS or iPadOS 17.5, Android 10, or a 64-bit Linux that runs one of those browsers |
+| Memory | 4 GB in the device |
+| Processor | Any dual-core laptop or desktop, or a recent phone |
+| Screen | 360 px wide |
+| JavaScript | On |
+
+**Why these browsers.** The theme's colours use CSS `light-dark()` and the help
+uses the `popover` attribute. Every major browser has had both since Safari 17.5
+in May 2024. The operating systems are the oldest those browsers run on, from
+Google's Chrome system requirements and Apple's Safari 17.5 release notes.
+
+**Capacity.** The largest scenario the engine accepts is the one in section 4.5:
+4 regions, 60 targets, 20 client groups and 20 simulated minutes. One change
+reruns up to 12 simulations. At that size the 12 take about 4.2 s on one
+2.3 GHz server core, about 350 ms each, and the simulator splits them across
+workers. A small stack takes a fraction of that. The interface accepts up to 10,000 targets by simulating them
+as 60 groups (section 4.5), so a larger fleet takes no longer. The simulator's
+tab uses about 200 MB of memory, of which the engine needs under 20 MB.
+
+These figures are measured, not promised. The processor line is a guide: below
+it, Loadbeam still works and the largest scenarios take longer. It has not been
+measured on a low-end phone.
+
 ## 6. Acceptance tests
 
 Defaults apply unless stated. These run in CI.
@@ -829,3 +860,5 @@ the console default).
 - Load balancer pricing: https://aws.amazon.com/elasticloadbalancing/pricing/
 - Global Accelerator pricing: https://aws.amazon.com/global-accelerator/pricing/
 - Route 53 pricing: https://aws.amazon.com/route53/pricing/
+- Chrome system requirements: https://support.google.com/chrome/a/answer/7100626
+- Safari 17.5 release notes: https://developer.apple.com/documentation/safari-release-notes/safari-17_5-release-notes
