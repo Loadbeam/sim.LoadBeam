@@ -627,7 +627,9 @@ Examples fill in both stacks and select a failure. Each one teaches one thing.
 
 Both stacks, customers, goal, the failures tested with their counts and the one on screen live in the URL fragment as `#v1.<payload>`, so it is never sent
 to the server. Links are untrusted input: maximum 8 KB, room for a split across every country, parsed against a strict
-schema, range-checked, unknown fields rejected, never rendered as HTML. An
+schema, range-checked, unknown fields rejected, never rendered as HTML. The
+engine checks every scenario again before it runs, so no value from a link
+becomes an object key, and a test proves `__proto__` and its kind are refused. An
 invalid link shows what is wrong and loads the default scenario. A link from
 before countries opens with each old place mapped to the nearest country, and
 says that its results may differ. A link from before counts, when "Most targets
@@ -701,10 +703,13 @@ tests/          acceptance tests, numbered as in section 6
 scripts, styles, images, worker and frames allowed, and `connect-src 'none'`. No
 inline scripts. The one exception is the blank page the report shows in, which
 allows inline styles and embedded fonts, no scripts, and only our own pages may
-frame it. Dependencies and GitHub Actions are pinned. Secret scanning runs in CI,
-and so does a security workflow: CodeQL on the TypeScript and the workflows,
-zizmor on the workflows, and a dependency review that fails a pull request
-adding a moderate or worse vulnerability.
+frame it. Dependencies and GitHub Actions are pinned. CI runs gitleaks, pinned by
+version and checksum, over the whole history, and a security workflow: CodeQL on
+the TypeScript and the workflows, zizmor on the workflows, and a dependency
+review that fails a pull request adding a moderate or worse vulnerability.
+CodeQL leaves out `prototype/`, which never ships. A pull request with a new
+CodeQL alert of medium or worse does not merge. An alert is fixed, or dismissed
+with a reason that names the check or test showing it cannot happen.
 
 **Budgets, enforced in CI:** under 150 KB of gzipped JavaScript to open any page,
 Lighthouse performance 95+, the speeds in section 4.4, and no main-thread task
