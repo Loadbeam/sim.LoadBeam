@@ -1,0 +1,31 @@
+{
+  "name": "loadbeam",
+  "version": "0.0.0",
+  "description": "Run Loadbeam's outage simulator from the command line: break two cloud stacks with the same failure and see which meets your recovery goal.",
+  "license": "FSL-1.1-ALv2",
+  "homepage": "https://sim.loadbeam.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Loadbeam/sim.LoadBeam.git"
+  },
+  "bugs": "https://github.com/Loadbeam/sim.LoadBeam/issues",
+  "keywords": [
+    "outage",
+    "simulator",
+    "resilience",
+    "failover",
+    "sre",
+    "aws"
+  ],
+  "type": "module",
+  "bin": {
+    "loadbeam": "dist/loadbeam.mjs"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  }
+}

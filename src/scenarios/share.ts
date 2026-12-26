@@ -78,8 +78,9 @@ const packed = ({ side, region, zone, target, deed, at }: Hit) => [
   at,
 ];
 
-export function encodeLink(shared: Shared): string {
-  const text = JSON.stringify({
+/** What a link holds, before it is encoded. A stacks.yaml holds the same. */
+export function sharedValue(shared: Shared): object {
+  return {
     engine: ENGINE_VERSION,
     ...shared,
     own: shared.own
@@ -95,7 +96,11 @@ export function encodeLink(shared: Shared): string {
           ]),
         }
       : undefined,
-  });
+  };
+}
+
+export function encodeLink(shared: Shared): string {
+  const text = JSON.stringify(sharedValue(shared));
   const base64 = btoa(text);
   return (
     PREFIX +
@@ -136,13 +141,15 @@ const object =
     const given = new Map(Object.entries(value));
     const read: Partial<T> = {};
     for (const key of Object.keys(fields) as (keyof T & string)[]) {
-      read[key] = fields[key](given.get(key), `${name}.${key}`);
+      read[key] = fields[key](given.get(key), name ? `${name}.${key}` : key);
       given.delete(key);
     }
     const [extra] = given.keys();
     if (extra !== undefined) {
       throw new BadLink(
-        `This link is not valid: it has an unknown field in ${name}.`,
+        name
+          ? `This link is not valid: it has an unknown field in ${name}.`
+          : `This link is not valid: it has an unknown field, ${extra}.`,
       );
     }
     return read as T;
@@ -450,29 +457,61 @@ const tests: Reader<string[]> = (value, name) => {
     : fail(name, "a list of failures");
 };
 
+const goal = object<Goal>({
+  recovery: number(1, 270),
+  availability: one(0.99, 0.999, 0.9995, 0.9999),
+});
+const counts = object<Counts>({
+  target: number(1, MOST_COUNT),
+  slow: number(1, MOST_COUNT),
+  zone: number(1, MOST_COUNT),
+  region: number(1, MOST_COUNT),
+});
+
 const opened = object<Opened>({
   engine: number(1, 1_000_000),
   today: setup,
   proposed: setup,
   load,
-  goal: object<Goal>({
-    recovery: number(1, 270),
-    availability: one(0.99, 0.999, 0.9995, 0.9999),
-  }),
+  goal,
   own,
   failure: one(...IDS, OWN),
   tests,
   // Links from before the counts broke one of each.
-  counts: since(
-    object<Counts>({
-      target: number(1, MOST_COUNT),
-      slow: number(1, MOST_COUNT),
-      zone: number(1, MOST_COUNT),
-      region: number(1, MOST_COUNT),
-    }),
-    ONE,
-  ),
+  counts: since(counts, ONE),
 });
+
+/** One stack to test against the goal, as a stack file holds it. */
+export interface StackFile {
+  /** The engine that wrote the file. Another one may give other results. */
+  engine: number;
+  stack: Setup;
+  load: Load;
+  goal: Goal;
+  /** The failures to test, in the order they play. Never Custom. */
+  failures: string[];
+  counts: Counts;
+}
+
+const failureList: Reader<string[]> = (value, name) => {
+  const given = Array.isArray(value) ? value : [];
+  const read = IDS.filter((id) => given.includes(id));
+  // Every one known, none twice, and in the order they play.
+  return read.length > 0 && JSON.stringify(read) === JSON.stringify(value)
+    ? read
+    : fail(name, `a list of failures from ${IDS.join(", ")}, in that order`);
+};
+
+/** A stack file's contents, checked as strictly as a link's. */
+export const readStackFile = (value: unknown): StackFile =>
+  object<StackFile>({
+    engine: number(1, 1_000_000),
+    stack: setup,
+    load,
+    goal,
+    failures: failureList,
+    counts,
+  })(value, "");
 
 /**
  * Links once chose the region "Lose a region" took down. The choice went, as
@@ -550,9 +589,17 @@ export function decodeLink(hash: string): Opened | null {
   } catch {
     throw new BadLink("This link is damaged. Part of it may be missing.");
   }
+  return readShared(value);
+}
+
+/**
+ * A link's contents, or a stacks.yaml's, checked as strictly as each other.
+ * Names in messages start from root: "the link" for a link, none for a file.
+ */
+export function readShared(value: unknown, root = "the link"): Opened {
   const chosen = fromLost(value);
   const most = fromMost(value);
-  const read = opened(value, "the link");
+  const read = opened(value, root);
   if (most.found) {
     // Most targets fail took 60% of each stack's main region. One count for
     // both can only match Current's, so the link counts as older.

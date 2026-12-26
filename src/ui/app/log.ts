@@ -1,6 +1,6 @@
 import type { Result, Stack } from "../../engine/types.ts";
 import { OWN, type Own, ownOf } from "../../scenarios/own.ts";
-import { SIDES, type Side } from "./use-results.ts";
+import { SIDES, type Side } from "./sides.ts";
 import { stories } from "./words.ts";
 
 /** One line of the run's log. */
