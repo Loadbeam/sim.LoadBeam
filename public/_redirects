@@ -1,0 +1,3 @@
+# Permanent moves, applied by Cloudflare. The command line became section 6.
+/docs/interface/command-line/ /docs/command-line/ 301
+/docs/interface/command-line /docs/command-line/ 301

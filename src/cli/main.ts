@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { styleText } from "node:util";
 import { cli } from "./cli.ts";
 import type { Paint } from "./run.ts";
@@ -18,10 +18,18 @@ const paint: Paint = {
   strong: style("bold"),
 };
 
+// A reader that stops early, such as `| head`, closes the pipe. The result is
+// already decided, and exit 1 must only ever mean a missed goal.
+process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code !== "EPIPE") process.exitCode = 2;
+});
+
 try {
   process.exitCode = cli(process.argv.slice(2), {
     read: (path) => readFileSync(path, "utf8"),
     append: (path, text) => appendFileSync(path, text),
+    write: (path, text) => writeFileSync(path, text),
+    now: () => new Date(),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
     paint,

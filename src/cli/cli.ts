@@ -1,9 +1,11 @@
+import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { ENGINE_VERSION } from "../engine/version.ts";
 import {
   type Paint,
   PLAIN,
   passed,
+  reportOf,
   runStacks,
   type Tested,
   toJson,
@@ -23,6 +25,9 @@ export const UNUSABLE = 2;
 export interface Io {
   read(path: string): string;
   append(path: string, text: string): void;
+  write(path: string, text: string): void;
+  /** The day the report says it was made. */
+  now(): Date;
   out(text: string): void;
   err(text: string): void;
   paint: Paint;
@@ -35,6 +40,7 @@ Runs the stack in the file through every failure it lists, with the same
 engine as sim.loadbeam.io, and prints what happened against the goal.
 
 Options:
+  --report <file>     Also write the report, one HTML page that works offline
   --json              Print the results as JSON, for scripts and agents
   --summary <file>    Also append a Markdown table, such as $GITHUB_STEP_SUMMARY
   --no-color          Print without colours (also when NO_COLOR is set)
@@ -69,6 +75,10 @@ export function cli(args: readonly string[], io: Io): number {
   const [file, extra] = positionals;
   if (file === undefined || extra !== undefined) {
     io.err(`Give one stack file to run.\n\n${HELP}`);
+    return UNUSABLE;
+  }
+  if (values.report !== undefined && resolve(values.report) === resolve(file)) {
+    io.err(`The report would replace ${file}. Give the report another name.\n`);
     return UNUSABLE;
   }
 
@@ -114,6 +124,27 @@ export function cli(args: readonly string[], io: Io): number {
     );
     return UNUSABLE;
   }
+  if (values.report !== undefined) {
+    let page: string;
+    try {
+      page = reportOf(stack, tested, {
+        name: basename(file),
+        date: io.now(),
+        version: io.version,
+      });
+    } catch (error) {
+      io.err(
+        `The run stopped: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      return UNUSABLE;
+    }
+    try {
+      io.write(values.report, page);
+    } catch {
+      io.err(`Cannot write the report to ${values.report}.\n`);
+      return UNUSABLE;
+    }
+  }
   return passed(tested) ? PASSED : MISSED;
 }
 
@@ -125,6 +156,7 @@ function parse(args: readonly string[]) {
     options: {
       json: { type: "boolean" },
       summary: { type: "string" },
+      report: { type: "string" },
       "no-color": { type: "boolean" },
       version: { type: "boolean" },
       help: { type: "boolean", short: "h" },

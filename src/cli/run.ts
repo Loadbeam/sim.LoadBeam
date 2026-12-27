@@ -1,9 +1,10 @@
+import { bill } from "../cost/bill.ts";
 import type { Verdict } from "../engine/goal.ts";
 import { SAMPLE_LIMIT, simulate } from "../engine/simulate.ts";
 import { REASONS, type Result } from "../engine/types.ts";
 import { ENGINE_VERSION } from "../engine/version.ts";
 import { failuresFor, labelOf } from "../scenarios/own.ts";
-import { buildScenario, buildStack } from "../scenarios/setup.ts";
+import { buildScenario, buildStack, buildUsage } from "../scenarios/setup.ts";
 import type { StackFile } from "../scenarios/share.ts";
 import { judge } from "../ui/app/judge.ts";
 import { type Line, logOf } from "../ui/app/log.ts";
@@ -13,6 +14,8 @@ import {
   outcome,
   REASON_NAMES,
 } from "../ui/app/words.ts";
+import { buildStackReport } from "../ui/report/stack-report.ts";
+import { AWS_PRICES } from "../vendors/aws-prices.ts";
 
 /** One failure, run on the file's stack, and what it means against the goal. */
 export interface Tested {
@@ -178,4 +181,24 @@ export function toMarkdown(file: StackFile, tested: readonly Tested[]): string {
     ...rows,
     "",
   ].join("\n");
+}
+
+/** The report for the file: one page, with the bill the simulator would show. */
+export function reportOf(
+  file: StackFile,
+  tested: readonly Tested[],
+  made: { name: string; date: Date; version: string },
+): string {
+  const { stack, load } = file;
+  return buildStackReport({
+    file,
+    tests: tested,
+    bill: bill(
+      buildStack(stack),
+      stack.instanceType,
+      buildUsage(load),
+      AWS_PRICES,
+    ),
+    ...made,
+  });
 }

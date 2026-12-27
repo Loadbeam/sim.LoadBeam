@@ -6,6 +6,7 @@ Test a cloud stack against an outage before you build it.
 outage simulator for cloud infrastructure. You give it a stack, a recovery goal
 and the failures to test. It breaks the stack with each one, using the same
 engine as the website, and tells you whether the stack meets the goal and why.
+The full guide is at [sim.loadbeam.io/docs/command-line](https://sim.loadbeam.io/docs/command-line/).
 
 - **Runs on your machine or CI runner.** It makes no network requests and sends
   nothing anywhere. No account, no API key.
@@ -43,7 +44,7 @@ Meets the goal in both failures tested.
 - [JSON output](#json-output)
 - [GitHub Actions](#github-actions)
 - [Other CI systems](#other-ci-systems)
-- [AI agents](#ai-agents)
+- [Coding agents](#coding-agents)
 - [Upgrades](#upgrades)
 - [When a file is refused](#when-a-file-is-refused)
 - [Licence](#licence)
@@ -57,7 +58,7 @@ YAML parser inside, and no dependencies.
 To keep a fixed version in a project instead:
 
 ```sh
-npm install --save-dev loadbeam@0.7.0
+npm install --save-dev loadbeam@0.8.0
 npx loadbeam stack.yaml
 ```
 
@@ -123,12 +124,14 @@ Change a value, run the file again, and see what it changes. For example, try
 
 ```sh
 npx loadbeam stack.yaml                       # the events log and a verdict
+npx loadbeam stack.yaml --report report.html  # also write the HTML report
 npx loadbeam stack.yaml --json                # every result as JSON
 npx loadbeam stack.yaml --summary report.md   # also append a Markdown table
 ```
 
 | Option | What it does |
 |---|---|
+| `--report <file>` | Also writes the report: one HTML page with the verdict, the SLO for each failure, what the stack did and the setting behind it, the traffic, the configuration and the cost. It works offline and prints |
 | `--json` | Prints the results as JSON instead of text |
 | `--summary <file>` | Also appends a Markdown table of results to the file, such as `$GITHUB_STEP_SUMMARY` |
 | `--no-color` | Prints without colours. Colour is also off when output isn't a terminal, or when `NO_COLOR` is set |
@@ -157,7 +160,7 @@ so the JSON is always clean to parse.
 
 ```json
 {
-  "loadbeam": "0.7.0",
+  "loadbeam": "0.8.0",
   "engine": 5,
   "goal": { "recoverySeconds": 60, "availability": 0.999 },
   "passed": true,
@@ -204,7 +207,8 @@ npx loadbeam stack.yaml --json | jq -r '.failures[] | select(.met | not) | .name
 
 This repository is also an action. It sets up Node.js, runs the `loadbeam`
 published with that release, fails the step when the goal is missed, and adds
-a table of results to the job summary.
+a table of results to the job summary. With `report: true`, it also keeps the
+HTML report as the run's `loadbeam-report` artifact.
 
 ```yaml
 name: Resilience
@@ -220,25 +224,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: Loadbeam/sim.LoadBeam@v0.7.0
+      - uses: Loadbeam/sim.LoadBeam@v0.8.0
         with:
           stack: stack.yaml
+          report: true
 ```
 
 | Input | Required | Meaning |
 |---|---|---|
 | `stack` | Yes | The path to the stack file |
-| `version` | Only when pinned to a commit | The `loadbeam` version to run, such as `0.7.0` |
+| `report` | No | `true` uploads the HTML report as the run's `loadbeam-report` artifact, even when the goal is missed |
+| `report-name` | No | The artifact's name, `loadbeam-report` by default. Each run of the action in a workflow run needs its own, such as one per matrix job |
+| `version` | Only when pinned to a commit | The `loadbeam` version to run, such as `0.8.0` |
 
 Pinned to a release tag, the action always runs the same engine, so a passing
 pull request can't start failing because the simulator changed. To pin to a
 commit SHA instead, which is safer against a moved tag, also give `version`:
 
 ```yaml
-- uses: Loadbeam/sim.LoadBeam@<commit-sha> # v0.7.0
+- uses: Loadbeam/sim.LoadBeam@<commit-sha> # v0.8.0
   with:
     stack: stack.yaml
-    version: 0.7.0
+    version: 0.8.0
 ```
 
 Dependabot can keep it up to date. Each upgrade arrives as its own pull request,
@@ -254,20 +261,21 @@ under you:
 loadbeam:
   image: node:24
   script:
-    - npx --yes loadbeam@0.7.0 stack.yaml
+    - npx --yes loadbeam@0.8.0 stack.yaml
 ```
 
 ```sh
 # Anywhere else
-npx --yes loadbeam@0.7.0 stack.yaml
+npx --yes loadbeam@0.8.0 stack.yaml
 ```
 
 The job fails on exit code `1` or `2`, like any other check.
 
-## AI agents
+## Coding agents
 
-An agent can use `loadbeam` the way an engineer does: change a setting, run the
-file, read the result, repeat.
+Agents that can run commands, such as Claude Code or GitHub Copilot's agent,
+use `loadbeam` as it is, the way an engineer does: change a setting, run the
+file, read the result, repeat. A server for agents without a shell is planned.
 
 - Run with `--json` and read `passed`, then each failure's `met`, `outcome` and
   `events`.
