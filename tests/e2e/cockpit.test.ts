@@ -422,6 +422,39 @@ test("a link from another engine version opens with a warning", async ({
   await expect(page.locator(".finding")).toContainText("Proposed recovers");
 });
 
+test("a command line report's link opens on Proposed and its events", async ({
+  page,
+}) => {
+  const dialog = await finish(page);
+  const link = await dialog.getByLabel("Link to this run").inputValue();
+  const [address = "", payload = ""] = link.split("#v1.");
+  const content = JSON.parse(Buffer.from(payload, "base64url").toString());
+  // The report's link holds the file's one stack as both.
+  const one = { ...content, today: content.proposed };
+  const hash = Buffer.from(JSON.stringify(one)).toString("base64url");
+  await page.goto("about:blank");
+  await page.goto(`${address}?view=proposed#v1.${hash}`);
+  await expect(page.locator("[data-large]")).toHaveAttribute(
+    "data-large",
+    "proposed",
+  );
+  await expect(page.getByRole("tab", { name: "Events" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByRole("button", { name: "Proposed", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  // Without it, a link opens as it always has.
+  await page.goto("about:blank");
+  await page.goto(`${address}?view=other#v1.${hash}`);
+  await expect(page.getByRole("tab", { name: "Status" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.locator("[data-large]")).toHaveCount(0);
+});
+
 test("Finish still works after many changes", async ({ page }) => {
   test.setTimeout(120_000);
   await run(page);

@@ -94,6 +94,14 @@ const grouped = ({ represents }: Stack) => {
   return `, drawn in groups of ${size === represents ? "" : "about "}${size}`;
 };
 
+/**
+ * A command line report's link holds one stack as both, so it asks to show
+ * Proposed alone. The address is untrusted: only this exact value counts.
+ */
+const proposedView = () =>
+  new URLSearchParams(window.location.search).get("view") === "proposed" &&
+  window.location.hash.length > 1;
+
 /** A shared link in the address, or the first example. */
 function openLink(): { state: State; notice: string | null } {
   try {
@@ -113,6 +121,7 @@ function openLink(): { state: State; notice: string | null } {
 
 export function App() {
   const [arrival] = useState(openLink);
+  const [onProposed] = useState(proposedView);
   const [state, dispatch] = useReducer(reduce, arrival.state);
   const [notice, setNotice] = useState(arrival.notice);
   const [finishing, setFinishing] = useState(false);
@@ -147,7 +156,9 @@ export function App() {
   /** A failure whose result stays on screen before the run moves on. */
   const [held, setHeld] = useState<string | null>(null);
   /** The stack that takes most of the room, or null for half each. */
-  const [large, setLarge] = useState<Side | null>(null);
+  const [large, setLarge] = useState<Side | null>(
+    onProposed ? "proposed" : null,
+  );
   const [playback] = useState(() => new Playback());
   const [layout, setLayout] = useState(readLayout);
   useEffect(() => saveLayout(layout), [layout]);
@@ -747,6 +758,7 @@ export function App() {
         error={error}
         playback={playback}
         onRun={onRun}
+        startOn={onProposed ? "proposed" : null}
         dispatch={dispatch}
         onLeaveFocus={focusing ? leaveFocus : null}
       />

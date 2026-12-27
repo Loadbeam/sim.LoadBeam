@@ -72,7 +72,8 @@ export interface StackReportInput {
   version: string;
 }
 
-const SIMULATOR = "https://sim.loadbeam.io/app/";
+/** Opens on Proposed: its diagram large, and only its events. */
+const SIMULATOR = "https://sim.loadbeam.io/app/?view=proposed";
 
 /**
  * The report for one stack file: every failure it tests, judged against the

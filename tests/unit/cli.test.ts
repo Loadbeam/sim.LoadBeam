@@ -203,7 +203,9 @@ test("--report writes one page for the file's stack, with every failure", () => 
   expect(page).not.toMatch(/Current|Proposed|What to change/);
   // The link opens the file's stack as both sides of the simulator.
   const [, link] =
-    page.match(/href="https:\/\/sim\.loadbeam\.io\/app\/(#[^"]+)"/) ?? [];
+    page.match(
+      /href="https:\/\/sim\.loadbeam\.io\/app\/\?view=proposed(#[^"]+)"/,
+    ) ?? [];
   const opened = decodeLink(link ?? "");
   if (!opened) throw new Error("the report's link does not open");
   expect(opened.today).toEqual(opened.proposed);

@@ -70,6 +70,8 @@ interface Props {
   dispatch: Dispatch<Action>;
   /** In Focus, the player is one row with a way out. */
   onLeaveFocus: (() => void) | null;
+  /** Opens on one stack's events, as a command line report's link asks. */
+  startOn?: Side | null;
 }
 
 const TABS = ["Status", "Events", "Attempts", "Numbers", "Table"] as const;
@@ -77,10 +79,12 @@ const SPEEDS = [1, 2, 4];
 
 export function Deck(props: Props) {
   const { ran, finished, stale, playback, onRun, error } = props;
-  const [chosen, setTab] = useState<(typeof TABS)[number]>("Status");
+  const [chosen, setTab] = useState<(typeof TABS)[number]>(
+    props.startOn ? "Events" : "Status",
+  );
   // Focus keeps one row: the timeline and its result.
   const tab = props.onLeaveFocus ? "Status" : chosen;
-  const [only, setOnly] = useState<Side | null>(null);
+  const [only, setOnly] = useState<Side | null>(props.startOn ?? null);
   const [follow, setFollow] = useState(true);
   const [copied, setCopied] = useState("");
   // The button says what happened, then goes back to its name.

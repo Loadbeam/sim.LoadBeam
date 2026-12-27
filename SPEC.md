@@ -644,6 +644,11 @@ results may differ.
 
 Links record the engine version. When it differs, the UI says results may vary.
 
+A link may also ask, before its fragment, to open on Proposed: `?view=proposed`
+shows Proposed large with Current folded, and the Events tab with only
+Proposed's events. A command line report's link asks for it, since it holds the
+file's one stack as both. Any other value is ignored.
+
 ### 5.3 Page not found
 
 An unknown address answers 404 with a terminal that types `terraform apply`. The
@@ -800,7 +805,8 @@ outside. It differs from the website's in what one stack calls for:
   timeline, stages, events with their settings, and traffic.
 - Configuration and cost are the one stack's, totalled by part. There is
   nothing to compare, so no differences and no line-by-line bill.
-- Its link opens the file's stack in the simulator as both stacks.
+- Its link opens the file's stack in the simulator as both stacks, on Proposed
+  and its events (section 5.2).
 
 ```sh
 npx loadbeam stack.yaml --json | jq -r '.failures[] | select(.met | not) | .name'
