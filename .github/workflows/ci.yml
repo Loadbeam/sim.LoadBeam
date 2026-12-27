@@ -47,7 +47,7 @@ jobs:
       - run: pnpm check
       - run: pnpm build:cli
       - name: Run the CLI as a user would
-        run: node cli/dist/loadbeam.mjs --summary "$GITHUB_STEP_SUMMARY" -- tests/fixtures/stack.yaml
+        run: node cli/dist/loadbeam.mjs --summary "$GITHUB_STEP_SUMMARY" --report "$RUNNER_TEMP/report.html" -- tests/fixtures/stack.yaml
       - run: pnpm audit --prod
       - run: pnpm build
       - run: pnpm size

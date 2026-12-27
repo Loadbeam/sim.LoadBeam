@@ -5,6 +5,7 @@ import { LARGEST, readStacks, writeStacks } from "../../src/cli/stacks.ts";
 import { ENGINE_VERSION } from "../../src/engine/version.ts";
 import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
 import { FAILURES, ONE } from "../../src/scenarios/failures.ts";
+import { decodeLink } from "../../src/scenarios/share.ts";
 
 const example = EXAMPLES[0];
 if (!example) throw new Error("missing example");
@@ -32,6 +33,11 @@ function run(args: string[], files: Record<string, string> = {}) {
       return text;
     },
     append: (path, text) => disk.set(path, (disk.get(path) ?? "") + text),
+    write: (path, text) => {
+      if (path.startsWith("missing/")) throw new Error("no such folder");
+      disk.set(path, text);
+    },
+    now: () => new Date(2026, 11, 27),
     out: (text) => out.push(text),
     err: (text) => err.push(text),
     paint: {
@@ -181,12 +187,73 @@ test("a file names the shape it has, and a later shape asks for a newer loadbeam
   ).toMatch("apiVersion must be loadbeam/v1.\n");
 });
 
+test("--report writes one page for the file's stack, with every failure", () => {
+  const { code, disk } = run(["stack.yaml", "--report", "report.html"]);
+  const page = disk.get("report.html") ?? "";
+  expect(code).toBe(PASSED);
+  expect(page).toMatch(/^<!doctype html>/);
+  expect(page).toContain("<h1>Meets the goal in both failures tested</h1>");
+  expect(page).toContain('<span class="file">stack.yaml</span>');
+  expect(page).toContain("December 27, 2026");
+  expect(page).toContain("1 target crashes");
+  expect(page).toContain("Traffic doubles");
+  expect(page).toContain("default-src 'none'");
+  expect(page).not.toMatch(/<script/i);
+  // One stack: nothing to compare it with.
+  expect(page).not.toMatch(/Current|Proposed|What to change/);
+  // The link opens the file's stack as both sides of the simulator.
+  const [, link] =
+    page.match(/href="https:\/\/sim\.loadbeam\.io\/app\/(#[^"]+)"/) ?? [];
+  const opened = decodeLink(link ?? "");
+  if (!opened) throw new Error("the report's link does not open");
+  expect(opened.today).toEqual(opened.proposed);
+  expect(opened.tests).toEqual(["target", "surge"]);
+}, 60_000);
+
+test("a missed goal still writes the report, and leads with the goal", () => {
+  const strict = quick.replace(/^ {2}recovery: \d+$/m, "  recovery: 1");
+  const { code, disk } = run(["stack.yaml", "--report", "report.html"], {
+    "stack.yaml": strict,
+  });
+  const page = disk.get("report.html") ?? "";
+  expect(code).toBe(MISSED);
+  expect(page).toContain("<h1>Misses the goal in 1 of 2 failures</h1>");
+  expect(page).toContain('<div class="big">Misses the goal</div>');
+}, 60_000);
+
+test("the report names the file without its folders, as text", () => {
+  const { disk } = run(["deploy/a<b>.yaml", "--report", "report.html"], {
+    "deploy/a<b>.yaml": quick,
+  });
+  const page = disk.get("report.html") ?? "";
+  expect(page).toContain("a&#60;b&#62;.yaml");
+  expect(page).not.toContain("a<b>");
+  expect(page).not.toContain("deploy/");
+}, 60_000);
+
+test("a report that cannot be written stops with exit 2, even after a miss", () => {
+  const { code, err } = run(["stack.yaml", "--report", "missing/report.html"]);
+  expect(code).toBe(UNUSABLE);
+  expect(err).toMatch("Cannot write the report to missing/report.html.");
+  const strict = quick.replace(/^ {2}recovery: \d+$/m, "  recovery: 1");
+  const missed = run(["stack.yaml", "--report", "missing/report.html"], {
+    "stack.yaml": strict,
+  });
+  expect(missed.code).toBe(UNUSABLE);
+}, 60_000);
+
+test("the report never replaces the stack file", () => {
+  const { code, err, disk } = run(["stack.yaml", "--report", "./stack.yaml"]);
+  expect(code).toBe(UNUSABLE);
+  expect(err).toMatch("The report would replace stack.yaml.");
+  expect(disk.get("stack.yaml")).toBe(quick);
+});
+
 test("help, version and mistakes in the command", () => {
   expect(run(["--help"])).toMatchObject({ code: PASSED });
   expect(run(["--version"]).out).toMatch(/^loadbeam 0\.7\.0 \(engine \d+\)/);
   expect(run([]).code).toBe(UNUSABLE);
   expect(run(["a.yaml", "b.yaml"]).code).toBe(UNUSABLE);
-  expect(run(["stack.yaml", "--report", "r.html"]).code).toBe(UNUSABLE);
   expect(run(["missing.yaml"]).err).toBe("Cannot read missing.yaml.\n");
   expect(PLAIN.bad("x")).toBe("x");
 });

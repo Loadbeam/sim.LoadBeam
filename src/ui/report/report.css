@@ -730,3 +730,30 @@ footer p + p {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The command line's report: one stack, a card and a section per failure. */
+.slos.many {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+/* The bar measures the SLO, which can hold while the recovery goal is missed. */
+.slo.kept .meter i {
+  background: #86a1ef;
+}
+.bar .file {
+  font-family: "Red Hat Mono", monospace;
+}
+.one {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid #d9dade;
+}
+.one h3 .verdict {
+  margin-left: 8px;
+  color: #1b7a4a;
+  font-size: 0.8em;
+}
+.one.bad h3 .verdict {
+  color: #d3123f;
+}
+.one h4 {
+  margin: 28px 0 4px;
+}

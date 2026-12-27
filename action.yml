@@ -9,6 +9,18 @@ inputs:
   stack:
     description: The stack.yaml to run, exported from sim.loadbeam.io.
     required: true
+  report:
+    description: >-
+      true uploads the HTML report as an artifact, even when the stack misses
+      the goal.
+    required: false
+    default: "false"
+  report-name:
+    description: >-
+      The artifact's name. Each run of the action in a workflow run needs its
+      own, such as one per matrix job.
+    required: false
+    default: loadbeam-report
   version:
     description: >-
       The loadbeam release to run, such as 0.7.0. Needed only when the action
@@ -25,15 +37,38 @@ runs:
     # The command published with this release of the action, so a pinned
     # action always runs the same engine.
     - name: Run Loadbeam
+      id: run
       shell: bash
       env:
         STACK: ${{ inputs.stack }}
         VERSION: ${{ inputs.version }}
+        REPORT: ${{ inputs.report }}
         REF: ${{ github.action_ref }}
       run: |
         version="${VERSION:-${REF#v}}"
         if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-          echo "::error::Pin this action to a release, such as Loadbeam/sim.LoadBeam@v0.7.0, or set version when pinning to a commit."
+          echo "::error::Pin this action to a release, such as Loadbeam/sim.LoadBeam@v0.8.0, or set version when pinning to a commit."
           exit 2
         fi
-        npx --yes "loadbeam@$version" --summary "$GITHUB_STEP_SUMMARY" -- "$STACK"
+        options=(--summary "$GITHUB_STEP_SUMMARY")
+        case "$REPORT" in
+          true)
+            # A file of its own, so an earlier step's report is never uploaded.
+            report="$(mktemp -d "$RUNNER_TEMP/loadbeam-XXXXXX")/report.html"
+            echo "report=$report" >> "$GITHUB_OUTPUT"
+            options+=(--report "$report")
+            ;;
+          false) ;;
+          *)
+            echo "::error::report must be true or false."
+            exit 2
+            ;;
+        esac
+        npx --yes "loadbeam@$version" "${options[@]}" -- "$STACK"
+    # A missed goal fails the step above, and that is when the report matters.
+    - if: ${{ !cancelled() && steps.run.outputs.report != '' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.report-name }}
+        path: ${{ steps.run.outputs.report }}
+        if-no-files-found: ignore
