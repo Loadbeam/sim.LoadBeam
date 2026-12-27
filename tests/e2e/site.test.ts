@@ -131,7 +131,12 @@ test("with reduced motion the 404 shows the whole run at once", async ({
   ).toBeVisible();
 });
 
-for (const path of ["/", "/docs/", "/docs/simulation-engine/architecture/"]) {
+for (const path of [
+  "/",
+  "/docs/",
+  "/docs/simulation-engine/architecture/",
+  "/cli/",
+]) {
   for (const theme of ["dark", "light"] as const) {
     test(`${path} has no accessibility violations in ${theme}`, async ({
       page,
@@ -303,8 +308,13 @@ test("the command line has its own section, and its old address leads there", as
   await expect(
     page.getByRole("heading", { level: 1, name: "6. Command line" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "6.5 GitHub Actions" }).click();
-  await expect(page).toHaveURL("/docs/command-line/github-actions/");
+  await page.getByRole("link", { name: "6.5 CI/CD pipelines" }).click();
+  await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
+  // The two pages it replaced lead to it.
+  await page.goto("/docs/command-line/github-actions/");
+  await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
+  await page.goto("/docs/command-line/other-ci/");
+  await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
   await page.goto("/docs/#5-5-command-line");
   await expect(page).toHaveURL("/docs/command-line/#5-5-command-line");
 });
@@ -318,8 +328,8 @@ test("every example to paste has a copy button, and sample output has none", asy
   const copy = page.getByRole("button", { name: "Copy" });
   // The command, but not the output printed under it.
   await expect(copy).toHaveCount(1);
-  await page.goto("/docs/command-line/github-actions/");
-  await expect(copy).toHaveCount(2);
+  await page.goto("/docs/command-line/ci-cd-pipelines/");
+  await expect(copy).toHaveCount(5);
   await copy.first().click();
   const pasted = await page.evaluate(() => navigator.clipboard.readText());
   expect(pasted).toMatch(/^name: Resilience\n/);
@@ -465,7 +475,7 @@ test("the failure rows follow the scroll", async ({ page }) => {
   expect(await leftAt(100)).toBeGreaterThan(await leftAt(500));
 });
 
-for (const path of ["/", "/docs/"]) {
+for (const path of ["/", "/docs/", "/cli/"]) {
   test(`${path} shows the logo in the header`, async ({ page }) => {
     await page.goto(path);
     const logo = page.locator(".logo img, .logo .ring");
@@ -487,7 +497,7 @@ for (const path of ["/", "/docs/"]) {
   });
 }
 
-for (const path of ["/", "/docs/", "/app/"]) {
+for (const path of ["/", "/docs/", "/app/", "/cli/"]) {
   test(`${path} links the logo home`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("a.logo").first()).toHaveAttribute("href", "/");
@@ -567,7 +577,7 @@ test("the controls sit at the bottom of any window", async ({ page }) => {
   }
 });
 
-for (const path of ["/", "/docs/"]) {
+for (const path of ["/", "/docs/", "/cli/"]) {
   test(`${path} keeps the header in view and leads back up`, async ({
     page,
   }) => {
@@ -632,7 +642,7 @@ test("the landing page leads to the simulator, and shows its numbers", async ({
   await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 });
 
-for (const path of ["/", "/docs/"]) {
+for (const path of ["/", "/docs/", "/cli/"]) {
   test(`${path} has the way in at the top`, async ({ page }) => {
     await page.goto(path);
     const link = page.locator(".top").getByRole("link", { name: /simulator$/ });
@@ -653,4 +663,120 @@ test("the logo has an outage when pointed at, unless motion is reduced", async (
   await page.locator(".logo .ring").hover();
   await page.waitForTimeout(300);
   expect(await moving()).toBe(0);
+});
+
+test("the CLI page loads cleanly, and every page leads to it", async ({
+  page,
+  baseURL,
+}) => {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  page.on("request", (request) => {
+    if (new URL(request.url()).origin !== baseURL) problems.push(request.url());
+  });
+  // A phone's header keeps only the simulator, as on every page.
+  for (const path of ["/", "/docs/"]) {
+    await page.goto(path);
+    await expect(
+      page
+        .locator(".top")
+        .getByRole("link", { name: "CLI", includeHidden: true }),
+    ).toHaveAttribute("href", "/cli/");
+  }
+  await page.goto("/cli/");
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Every pull request, tested against an outage.",
+    }),
+  ).toBeVisible();
+  await expect(
+    page
+      .locator(".top")
+      .getByRole("link", { name: "CLI", includeHidden: true }),
+  ).toHaveAttribute("aria-current", "page");
+  expect(problems).toEqual([]);
+});
+
+test("the CLI page's terminal plays the run, misses, then meets the goal", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto("/cli/");
+  const status = page.locator(".cli-status");
+  const screen = page.locator(".cli-screen");
+  await expect(status).toHaveText("Exit 1", { timeout: 20_000 });
+  await expect(screen).toContainText("Misses the goal in 2 of 2");
+  await expect(status).toHaveText("Exit 0", { timeout: 30_000 });
+  await expect(screen).toContainText("Meets the goal in both failures tested.");
+  // Then it starts again.
+  await expect(screen).toContainText("npm install", { timeout: 15_000 });
+});
+
+test("without motion the CLI page's terminal shows the whole run at once", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/cli/");
+  await expect(page.locator(".cli-status")).toHaveText("Exit 0");
+  await expect(page.locator(".cli-screen")).toContainText(
+    "Misses the goal in 2 of 2",
+  );
+  await expect(page.locator(".cli-screen")).toContainText(
+    "Meets the goal in both failures tested.",
+  );
+  // The screen grows to hold the whole session, so nothing is cut off.
+  const screen = page.locator(".cli-screen");
+  expect(
+    await screen.evaluate((box) => box.scrollHeight - box.clientHeight),
+  ).toBeLessThanOrEqual(1);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeHidden();
+  // A screen reader hears what the terminal shows.
+  await expect(page.locator(".cli-term figcaption")).toContainText(
+    "exits with 0",
+  );
+});
+
+test("the CLI page copies its commands and files, and links to the guide", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/cli/");
+  const copy = page.getByRole("button", { name: "Copy" });
+  // Two installs, the workflow and two commands; not the JSON or the
+  // stack.yaml excerpt, which would not run as it is.
+  await expect(copy).toHaveCount(5);
+  await copy.first().click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "npx loadbeam stack.yaml",
+  );
+  await page.getByRole("link", { name: "CI/CD pipelines" }).click();
+  await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
+});
+
+test("the CLI page's terminal pauses, and plays on from where it was", async ({
+  page,
+}) => {
+  await page.goto("/cli/");
+  const screen = page.locator(".cli-screen");
+  await expect(screen).toContainText("npx loadbeam", { timeout: 10_000 });
+  const pause = page.getByRole("button", { name: "Pause" });
+  await pause.click();
+  await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const held = await screen.textContent();
+  await page.waitForTimeout(2000);
+  expect(await screen.textContent()).toBe(held);
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(screen).not.toHaveText(held ?? "", { timeout: 5_000 });
+  await expect(page.getByRole("button", { name: "Pause" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
 });

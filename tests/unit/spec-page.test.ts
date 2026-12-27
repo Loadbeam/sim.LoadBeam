@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { renderSpec, sitemap, splitSpec } from "../../scripts/spec-page.mjs";
+import {
+  MOVED,
+  renderSpec,
+  sitemap,
+  splitSpec,
+} from "../../scripts/spec-page.mjs";
 
 const TEMPLATE =
   "<title>{{spec:title}}</title><nav>{{spec:tree}}</nav><h1>{{spec:heading}}</h1>{{spec:body}}<aside>{{spec:onpage}}</aside>{{spec:pager}}";
@@ -120,10 +125,23 @@ test("the sitemap lists the landing page, the simulator and every docs page", ()
   expect(listed).toEqual([
     "https://sim.loadbeam.io/",
     "https://sim.loadbeam.io/app/",
+    "https://sim.loadbeam.io/cli/",
     ...[...pages.keys()].map((path) => `https://sim.loadbeam.io${path}`),
   ]);
   // Each address is also the canonical address its page declares.
   for (const [path, html] of pages) {
     expect(html).toBe(`https://sim.loadbeam.io${path}`);
+  }
+});
+
+test("every moved anchor still leads to a heading that exists", () => {
+  const { pages } = splitSpec(readFileSync("SPEC.md", "utf8"));
+  const own = new Set(pages.map((page) => page.ids[0]));
+  for (const [was, now] of MOVED) {
+    expect(own.has(now), `${was} leads to ${now}`).toBe(true);
+    expect(
+      pages.some((page) => page.ids.includes(was)),
+      `${was} is on a page`,
+    ).toBe(true);
   }
 });
