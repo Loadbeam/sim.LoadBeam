@@ -1,7 +1,7 @@
 {
   "name": "loadbeam",
   "version": "0.0.0",
-  "description": "Run Loadbeam's outage simulator from the command line: break two cloud stacks with the same failure and see which meets your recovery goal.",
+  "description": "Test a cloud stack against outages before you build it: Loadbeam's outage simulator on the command line and in CI, with no network calls.",
   "license": "FSL-1.1-ALv2",
   "homepage": "https://sim.loadbeam.io",
   "repository": {

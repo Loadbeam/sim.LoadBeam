@@ -195,6 +195,11 @@ jobs:
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
+          # A re-run, or a version published by hand, must not fail the release.
+          if npm view "loadbeam@$VERSION" version > /dev/null 2>&1; then
+            echo "loadbeam@$VERSION is already on npm."
+            exit 0
+          fi
           cp ../LICENSE .
           npm version "$VERSION" --no-git-tag-version
           npm publish --provenance --access public
