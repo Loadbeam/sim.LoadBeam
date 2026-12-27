@@ -1,0 +1,192 @@
+import { expect, test } from "vitest";
+import { cli, MISSED, PASSED, UNUSABLE } from "../../src/cli/cli.ts";
+import { PLAIN, runStacks } from "../../src/cli/run.ts";
+import { LARGEST, readStacks, writeStacks } from "../../src/cli/stacks.ts";
+import { ENGINE_VERSION } from "../../src/engine/version.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
+import { FAILURES, ONE } from "../../src/scenarios/failures.ts";
+
+const example = EXAMPLES[0];
+if (!example) throw new Error("missing example");
+const contents = {
+  stack: example.proposed,
+  load: DEFAULT_LOAD,
+  goal: { recovery: 60, availability: 0.999 },
+  failures: FAILURES.map(({ id }) => id),
+  counts: { ...ONE, ...example.counts },
+};
+const made = { version: "0.7.0", day: "2026-12-26" };
+const file = writeStacks(contents, made);
+// Two quick failures, for checks that only need a run to finish.
+const quick = writeStacks({ ...contents, failures: ["target", "surge"] }, made);
+
+/** Runs the command against files held in memory. */
+function run(args: string[], files: Record<string, string> = {}) {
+  const disk = new Map(Object.entries({ "stack.yaml": quick, ...files }));
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = cli(args, {
+    read: (path) => {
+      const text = disk.get(path);
+      if (text === undefined) throw new Error("missing");
+      return text;
+    },
+    append: (path, text) => disk.set(path, (disk.get(path) ?? "") + text),
+    out: (text) => out.push(text),
+    err: (text) => err.push(text),
+    paint: {
+      quiet: (text) => `<q>${text}`,
+      bad: (text) => `<b>${text}`,
+      strong: (text) => `<s>${text}`,
+    },
+    version: "0.7.0",
+  });
+  return { code, out: out.join(""), err: err.join(""), disk };
+}
+const refused = (text: string) => run(["stack.yaml"], { "stack.yaml": text });
+
+test("a stack file holds one stack, and reads back exactly", () => {
+  expect(file).not.toMatch(/today|proposed/);
+  expect(file).toMatch(/^# Loadbeam stack\. Run it with: npx loadbeam/);
+  expect(readStacks(file, "stack.yaml")).toEqual({
+    ...contents,
+    apiVersion: "loadbeam/v1",
+    engine: ENGINE_VERSION,
+  });
+});
+
+test("each setting says what it is and what it may be", () => {
+  expect(file).toMatch(/^ {2}interval: \d+ #.*: \d+ to \d+$/m);
+  expect(file).toMatch(/^ {2}balancer: ALB #.*: ALB, NLB$/m);
+});
+
+test("words such as off stay words, as YAML 1.2 reads them", () => {
+  expect(file).toMatch(/^ {2}routingPercent: off\b/m);
+  expect(readStacks(file, "stack.yaml").stack.routingPercent).toBe("off");
+});
+
+test("a wrong value names the file, the field and what it must be", () => {
+  const { code, err, out } = refused(
+    file.replace(/^ {2}interval: \d+/m, "  interval: 0"),
+  );
+  expect(code).toBe(UNUSABLE);
+  expect(err).toMatch(/^stack\.yaml is not valid: stack\.interval must be/);
+  expect(out).toBe("");
+});
+
+test("an unknown field is named, wherever it is", () => {
+  expect(refused(`colour: red\n${file}`).err).toMatch(
+    /unknown field, colour\./,
+  );
+  expect(
+    refused(file.replace(/^stack:\n/m, "stack:\n  colour: red\n")).err,
+  ).toMatch(/unknown field in stack\./);
+  expect(refused(`__proto__: {}\n${file}`).err).toMatch(/unknown field/);
+});
+
+test("repeated keys, aliases, merges, tags and old YAML are refused", () => {
+  const goal = "goal:\n  recovery: 60\n  availability: 0.999\n";
+  expect(refused(`${file}${goal}`).err).toMatch(/not valid YAML/);
+  // The alias stands where a real field is, so only the alias can be refused.
+  const aliased = file
+    .replace(/^counts:/m, "counts: &c")
+    .replace(/^goal:\n(?: {2}.*\n)+/m, "goal: *c\n");
+  expect(refused(aliased).err).toMatch(/alias/);
+  expect(
+    refused(file.replace(/^stack:\n/m, "stack:\n  <<: { interval: 5 }\n")).code,
+  ).toBe(UNUSABLE);
+  expect(
+    refused(file.replace(/^ {2}interval: (\d+)/m, "  interval: !num $1")).code,
+  ).toBe(UNUSABLE);
+  expect(refused(`%YAML 1.1\n---\n${file}`).err).toMatch(/YAML 1\.2|not valid/);
+  expect(refused("stack: [").err).toMatch(/^stack\.yaml is not valid YAML/);
+  expect(refused(" ".repeat(LARGEST + 1)).err).toMatch(/too large/);
+});
+
+test("Custom cannot be a failure in a file, and failures keep their order", () => {
+  expect(refused(file.replace(/^ {2}- target$/m, "  - custom")).code).toBe(
+    UNUSABLE,
+  );
+  const swapped = file.replace(
+    /^ {2}- target\n {2}- slow$/m,
+    "  - slow\n  - target",
+  );
+  expect(refused(swapped).err).toMatch(/failures must be a list of failures/);
+});
+
+test("it exits 1 when the stack misses the goal, and says where", () => {
+  const { code, out } = refused(file);
+  expect(code).toBe(MISSED);
+  expect(out).toMatch(/Misses the goal in \d of 6: /);
+  expect(out).toMatch(/^<q> {3}\+0\.0s {2}<b>1 target crashes begins$/m);
+}, 60_000);
+
+test("it exits 0 when the stack meets the goal in every failure", () => {
+  const { code, out } = run(["stack.yaml"]);
+  expect(code).toBe(PASSED);
+  expect(out).toMatch(/Meets the goal in both failures tested\./);
+}, 60_000);
+
+test("--json gives every number and every event with its setting", () => {
+  const { code, out } = run(["stack.yaml", "--json"]);
+  const json = JSON.parse(out);
+  expect(json).toMatchObject({
+    engine: ENGINE_VERSION,
+    passed: code === PASSED,
+  });
+  const [first] = json.failures;
+  expect(first).toMatchObject({ id: "target", met: true, cannotHappen: null });
+  expect(first.events[0]).toEqual({
+    at: 0,
+    text: "1 target crashes begins",
+    setting: null,
+  });
+  expect(
+    first.events.some((event: { setting: string | null }) => event.setting),
+  ).toBe(true);
+  const direct = runStacks(readStacks(quick, "stack.yaml"));
+  expect(json.failures.map((one: { met: boolean }) => one.met)).toEqual(
+    direct.map(({ verdict }) => verdict.met),
+  );
+}, 60_000);
+
+test("--summary appends a table, and --no-color prints plain text", () => {
+  const { disk, out } = run(["stack.yaml", "--summary", "s.md", "--no-color"]);
+  expect(disk.get("s.md")).toMatch(
+    /\| Failure \| Goal \| Result \|\n\|---\|---\|---\|\n\| 1 target crashes \| ✅ Meets \|/,
+  );
+  expect(out).not.toMatch(/<[qbs]>/);
+}, 60_000);
+
+test("a file from another engine runs, with a warning", () => {
+  for (const engine of [1, ENGINE_VERSION + 1]) {
+    const other = quick.replace(/^engine: \d+$/m, `engine: ${engine}`);
+    const { err } = run(["stack.yaml"], { "stack.yaml": other });
+    expect(err).toMatch(
+      `checked on engine ${engine}. This is engine ${ENGINE_VERSION}, so results may differ. When they look right, set engine: ${ENGINE_VERSION} in stack.yaml.`,
+    );
+  }
+}, 60_000);
+
+test("a file names the shape it has, and a later shape asks for a newer loadbeam", () => {
+  expect(file).toMatch(/^apiVersion: loadbeam\/v1\n/m);
+  expect(refused(file.replace(/^apiVersion: .*$/m, "")).err).toMatch(
+    "stack.yaml is not valid: apiVersion must be loadbeam/v1.",
+  );
+  expect(
+    refused(file.replace(/^apiVersion: .*$/m, "apiVersion: loadbeam/v2")).err,
+  ).toMatch("loadbeam/v2 needs a newer loadbeam.");
+  expect(
+    refused(file.replace(/^apiVersion: .*$/m, "apiVersion: x loadbeam/v2")).err,
+  ).toMatch("apiVersion must be loadbeam/v1.\n");
+});
+
+test("help, version and mistakes in the command", () => {
+  expect(run(["--help"])).toMatchObject({ code: PASSED });
+  expect(run(["--version"]).out).toMatch(/^loadbeam 0\.7\.0 \(engine \d+\)/);
+  expect(run([]).code).toBe(UNUSABLE);
+  expect(run(["a.yaml", "b.yaml"]).code).toBe(UNUSABLE);
+  expect(run(["stack.yaml", "--report", "r.html"]).code).toBe(UNUSABLE);
+  expect(run(["missing.yaml"]).err).toBe("Cannot read missing.yaml.\n");
+  expect(PLAIN.bad("x")).toBe("x");
+});

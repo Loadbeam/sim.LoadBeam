@@ -19,6 +19,7 @@ import {
 import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import type { Answer, Job } from "./jobs.ts";
 import { Pool } from "./pool.ts";
+import { SIDES, type Side } from "./sides.ts";
 import type { Plan } from "./state.ts";
 
 /** Quick enough for the diagram to follow a slider. */
@@ -26,8 +27,7 @@ const QUICK_SAMPLE = 50_000;
 /** About ten attempts. Each result is a few hundred KB. */
 const REMEMBERED = 150;
 
-export const SIDES = ["today", "proposed"] as const;
-export type Side = (typeof SIDES)[number];
+export { SIDES, type Side } from "./sides.ts";
 /** By failure id. Missing until the answer for that very plan arrives. */
 export type Results = Record<Side, Record<string, Result>>;
 

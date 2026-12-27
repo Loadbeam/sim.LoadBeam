@@ -1,0 +1,39 @@
+name: Loadbeam
+description: Break a cloud stack with the failures in its stack.yaml, and fail the job unless it meets the recovery goal.
+author: Loadbeam
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  stack:
+    description: The stack.yaml to run, exported from sim.loadbeam.io.
+    required: true
+  version:
+    description: >-
+      The loadbeam release to run, such as 0.7.0. Needed only when the action
+      is pinned to a commit rather than a release tag.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    # The command published with this release of the action, so a pinned
+    # action always runs the same engine.
+    - name: Run Loadbeam
+      shell: bash
+      env:
+        STACK: ${{ inputs.stack }}
+        VERSION: ${{ inputs.version }}
+        REF: ${{ github.action_ref }}
+      run: |
+        version="${VERSION:-${REF#v}}"
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::Pin this action to a release, such as Loadbeam/sim.LoadBeam@v0.7.0, or set version when pinning to a commit."
+          exit 2
+        fi
+        npx --yes "loadbeam@$version" --summary "$GITHUB_STEP_SUMMARY" -- "$STACK"

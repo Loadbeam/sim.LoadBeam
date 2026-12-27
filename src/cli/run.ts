@@ -1,0 +1,181 @@
+import type { Verdict } from "../engine/goal.ts";
+import { SAMPLE_LIMIT, simulate } from "../engine/simulate.ts";
+import { REASONS, type Result } from "../engine/types.ts";
+import { ENGINE_VERSION } from "../engine/version.ts";
+import { failuresFor, labelOf } from "../scenarios/own.ts";
+import { buildScenario, buildStack } from "../scenarios/setup.ts";
+import type { StackFile } from "../scenarios/share.ts";
+import { judge } from "../ui/app/judge.ts";
+import { type Line, logOf } from "../ui/app/log.ts";
+import {
+  causesInShort,
+  finding,
+  outcome,
+  REASON_NAMES,
+} from "../ui/app/words.ts";
+
+/** One failure, run on the file's stack, and what it means against the goal. */
+export interface Tested {
+  id: string;
+  name: string;
+  result: Result;
+  verdict: Verdict;
+  /** The stack's events, as the Events log shows them. */
+  log: Line[];
+}
+
+/** Every failure the file asks for, with the simulator's own engine and rules. */
+export function runStacks(file: StackFile): Tested[] {
+  const scenario = buildScenario(file.load);
+  const stack = buildStack(file.stack);
+  // The simulator judges against Current's stack only to time the failure,
+  // which every stack shares, so this stack serves as well.
+  const plan = { load: file.load, today: file.stack, goal: file.goal };
+  return file.failures.map((id) => {
+    const failures = failuresFor(id, null, stack, file.counts);
+    const result = simulate({ ...scenario, failures }, stack, SAMPLE_LIMIT);
+    const name = labelOf(id, file.counts);
+    const log = logOf(
+      name,
+      { proposed: result },
+      { today: stack, proposed: stack },
+      id,
+      null,
+    );
+    return { id, name, result, verdict: judge(result, plan), log };
+  });
+}
+
+/** The stack meets the goal in every failure tested. */
+export const passed = (tested: readonly Tested[]): boolean =>
+  tested.every(({ verdict }) => verdict.met);
+
+/** Requests that failed, scaled back up from the sample the engine kept. */
+const failedRequests = (result: Result) =>
+  Math.round(result.failed / result.sampleRatio);
+
+/** For scripts, CI and agents: every number, and every event with its setting. */
+export function toJson(
+  file: StackFile,
+  tested: readonly Tested[],
+  version: string,
+): object {
+  return {
+    loadbeam: version,
+    engine: ENGINE_VERSION,
+    goal: {
+      recoverySeconds: file.goal.recovery,
+      availability: file.goal.availability,
+    },
+    passed: passed(tested),
+    failures: tested.map(({ id, name, result, verdict, log }) => ({
+      id,
+      name,
+      met: verdict.met,
+      outcome: outcome(result),
+      recoverySeconds:
+        result.timeToRecovery === null
+          ? null
+          : Math.round(result.timeToRecovery * 10) / 10,
+      failedRequests: failedRequests(result),
+      failedByReason: Object.fromEntries(
+        REASONS.filter((reason) => result.failedByReason[reason] > 0).map(
+          (reason) => [
+            REASON_NAMES[reason],
+            Math.round(result.failedByReason[reason] / result.sampleRatio),
+          ],
+        ),
+      ),
+      errorBudgetUsed: Math.round(verdict.budgetUsed * 1e6) / 1e6,
+      errorBudgetGoneAfterSeconds:
+        verdict.budgetGoneAfter === null
+          ? null
+          : Math.round(verdict.budgetGoneAfter),
+      cannotHappen: result.cannotHappen,
+      events: log.map(({ at, text, because }) => ({
+        at: Math.round(at * 10) / 10,
+        text,
+        setting: because === "" ? null : because,
+      })),
+    })),
+  };
+}
+
+/** The colours of the simulator's Events console, for a terminal that has them. */
+export interface Paint {
+  quiet(text: string): string;
+  bad(text: string): string;
+  strong(text: string): string;
+}
+
+export const PLAIN: Paint = {
+  quiet: (text) => text,
+  bad: (text) => text,
+  strong: (text) => text,
+};
+
+const stamp = (at: number) =>
+  `${at < 0 ? "−" : "+"}${Math.abs(at).toFixed(1)}s`.padStart(8);
+
+const every = (count: number) =>
+  count === 1
+    ? "the one failure tested"
+    : count === 2
+      ? "both failures tested"
+      : `all ${count} failures tested`;
+
+/** For people: each failure's events as the Events log shows them, then a verdict. */
+export function toText(
+  file: StackFile,
+  tested: readonly Tested[],
+  paint: Paint = PLAIN,
+): string {
+  const goal = file.goal.recovery;
+  const out: string[] = [
+    paint.quiet(
+      `Goal: recover within ${goal} s, and keep ${file.goal.availability * 100}% availability.`,
+    ),
+  ];
+  for (const { name, result, verdict, log } of tested) {
+    out.push("", paint.strong(name));
+    for (const { at, text, because, begins } of log) {
+      const what = begins ? paint.bad(text) : text;
+      const why = because ? paint.quiet(`  ${because}`) : "";
+      out.push(`${paint.quiet(stamp(at))}  ${what}${why}`);
+    }
+    const lost =
+      result.failed > 0
+        ? ` ${failedRequests(result).toLocaleString("en")} failed requests: ${causesInShort(result)}.`
+        : "";
+    const line = `${finding("The stack", result, verdict, goal)}${lost} ${verdict.met ? "Meets the goal." : "Misses the goal."}`;
+    out.push(`  ${verdict.met ? line : paint.bad(line)}`);
+  }
+  const missed = tested.filter(({ verdict }) => !verdict.met);
+  out.push(
+    "",
+    missed.length === 0
+      ? paint.strong(`Meets the goal in ${every(tested.length)}.`)
+      : paint.bad(
+          `Misses the goal in ${missed.length} of ${tested.length}: ${missed.map(({ name }) => name).join(", ")}.`,
+        ),
+  );
+  return `${out.join("\n")}\n`;
+}
+
+/** A table for a GitHub job summary or a pull request comment. */
+export function toMarkdown(file: StackFile, tested: readonly Tested[]): string {
+  const rows = tested.map(
+    ({ name, result, verdict }) =>
+      `| ${name} | ${verdict.met ? "✅ Meets" : "❌ Misses"} | ${outcome(result)} |`,
+  );
+  return [
+    "### Loadbeam",
+    "",
+    `${passed(tested) ? "**Meets the goal in every failure tested.**" : "**Misses the goal.**"} Recover within ${file.goal.recovery} s, ${file.goal.availability * 100}% availability.`,
+    "",
+    "| Failure | Goal | Result |",
+    "|---|---|---|",
+    ...rows,
+    "",
+  ].join("\n");
+}

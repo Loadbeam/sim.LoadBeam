@@ -682,6 +682,79 @@ These figures are measured, not promised. The processor line is a guide: below
 it, Loadbeam still works and the largest scenarios take longer. It has not been
 measured on a low-end phone.
 
+### 5.5 Command line
+
+`loadbeam` runs a stack file with the same engine as the simulator, on the
+user's own machine or CI runner, so a pull request that changes health checks,
+regions or failover can be blocked until it meets the goal. Like the website,
+it sends nothing anywhere.
+
+```sh
+npx loadbeam stack.yaml
+```
+
+**The file.** `stack.yaml` holds one stack, the stack to build: the load, the
+goal, the failures to test with their counts, and the engine version. Finish's
+**Export for CI** writes it from Proposed, with a comment beside each setting
+that says what it is and what it may be, so people change values in the file
+rather than in the simulator. It is read as YAML 1.2, so words such as `off`
+stay words, and checked as strictly as a share link: an unknown field, a
+repeated key, an alias, a merge, a tag, an older YAML version, a file over
+64 KB or a value out of range stops the run, and the message names the field and
+what it must be. Custom cannot be run from a file. A file from another engine
+runs, with a warning that results may differ.
+
+**Changes to the file.** Files live in people's repositories, so an upgrade must
+never make them export again and lose their history. Like Kubernetes manifests,
+a file names its shape, `apiVersion: loadbeam/v1`, apart from `engine`, which
+says which simulator its results were checked on:
+
+- **A new engine** never refuses a file. The warning says the results may
+  differ and to set `engine` to the new number once they look right, a one-line
+  change. When an engine changes results, the warning also says what changed.
+- **A new setting** is optional in files: a file without it runs with the
+  default, and a warning names the setting and the value to add.
+- **A renamed or removed setting** gets a new `apiVersion`. The older one keeps
+  running, with a warning that names the new field and the release that will
+  stop reading the old one, at least three minor releases and six months later.
+  `loadbeam migrate` rewrites the file in place, keeping its values and
+  comments, so the change is an ordinary diff.
+- **Warnings never change the exit code.** They go to standard error, the job
+  summary, and `warnings` in `--json`.
+- **A later `apiVersion`** than the command knows stops the run and says it
+  needs a newer `loadbeam`.
+
+The engine changelog, defaults for new settings, warnings in `--json` and
+`migrate` are built with the first change that needs them.
+
+**Output.** By default it prints each failure's events as the Events log shows
+them, with each event's setting, then a sentence and a verdict for the stack.
+For machines it takes YAML in and gives JSON out:
+
+| Option | Gives |
+|---|---|
+| `--json` | Every result, and every event with the setting behind it, for scripts and agents |
+| `--summary <file>` | A Markdown table, for `$GITHUB_STEP_SUMMARY` or a pull request comment |
+| `--no-color` | Plain text. Colour is also off when the output is not a terminal, or `NO_COLOR` is set |
+
+**Exit codes.** `0` when the stack meets the goal in every failure tested, `1`
+when it misses in any, and `2` when the file or the command cannot be used or the
+run stops. Nothing else exits with `1`.
+
+**GitHub Actions.** The repository is also an action. Pinned to a release, it runs
+the `loadbeam` published with that release on Node.js 24, so the engine cannot
+change under a pinned workflow, and adds the table to the job summary. Pinned to a
+commit, it needs the release number as `version`.
+
+```yaml
+- uses: Loadbeam/sim.LoadBeam@v0.7.0
+  with:
+    stack: stack.yaml
+```
+
+**Requirements.** Node.js 22.13 or newer. The command is one readable file with
+the engine and its YAML parser inside, and no other dependencies.
+
 ## 6. Acceptance tests
 
 Defaults apply unless stated. These run in CI.
@@ -721,7 +794,7 @@ Defaults apply unless stated. These run in CI.
 | Runtime / packages | Node 24 LTS, pnpm with a frozen lockfile |
 | Tests | Vitest for the engine, Playwright for the UI |
 | Hosting | Cloudflare Workers Static Assets, no Worker script |
-| Runtime dependencies | React only; anything more needs a written reason |
+| Runtime dependencies | React, and `yaml` for the command line and Export for CI: a strict YAML 1.2 parser with no dependencies of its own, loaded only when used. Anything more needs a written reason |
 
 ```
 src/engine/     simulation, no imports from ui/
@@ -766,6 +839,9 @@ until then, merges deploy without a tag. semantic-release stays on 25.x because
 
 The Cloudflare token is stored only as a GitHub secret, scoped to this
 deployment.
+
+Each release also publishes the command line (section 5.5) to npm as `loadbeam`,
+with provenance, through npm's trusted publishing: no npm token is stored.
 
 **Rollback:** redeploy the previous version from Cloudflare.
 
@@ -827,12 +903,8 @@ HAProxy and Envoy are not scheduled, and can be added when users ask.
 Appliance and edge vendors publish less about internal behaviour than the clouds
 do, so more of stage 4 is likely to be approximated.
 
-**A command line, with stage 2.** Export both stacks as a `stacks.yaml`, in the share
-link's schema and checked as strictly, and run it with a `loadbeam` command that
-uses the same engine. It prints the run as the Events log does and exits with an
-error when Proposed misses the goal, so a pull request that changes health checks,
-regions or failover can be blocked until it passes. The file records the engine
-version, as share links do.
+**A command line, ahead of stage 2.** Section 5.5. An MCP server built on it,
+so that AI agents can run the same simulations as tools, is planned next.
 
 **Parked for stage 2.** Four ALB and Auto Scaling settings that AWS documents but
 Loadbeam does not offer yet: the weighted random algorithm with automatic target weights

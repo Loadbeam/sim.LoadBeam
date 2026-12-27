@@ -5,7 +5,7 @@ import type { Exported } from "../../scenarios/terraform.ts";
 const FILE_NAME = "loadbeam-proposed.tf";
 
 /** yyyy-mm-dd in the visitor's own time zone. */
-const dayOf = (date: Date) =>
+export const dayOf = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
@@ -63,23 +63,29 @@ function Highlighted({ file }: { file: string }) {
 export function CopyButton({
   text,
   select,
+  label = "Copy",
 }: {
   text: string;
   /** Where the clipboard is refused, the text is selected for Ctrl+C. */
   select: () => void;
+  /** Given for a small snippet, where the button shows only its icon. */
+  label?: string;
 }) {
-  const [said, setSaid] = useState("Copy");
+  const quiet = label !== "Copy";
+  const [said, setSaid] = useState("");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
     <button
       type="button"
-      className="copy"
+      className={quiet ? "copy icon" : "copy"}
+      aria-label={quiet ? label : undefined}
+      title={quiet ? label : undefined}
       onClick={() => {
         const show = (words: string) => {
           setSaid(words);
           window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => setSaid("Copy"), 2000);
+          timer.current = window.setTimeout(() => setSaid(""), 2000);
         };
         const refused = () => {
           select();
@@ -95,19 +101,27 @@ export function CopyButton({
       }}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="5" y="5" width="9" height="9" />
-        <path d="M11 5V2H2v9h3" />
+        {said === "Copied" ? (
+          <path d="M3 8.5l3 3 7-7" />
+        ) : (
+          <>
+            <rect x="5" y="5" width="9" height="9" />
+            <path d="M11 5V2H2v9h3" />
+          </>
+        )}
       </svg>
-      <span aria-live="polite">{said}</span>
+      <span className={quiet ? "hidden" : undefined} aria-live="polite">
+        {said || "Copy"}
+      </span>
     </button>
   );
 }
 
-function download(file: string) {
+export function download(file: string, name = FILE_NAME) {
   const url = URL.createObjectURL(new Blob([file], { type: "text/plain" }));
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = FILE_NAME;
+  anchor.download = name;
   anchor.click();
   // The browser reads it after the click returns.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

@@ -909,6 +909,52 @@ test("Export stack shows the Proposed stack as Terraform, copies and downloads i
   ).toBeFocused();
 });
 
+test("Export for CI writes Proposed as a stack file, with commands to copy", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== "chromium",
+    "Clipboard permissions are Chromium's.",
+  );
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const dialog = await finish(page);
+  await dialog.getByRole("button", { name: "Export for CI" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Export for CI" }),
+  ).toBeFocused();
+  const code = page.getByRole("region", { name: "The stack.yaml file" });
+  await expect(code).toContainText("entry: accelerator");
+  // Only the Proposed stack, under a name of its own.
+  await expect(code).not.toContainText("today");
+  await expect(code).not.toContainText("proposed");
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(violations).toEqual([]);
+
+  await page.getByRole("button", { name: "Copy the command" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "npx loadbeam stack.yaml",
+  );
+  await page.getByRole("button", { name: "Copy the workflow step" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^- uses: Loadbeam\/sim\.LoadBeam@v\d+\.\d+\.\d+\n {2}with:\n {4}stack: stack\.yaml$/,
+  );
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download stack.yaml" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("stack.yaml");
+
+  await page.getByRole("button", { name: "Back to Finish" }).click();
+  await expect(
+    page.getByRole("button", { name: "Export for CI" }),
+  ).toBeFocused();
+});
+
 test("each count goes from one up to all the larger stack has", async ({
   page,
 }) => {
