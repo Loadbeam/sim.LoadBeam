@@ -295,6 +295,40 @@ test("a link to a section of the old single page still finds it", async ({
   await expect(page).toHaveURL("/docs/roadmap/#11-roadmap");
 });
 
+test("the command line has its own section, and its old address leads there", async ({
+  page,
+}) => {
+  await page.goto("/docs/interface/command-line/");
+  await expect(page).toHaveURL("/docs/command-line/");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "6. Command line" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "6.5 GitHub Actions" }).click();
+  await expect(page).toHaveURL("/docs/command-line/github-actions/");
+  await page.goto("/docs/#5-5-command-line");
+  await expect(page).toHaveURL("/docs/command-line/#5-5-command-line");
+});
+
+test("every example to paste has a copy button, and sample output has none", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/docs/command-line/quick-start/");
+  const copy = page.getByRole("button", { name: "Copy" });
+  // The command, but not the output printed under it.
+  await expect(copy).toHaveCount(1);
+  await page.goto("/docs/command-line/github-actions/");
+  await expect(copy).toHaveCount(2);
+  await copy.first().click();
+  const pasted = await page.evaluate(() => navigator.clipboard.readText());
+  expect(pasted).toMatch(/^name: Resilience\n/);
+  expect(pasted).toContain("uses: Loadbeam/sim.LoadBeam@v");
+  await expect(page.getByText("Copied")).toBeAttached();
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations).toEqual([]);
+});
+
 test("a diagram can be viewed larger, and closed again", async ({ page }) => {
   await page.goto("/docs/simulation-engine/architecture/");
   await page.getByRole("button", { name: "View larger" }).first().click();

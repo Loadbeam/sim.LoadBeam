@@ -36,6 +36,20 @@ const diagram = (file, alt) => {
 };
 
 /**
+ * Anchors from before the command line became section 6, which moved the
+ * sections after it down one. Old links to them still find their pages.
+ */
+const MOVED = new Map([
+  ["5-5-command-line", "6-command-line"],
+  ["6-acceptance-tests", "7-acceptance-tests"],
+  ["7-engineering", "8-engineering"],
+  ["8-release-and-deployment", "9-release-and-deployment"],
+  ["9-phases", "10-phases"],
+  ["10-decisions", "11-decisions"],
+  ["11-roadmap", "12-roadmap"],
+]);
+
+/**
  * @typedef {object} Page
  * @property {string} path The address, such as /docs/simulation-engine/.
  * @property {string} title The heading as written, such as "4. Simulation engine".
@@ -103,6 +117,10 @@ export function splitSpec(markdown) {
     }
     if (token.type === "heading") current.ids.push(slug(token.text));
     current.tokens.push(token);
+  }
+  for (const page of pages) {
+    for (const [was, now] of MOVED)
+      if (page.ids.includes(now)) page.ids.push(was);
   }
   // Sections first, each followed by its subsections, as the tree reads.
   const ordered = pages

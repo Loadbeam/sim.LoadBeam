@@ -28,7 +28,7 @@ the network.
 
 Today Loadbeam covers the network layer on AWS, modelled properly: Route 53,
 Global Accelerator, ALB, NLB, certificates and EC2 Auto Scaling. The roadmap in
-section 11 covers the rest.
+section 12 covers the rest.
 
 It runs entirely in the browser: no backend, no API calls, no accounts, no
 tracking.
@@ -63,7 +63,7 @@ An engineer who has never seen the site can, without reading docs:
 
 **Not yet:** compute and storage behaviour beyond that one Auto Scaling group, anything outside AWS, security groups, attacks, WAF, retries,
 multi-cloud, hybrid, drag-and-drop topologies, Terraform import, exporting Current,
-discounts and savings plans, deregistration delay, saved accounts. The roadmap in section 11 says when most of these arrive.
+discounts and savings plans, deregistration delay, saved accounts. The roadmap in section 12 says when most of these arrive.
 
 Regional topologies (single-AZ, multi-AZ) have no global layer. Multi-region
 uses Route 53. Global anycast uses Global Accelerator.
@@ -219,11 +219,11 @@ simulator runs in the visitor's browser. Nothing else is involved.
 ![How Loadbeam reaches you](docs/diagrams/hosting.svg)
 
 - **Build and deploy.** Every change is a pull request that CI checks (section
-  7). Merging tags a release and deploys that build to Cloudflare (section 8).
+  8). Merging tags a release and deploys that build to Cloudflare (section 9).
   AWS prices arrive the same way, as a monthly pull request.
 - **Cloudflare.** DNS for `loadbeam.io`, TLS at the edge with HSTS, and Workers
   Static Assets: static files with no server code. Every response carries the
-  security headers in section 7.
+  security headers in section 8.
 - **The browser.** Runs every simulation. Stacks live in the link after `#`,
   which browsers never send to a server. Only the theme, the tour and the panel
   layout are kept, in local storage. The report and the Terraform file are made
@@ -403,7 +403,9 @@ Three pages. The theme follows the system until the visitor uses the switch:
   settings, and it says plainly what is not built yet. It links to GitHub
   issues for corrections, GitHub Discussions for ideas, and Loadbeam on
   LinkedIn and X.
-- `/docs/` is this specification, generated from `SPEC.md` at build time.
+- `/docs/` is this specification, generated from `SPEC.md` at build time. Each
+  example to paste has an icon button that copies it, as the cockpit's
+  snippets have; sample output has none.
 - `/app` is the simulator, described below. It arrives in phase 3, and share links
   point to it.
 
@@ -501,8 +503,9 @@ built-in simulation.
    brings back the height the handle gave each.
 
 **Finish.** A summary lists what to change, what still misses, and the monthly
-cost of both stacks. It copies a share link, shows the report and exports the
-stack. View report shows the report in Finish's place, as Export stack does,
+cost of both stacks. It copies a share link, shows the report, exports the
+stack, and exports Proposed for CI as a `stack.yaml` for the command line
+(section 6). View report shows the report in Finish's place, as Export stack does,
 with Download report and Back to Finish. The report shows in a frame of a blank
 page of our own, whose policy lets in the report's own styles and fonts and
 nothing else, no scripts even if that policy changes, and Escape leaves Finish
@@ -682,32 +685,238 @@ These figures are measured, not promised. The processor line is a guide: below
 it, Loadbeam still works and the largest scenarios take longer. It has not been
 measured on a low-end phone.
 
-### 5.5 Command line
+## 6. Command line
 
-`loadbeam` runs a stack file with the same engine as the simulator, on the
-user's own machine or CI runner, so a pull request that changes health checks,
-regions or failover can be blocked until it meets the goal. Like the website,
-it sends nothing anywhere.
+`loadbeam` runs a stack file with the same engine as the simulator, on your own
+machine or CI runner, so a pull request that changes health checks, regions or
+failover can be blocked until it meets the goal. Like the website, it sends
+nothing anywhere: no account, no API key, no network requests.
+
+### 6.1 Quick start
+
+From a stack in the simulator to a run on your own machine in three steps. You
+need Node.js 22.13 or newer and nothing else: `npx` downloads the command on
+first use.
+
+1. In the simulator, design your stack as **Proposed** and run the failures you
+   care about.
+2. Choose **Finish**, then **Export for CI**, and save `stack.yaml` next to your
+   infrastructure code.
+3. Run it:
 
 ```sh
 npx loadbeam stack.yaml
 ```
 
-**The file.** `stack.yaml` holds one stack, the stack to build: the load, the
-goal, the failures to test with their counts, and the engine version. Finish's
-**Export for CI** writes it from Proposed, with a comment beside each setting
-that says what it is and what it may be, so people change values in the file
-rather than in the simulator. It is read as YAML 1.2, so words such as `off`
-stay words, and checked as strictly as a share link: an unknown field, a
-repeated key, an alias, a merge, a tag, an older YAML version, a file over
-64 KB or a value out of range stops the run, and the message names the field and
-what it must be. Custom cannot be run from a file. A file from another engine
-runs, with a warning that results may differ.
+```text
+Goal: recover within 60 s, and keep 99.9% availability.
 
-**Changes to the file.** Files live in people's repositories, so an upgrade must
-never make them export again and lose their history. Like Kubernetes manifests,
-a file names its shape, `apiVersion: loadbeam/v1`, apart from `engine`, which
-says which simulator its results were checked on:
+1 target crashes
+   +0.0s  1 target crashes begins
+  +33.0s  1 target removed in us-east-1  UnhealthyThresholdCount 2
+  The stack recovers in 56 s, 4 s inside the goal. 4,324 failed requests: connection refused. Meets the goal.
+
+Meets the goal in the one failure tested.
+```
+
+Each event names the setting behind it, so you know what to change. Edit a value
+in the file, run it again, and compare.
+
+### 6.2 Stack file
+
+`stack.yaml` holds one stack, the stack to build, with the load, the goal and
+the failures to test. Every setting has a comment saying what it is and what it
+may be:
+
+```yaml
+apiVersion: loadbeam/v1
+engine: 5
+stack:
+  regions:
+    - id: us-east-1
+      zones: 2
+    - id: us-west-2
+      zones: 2
+  targetsPerZone: 5 # Targets per zone: 1 to 5000
+  interval: 30 # Check interval (HealthCheckIntervalSeconds), s: 5 to 60
+  unhealthy: 2 # Failures to remove (UnhealthyThresholdCount): 2 to 10
+  entry: accelerator # Entry point: failover, latency, accelerator
+  # ...one line for each setting
+load:
+  traffic: 1000
+  split: worldwide
+  peak: 1.3
+  responseKb: 5
+goal:
+  recovery: 60
+  availability: 0.999
+failures:
+  - target
+  - zone
+  - region
+counts:
+  target: 1
+  slow: 1
+  zone: 1
+  region: 1
+```
+
+| Field | Holds |
+|---|---|
+| `apiVersion` | The shape of the file, `loadbeam/v1` |
+| `engine` | The engine the results were checked on. See 6.8 Upgrades |
+| `stack` | Regions and zones, targets, auto scaling, the load balancer, health checks, DNS and the entry point. Each setting names its AWS setting in brackets |
+| `load` | Requests a second on a normal day, where they come from (`worldwide`, or `own` with `shares` by country), the peak as a multiple (1 to 20) and the response size |
+| `goal` | `recovery` in seconds (1 to 270), and `availability`: 0.99, 0.999, 0.9995 or 0.9999 |
+| `failures` | Any of `target`, `slow`, `zone`, `region`, `surge` and `certificate`, in that order |
+| `counts` | How many targets, zones or regions `target`, `slow`, `zone` and `region` break |
+
+### 6.3 Options and reports
+
+By default `loadbeam` prints the events log and a verdict. Options add an HTML
+report, JSON for scripts and agents, or a Markdown summary.
+
+| Option | Does |
+|---|---|
+| `--report <file>` | Writes the report as one HTML page: the verdict, the SLO for each failure, what the stack did and the setting behind it, the traffic, the configuration and the cost |
+| `--json` | Prints every result, and every event with the setting behind it, for scripts and agents |
+| `--summary <file>` | Also appends a Markdown table, for `$GITHUB_STEP_SUMMARY` or a pull request comment |
+| `--no-color` | Plain text. Colour is also off when output is not a terminal, or `NO_COLOR` is set |
+
+```sh
+npx loadbeam stack.yaml --report report.html
+```
+
+The report is built from the website's report, for one stack and every failure
+the file tests. It works offline and prints, with no scripts and nothing from
+outside. It differs from the website's in what one stack calls for:
+
+- The headline is the verdict for the file, such as "Misses the goal in 3 of 4
+  failures", and the header names the file.
+- Each failure's card leads with the recovery goal, as the exit code does. The
+  SLO comes second, and the budget bar follows the SLO, which can hold while
+  the goal is missed.
+- The SLO table has a column for each failure, and each failure has its own
+  timeline, stages, events with their settings, and traffic.
+- Configuration and cost are the one stack's, totalled by part. There is
+  nothing to compare, so no differences and no line-by-line bill.
+- Its link opens the file's stack in the simulator as both stacks.
+
+```sh
+npx loadbeam stack.yaml --json | jq -r '.failures[] | select(.met | not) | .name'
+```
+
+### 6.4 Exit codes
+
+The exit code says whether the stack met the goal, so CI can block a pull
+request on it without reading the output.
+
+| Code | Means |
+|---|---|
+| `0` | The stack meets the goal in every failure tested |
+| `1` | It misses the goal in at least one |
+| `2` | The file or the command cannot be used, or the run stopped |
+
+Only a missed goal exits with `1`, so a pipeline can tell a weak stack from a
+broken file. A missed goal still writes the report. A report that cannot be
+written, or that would replace the stack file, exits with `2`.
+
+### 6.5 GitHub Actions
+
+Block a pull request until the stack meets the goal, with the action in
+Loadbeam's own repository. It fails the step when the goal is missed,
+adds a table of results to the job summary, and with `report: true` uploads the
+report as the run's `loadbeam-report` artifact. Add this as
+`.github/workflows/resilience.yml`:
+
+```yaml
+name: Resilience
+
+on:
+  pull_request:
+    paths:
+      - stack.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  loadbeam:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Loadbeam/sim.LoadBeam@v0.8.0
+        with:
+          stack: stack.yaml
+          report: true
+```
+
+| Input | Required | Means |
+|---|---|---|
+| `stack` | Yes | The path to the stack file |
+| `report` | No | `true` uploads the HTML report as an artifact, even when the goal is missed |
+| `report-name` | No | The artifact's name, `loadbeam-report` by default. Each run of the action in a workflow run needs its own, such as one per matrix job |
+| `version` | When pinned to a commit | The `loadbeam` release to run, such as `0.8.0` |
+
+Pinned to a release, the action runs the `loadbeam` published with it, so the
+engine cannot change under a pinned workflow. Pinned to a commit, it needs
+`version`. To get each new release as its own pull request, add
+`.github/dependabot.yml`:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+### 6.6 Other CI
+
+GitLab CI, Jenkins or any other runner with Node.js 22.13 runs it the same way.
+Pin the release, so results only change
+when you choose to upgrade.
+
+```yaml
+# .gitlab-ci.yml
+loadbeam:
+  image: node:24
+  script:
+    - npx --yes loadbeam@0.8.0 stack.yaml --report report.html
+  artifacts:
+    when: always
+    paths:
+      - report.html
+```
+
+### 6.7 Coding agents
+
+Agents that can run commands, such as Claude Code or GitHub Copilot's agent,
+use the command line as it is. A server for agents without a shell is planned
+(section 12).
+
+An agent tunes a stack the way an engineer does: change a setting, run the file,
+read the result. `--json` gives it every number and the setting behind
+each event, and exit code `2` comes with a message that names the field and the
+values it takes. Results are deterministic, so a change in the output always
+comes from a change in the file. To set one up, add this to its instructions:
+
+```markdown
+To check the stack, run `npx loadbeam stack.yaml --json`.
+It passes when `passed` is true. For each failure with `met: false`, read
+`events[].setting` to find the setting behind the problem, change it in
+stack.yaml within the range its comment gives, and run it again.
+```
+
+### 6.8 Upgrades
+
+Files live in people's repositories, so an upgrade must never make them export
+again and lose their history. Like Kubernetes manifests, a file names its shape,
+`apiVersion: loadbeam/v1`, apart from `engine`, which says which simulator its
+results were checked on:
 
 - **A new engine** never refuses a file. The warning says the results may
   differ and to set `engine` to the new number once they look right, a one-line
@@ -727,35 +936,25 @@ says which simulator its results were checked on:
 The engine changelog, defaults for new settings, warnings in `--json` and
 `migrate` are built with the first change that needs them.
 
-**Output.** By default it prints each failure's events as the Events log shows
-them, with each event's setting, then a sentence and a verdict for the stack.
-For machines it takes YAML in and gives JSON out:
+### 6.9 When a file is refused
 
-| Option | Gives |
-|---|---|
-| `--json` | Every result, and every event with the setting behind it, for scripts and agents |
-| `--summary <file>` | A Markdown table, for `$GITHUB_STEP_SUMMARY` or a pull request comment |
-| `--no-color` | Plain text. Colour is also off when the output is not a terminal, or `NO_COLOR` is set |
+The file is read as YAML 1.2, so words such as `off` stay words, and checked as
+strictly as a share link, because a typo that is quietly ignored would test a
+different stack. An unknown field, a repeated key, an alias, a merge, a tag, an
+older YAML version, a file over 64 KB or a value out of range stops the run with
+exit code `2`, and the message names the field and what it must be:
 
-**Exit codes.** `0` when the stack meets the goal in every failure tested, `1`
-when it misses in any, and `2` when the file or the command cannot be used or the
-run stops. Nothing else exits with `1`.
-
-**GitHub Actions.** The repository is also an action. Pinned to a release, it runs
-the `loadbeam` published with that release on Node.js 24, so the engine cannot
-change under a pinned workflow, and adds the table to the job summary. Pinned to a
-commit, it needs the release number as `version`.
-
-```yaml
-- uses: Loadbeam/sim.LoadBeam@v0.7.0
-  with:
-    stack: stack.yaml
+```text
+stack.yaml is not valid: stack.interval must be a number from 5 to 60.
 ```
 
-**Requirements.** Node.js 22.13 or newer. The command is one readable file with
-the engine and its YAML parser inside, and no other dependencies.
+Custom failures cannot be run from a file, because the simulator builds them
+from two stacks.
 
-## 6. Acceptance tests
+The command is one readable file with the engine and its YAML parser inside, and
+no other dependencies.
+
+## 7. Acceptance tests
 
 Defaults apply unless stated. These run in CI.
 
@@ -786,7 +985,7 @@ Defaults apply unless stated. These run in CI.
 | 23 | Report viewed, then downloaded | It shows inside Finish with its own styles and no blocked content; its totals equal the cockpit's, it loads nothing from outside, and names containing HTML appear as text |
 | 24 | First visit, keyboard only: the tour from the welcome to Download report | Completes; nothing the visitor set or ran changes, and a shared link opens without it |
 
-## 7. Engineering
+## 8. Engineering
 
 | Concern | Decision |
 |---|---|
@@ -796,20 +995,21 @@ Defaults apply unless stated. These run in CI.
 | Hosting | Cloudflare Workers Static Assets, no Worker script |
 | Runtime dependencies | React, and `yaml` for the command line and Export for CI: a strict YAML 1.2 parser with no dependencies of its own, loaded only when used. Anything more needs a written reason |
 
-```
+```text
 src/engine/     simulation, no imports from ui/
 src/vendors/    one profile per product: defaults, sources, dates, labels
 src/scenarios/  examples, share links and Terraform export
 src/ui/         React interface and the docs page
 prototype/      the agreed design, for reference only
-tests/          acceptance tests, numbered as in section 6
+tests/          acceptance tests, numbered as in section 7
 ```
 
 **Security:** content security policy of `default-src 'none'` with only our own
 scripts, styles, images, worker and frames allowed, and `connect-src 'none'`. No
 inline scripts. The one exception is the blank page the report shows in, which
 allows inline styles and embedded fonts, no scripts, and only our own pages may
-frame it. Dependencies and GitHub Actions are pinned. CI runs gitleaks, pinned by
+frame it. A report file, from Finish or the command line, carries the same
+policy in its own page. Dependencies and GitHub Actions are pinned. CI runs gitleaks, pinned by
 version and checksum, over the whole history, and a security workflow: CodeQL on
 the TypeScript and the workflows, zizmor on the workflows, and a dependency
 review that fails a pull request adding a moderate or worse vulnerability.
@@ -823,7 +1023,7 @@ over 50 ms while simulating. Parts that not everyone needs, such as the report,
 Terraform export, another vendor or another layer, load when first used, and each
 stays under 50 KB.
 
-## 8. Release and deployment
+## 9. Release and deployment
 
 1. Work happens on a branch, in Conventional Commits.
 2. The repository owner reviews locally with `pnpm install` and `pnpm preview`.
@@ -840,12 +1040,12 @@ until then, merges deploy without a tag. semantic-release stays on 25.x because
 The Cloudflare token is stored only as a GitHub secret, scoped to this
 deployment.
 
-Each release also publishes the command line (section 5.5) to npm as `loadbeam`,
+Each release also publishes the command line (section 6) to npm as `loadbeam`,
 with provenance, through npm's trusted publishing: no npm token is stored.
 
 **Rollback:** redeploy the previous version from Cloudflare.
 
-## 9. Phases
+## 10. Phases
 
 The first release, `v0.1.0`, was built in four phases. Each ended with a local
 review.
@@ -857,7 +1057,7 @@ review.
    tests 12 and 18 to 23.
 4. **Hardening:** performance, accessibility, security review, `v0.1.0`.
 
-## 10. Decisions
+## 11. Decisions
 
 | Decision | Outcome |
 |---|---|
@@ -866,16 +1066,16 @@ review.
 | Interface | Decided: one-screen cockpit, Current against Proposed |
 | Cost | Decided: from the first release, from AWS's public price list, with a link to the AWS Pricing Calculator |
 | First vendor | Decided: AWS, with the full stack finished before any other vendor |
-| Roadmap order | Decided: AWS end to end, then the edge and appliances, then the worst days, then other clouds (section 11) |
+| Roadmap order | Decided: AWS end to end, then the edge and appliances, then the worst days, then other clouds (section 12) |
 
-## 11. Roadmap
+## 12. Roadmap
 
 Loadbeam grows in stages. Each stage adds a layer or a kind of failure to the same
 outage, until one failure runs through the whole stack. Stage 1 is open to try,
 and stage 2 is next. Each stage keeps the rules in section 3: every behaviour has a
 source, or it is labelled approximated. Contents may change; the order should not.
 
-Stages are not release numbers. Every merge to `main` makes a release (section 8),
+Stages are not release numbers. Every merge to `main` makes a release (section 9),
 so a stage spans many releases, and the version shown in the simulator counts
 releases, not stages.
 
@@ -903,7 +1103,7 @@ HAProxy and Envoy are not scheduled, and can be added when users ask.
 Appliance and edge vendors publish less about internal behaviour than the clouds
 do, so more of stage 4 is likely to be approximated.
 
-**A command line, ahead of stage 2.** Section 5.5. An MCP server built on it,
+**A command line, ahead of stage 2.** Section 6. An MCP server built on it,
 so that AI agents can run the same simulations as tools, is planned next.
 
 **Parked for stage 2.** Four ALB and Auto Scaling settings that AWS documents but
