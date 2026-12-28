@@ -5,8 +5,20 @@ import {
   unescapeHtml,
 } from "../../scripts/highlight.mjs";
 
-/** What a reader, or a copy button, gets back from the HTML. */
-const text = (html: string) => unescapeHtml(html.replace(/<[^>]*>/g, ""));
+/**
+ * What a reader, or a copy button, gets back from the HTML: the text between
+ * tags. The highlighter escapes every < in the code, so each < opens a tag.
+ */
+function text(html: string) {
+  let out = "";
+  let inTag = false;
+  for (const char of html) {
+    if (char === "<") inTag = true;
+    else if (char === ">" && inTag) inTag = false;
+    else if (!inTag) out += char;
+  }
+  return unescapeHtml(out);
+}
 
 const SAMPLES: [string, string][] = [
   [
@@ -41,7 +53,10 @@ describe("highlight", () => {
         language,
       );
       expect(html).not.toContain("<script");
-      expect(html.replace(/<\/?span[^>]*>/g, "")).not.toMatch(/[<>]/);
+      // Only the spans it adds are tags: nothing else opens one.
+      const tags = html.match(/<[^>]*>/g) ?? [];
+      for (const tag of tags)
+        expect(tag).toMatch(/^<(?:span class="tok-[a-z]+"|\/span)>$/);
     },
   );
 
