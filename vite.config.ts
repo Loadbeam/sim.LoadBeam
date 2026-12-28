@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { highlight, unescapeHtml } from "./scripts/highlight.mjs";
 import { landingResultsPlugin } from "./scripts/landing-results.ts";
 import { specPage } from "./scripts/spec-page.mjs";
 
@@ -21,6 +22,31 @@ function cliPage(): Plugin {
         }
         next();
       });
+    },
+    // Samples are written as plain text in cli.html and coloured here, so the
+    // page ships no highlighter.
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, { filename }) {
+        if (!filename.endsWith("cli.html")) return html;
+        let coloured = 0;
+        const out = html.replace(
+          /<pre><code class="language-([a-z]+)">([^<]*)<\/code><\/pre>/g,
+          (_, language: string, code: string) => {
+            coloured += 1;
+            return `<pre><code class="language-${language}">${highlight(unescapeHtml(code), language)}</code></pre>`;
+          },
+        );
+        // A sample with a tag inside, or written another way, would ship
+        // uncoloured without a word, so the build stops instead.
+        const samples = html.split('<code class="language-').length - 1;
+        if (coloured !== samples) {
+          throw new Error(
+            `cli.html: ${samples - coloured} code sample(s) could not be coloured. Write them as plain text in <pre><code class="language-…">.`,
+          );
+        }
+        return out;
+      },
     },
     generateBundle(_, bundle) {
       const page = bundle["cli.html"];

@@ -135,6 +135,7 @@ for (const path of [
   "/",
   "/docs/",
   "/docs/simulation-engine/architecture/",
+  "/docs/command-line/ci-cd-pipelines/",
   "/cli/",
 ]) {
   for (const theme of ["dark", "light"] as const) {
@@ -171,7 +172,10 @@ test("follows the system theme until the visitor chooses", async ({ page }) => {
 
   await toggle.click();
   await expect(body).toHaveCSS("background-color", dark);
-  await page.getByRole("link", { name: "Read the docs" }).click();
+  await page
+    .locator(".hero")
+    .getByRole("link", { name: "Read the docs" })
+    .click();
   await expect(page).toHaveURL(/docs/);
   await expect(toggle).toBeChecked();
   await page.reload();
@@ -363,35 +367,6 @@ test("the docs header links to the repository on GitHub", async ({ page }) => {
   await expect(github).toHaveText("GitHub");
 });
 
-test("a region stays down until the visitor brings it back", async ({
-  page,
-}) => {
-  await page.clock.install();
-  await page.goto("/");
-  const kill = page.getByRole("button", { name: "Kill us-east-1" });
-  const revive = page.getByRole("button", { name: "Bring us-east-1 back" });
-
-  await page.clock.runFor(30_000);
-  await expect(page.getByText("One app, live in two regions")).toBeVisible();
-  await kill.click();
-  await page.clock.runFor(30_000);
-  await expect(page.getByText("Failed over in 63 s")).toBeVisible();
-  await expect(page.getByText("+63s")).toBeVisible();
-  await revive.click();
-  await page.clock.runFor(30_000);
-  await expect(page.getByText("One app, live in two regions")).toBeVisible();
-  await expect(kill).toBeVisible();
-});
-
-test("visitors can kill a region and bring it back", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.getByRole("button", { name: "Kill us-east-1" }).click();
-  await expect(page.getByText("us-east-1 is down")).toBeVisible();
-  await page.getByRole("button", { name: "Bring us-east-1 back" }).click();
-  await expect(page.getByText("One app, live in two regions")).toBeVisible();
-});
-
 test("the outage shrinks from the keyboard", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("65 s", { exact: true })).toBeVisible();
@@ -402,29 +377,72 @@ test("the outage shrinks from the keyboard", async ({ page }) => {
   await expect(page.getByText("40 s less")).toBeVisible();
 });
 
-test("the cockpit demo plays a recorded run, and pauses", async ({ page }) => {
+test("the hero plays a recorded run of the cockpit, and pauses", async ({
+  page,
+}) => {
   await page.goto("/");
-  const video = page.locator(".demo video");
-  await video.scrollIntoViewIfNeeded();
+  const hero = page.locator(".hero-cockpit");
+  const video = hero.locator("video");
   const time = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
   await expect.poll(time, { timeout: 15_000 }).toBeGreaterThan(1);
-  const caption = page.locator(".demo-caption");
-  const first = await caption.innerText();
-  await expect
-    .poll(() => caption.innerText(), { timeout: 10_000 })
-    .not.toBe(first);
-  await page.getByRole("button", { name: "Pause the cockpit demo" }).click();
+  // The captions follow the run to its verdict, which the window marks.
+  await expect(hero.locator("figcaption")).toContainText(
+    "4 of 4: The stack recovers in 266 s",
+    { timeout: 20_000 },
+  );
+  await expect(hero.locator(".hero-state")).toHaveText("Missed the goal");
+  const pause = hero.getByRole("button", { name: "Pause" });
+  await pause.click();
+  await expect(hero.getByRole("button", { name: "Play" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const paused = await time();
   await page.waitForTimeout(1500);
   expect(await time()).toBe(paused);
+  await hero.getByRole("button", { name: "Play" }).click();
+  await expect.poll(time).toBeGreaterThan(paused);
 });
+
+// /docs/ has no footer.
+for (const path of ["/", "/cli/"]) {
+  test(`${path} shows no version in its footer`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("footer").first()).not.toContainText("Version");
+  });
+}
+
+for (const path of ["/cli/", "/docs/command-line/ci-cd-pipelines/"]) {
+  test(`${path} colours its code samples`, async ({ page }) => {
+    await page.goto(path);
+    for (const kind of ["key", "literal", "command", "flag"]) {
+      await expect(page.locator(`pre .tok-${kind}`).first()).toBeAttached();
+    }
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the hero's recording follows the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto("/");
+    const video = page.locator(".hero-cockpit video");
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentSrc))
+      .toMatch(new RegExp(`/${theme}-[^/]*\\.(webm|mp4)$`));
+  });
+}
 
 test("under reduced motion the illustrations rest on their outcome", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator(".demo-caption")).toContainText("inside the goal");
+  const hero = page.locator(".hero-cockpit");
+  await expect(hero.locator("video")).toHaveCount(0);
+  await expect(hero.locator("img")).toBeVisible();
+  await expect(hero.locator("figcaption")).toContainText(
+    "4 of 4: The stack recovers in 266 s, 206 s over the goal",
+  );
   await expect(page.locator(".layer.on")).toHaveCount(1);
   await expect(page.locator(".layer.on h3")).toHaveText("Storage");
   // The proof shows every tick, the stopped requests and the rule's source.
@@ -443,22 +461,31 @@ test("under reduced motion the illustrations rest on their outcome", async ({
 test("nothing moves by itself under reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "Play", exact: true }),
-  ).toBeVisible();
   const hero = page.locator(".hero");
+  await expect(hero.locator("video")).toHaveCount(0);
+  await expect(hero.getByRole("button")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   const before = await hero.screenshot();
   await page.waitForTimeout(600);
   expect((await hero.screenshot()).equals(before)).toBe(true);
 });
 
-test("the first screen holds the whole outage", async ({ page }) => {
-  await page.goto("/");
-  const deck = await page.locator(".flow-deck").boundingBox();
-  const height = page.viewportSize()?.height ?? 0;
-  expect((deck?.y ?? 0) + (deck?.height ?? 0)).toBeLessThanOrEqual(height + 1);
-});
+for (const path of ["/", "/cli/"]) {
+  test(`${path} gives its first screen to the hero alone`, async ({ page }) => {
+    const sizes = [
+      [1280, 760],
+      [1908, 948],
+      [2560, 1300],
+    ] as const;
+    await page.goto(path);
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      const next = page.locator("main > section").nth(1);
+      const top = (await next.boundingBox())?.y ?? 0;
+      expect(top, `${width}x${height}`).toBeGreaterThanOrEqual(height - 1);
+    }
+  });
+}
 
 test("the failure rows follow the scroll", async ({ page }) => {
   await page.goto("/");
@@ -503,16 +530,6 @@ for (const path of ["/", "/docs/", "/app/", "/cli/"]) {
     await expect(page.locator("a.logo").first()).toHaveAttribute("href", "/");
   });
 }
-
-test("a kill in the first moments still starts the outage", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.evaluate(() =>
-    document.querySelector<HTMLButtonElement>(".flow-deck button")?.click(),
-  );
-  await expect(page.getByText("us-east-1 is down")).toBeVisible();
-});
 
 test("the page presents the whole stack, not only load balancers", async ({
   page,
@@ -559,22 +576,6 @@ test("the page compares recovery with cost", async ({ page }) => {
   const rows = page.locator(".options tbody tr");
   await expect(rows).toHaveCount(4);
   await expect(rows.first()).toContainText("Does not recover");
-});
-
-test("the controls sit at the bottom of any window", async ({ page }) => {
-  const sizes = [
-    [390, 844],
-    [1280, 700],
-    [1908, 948],
-    [2560, 1300],
-  ] as const;
-  await page.goto("/");
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    const deck = await page.locator(".flow-deck").boundingBox();
-    const bottom = (deck?.y ?? 0) + (deck?.height ?? 0);
-    expect(Math.abs(bottom - height), `${width}x${height}`).toBeLessThan(2);
-  }
 });
 
 for (const path of ["/", "/docs/", "/cli/"]) {
@@ -780,3 +781,98 @@ test("the CLI page's terminal pauses, and plays on from where it was", async ({
     "false",
   );
 });
+
+// The globe behind the landing and CLI heroes.
+const GLOBE_PAGES = [
+  ["/", ".hero-cockpit"],
+  ["/cli/", ".cli-term"],
+] as const;
+const picture = (page: import("@playwright/test").Page) =>
+  page
+    .locator("canvas.hero-globe")
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+
+for (const [path, player] of GLOBE_PAGES) {
+  test(`${path} draws a globe behind its hero, hidden from screen readers`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const globe = page.locator("canvas.hero-globe");
+    await expect(globe).toHaveAttribute("aria-hidden", "true");
+    const drawn = () =>
+      globe.evaluate((c: HTMLCanvasElement) => {
+        const data =
+          c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data ?? [];
+        let lit = 0;
+        for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) lit++;
+        return lit;
+      });
+    await expect.poll(drawn).toBeGreaterThan(1000);
+  });
+
+  test(`${path}'s Pause stops the globe, and Play starts it`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await page.waitForTimeout(500);
+    await page.locator(player).getByRole("button", { name: "Pause" }).click();
+    await page.waitForTimeout(300);
+    const stopped = await picture(page);
+    await page.waitForTimeout(1200);
+    expect(await picture(page)).toBe(stopped);
+    await page.locator(player).getByRole("button", { name: "Play" }).click();
+    await expect.poll(() => picture(page)).not.toBe(stopped);
+  });
+
+  test(`${path}'s globe can be dragged, from the open background only`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === "phone", "A drag needs a pointer.");
+    await page.goto(path);
+    await page.locator(player).getByRole("button", { name: "Pause" }).click();
+    await page.waitForTimeout(300);
+    const before = await picture(page);
+    // The left gutter, below the header, is open background.
+    await page.mouse.move(12, 420);
+    await page.mouse.down();
+    await page.mouse.move(300, 460, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(() => picture(page)).not.toBe(before);
+    // A drag that starts on the words leaves the globe alone.
+    const moved = await picture(page);
+    const heading = await page.locator("h1").boundingBox();
+    if (!heading) throw new Error("No heading");
+    await page.mouse.move(heading.x + 20, heading.y + heading.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(heading.x + 200, heading.y + heading.height / 2, {
+      steps: 10,
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    expect(await picture(page)).toBe(moved);
+  });
+
+  test(`${path}'s globe rests under reduced motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+    const first = await picture(page);
+    await page.waitForTimeout(1200);
+    expect(await picture(page)).toBe(first);
+  });
+
+  test(`${path}'s globe stops when reduced motion is turned on`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // The cockpit swaps its recording for a still too, which can move the
+    // words; let the page settle before comparing.
+    await page.waitForTimeout(1500);
+    const first = await picture(page);
+    await page.waitForTimeout(1200);
+    expect(await picture(page)).toBe(first);
+  });
+}

@@ -33,11 +33,15 @@
 
 /* The hero: the words, and the terminal that shows them. */
 .cli-hero {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: clamp(2rem, 4vw, 4.5rem);
   align-items: center;
-  padding: clamp(5.5rem, 8vw, 7.5rem) var(--gutter) clamp(3rem, 5vw, 5rem);
+  /* The first screen holds the hero alone. The header floats over it. */
+  min-height: 100svh;
+  padding: 6.5rem var(--gutter) 2.5rem;
 }
 
 .cli-hero h1 span {
@@ -386,10 +390,6 @@
   cursor: pointer;
 }
 
-.cli-comment {
-  color: var(--quiet);
-}
-
 /* A pull request's checks, and the summary the action writes. */
 .cli-checks {
   border: 1px solid var(--line);
@@ -626,6 +626,11 @@ ul.cli-list span {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .cli-hero {
+    min-height: 0;
+    padding-top: 6rem;
+  }
+
   .cli-steps,
   .cli-three,
   .cli-join ul {
@@ -650,4 +655,9 @@ ul.cli-list span {
 /* Code in a block keeps the block's size. */
 .cli-page pre code {
   font-size: 1em;
+}
+
+/* The closing band is one colour in both themes, so its command stays plain. */
+.cli-page .cli-join .language-sh span {
+  color: inherit;
 }

@@ -341,3 +341,30 @@ a:hover {
     font-size: 0;
   }
 }
+
+/* Code samples, coloured when the page is built. Each colour keeps 4.5:1 on
+   the page and on the grey code background, in both themes. */
+.tok-key {
+  color: light-dark(#116329, #7ee787);
+}
+
+.tok-string {
+  color: light-dark(#0a3069, #a5d6ff);
+}
+
+.tok-literal {
+  color: light-dark(#0550ae, #79c0ff);
+}
+
+.tok-comment {
+  color: light-dark(#59636e, #9198a1);
+}
+
+.tok-command {
+  color: light-dark(#6e40c9, #d2a8ff);
+}
+
+.tok-flag,
+.tok-variable {
+  color: light-dark(#953800, #ffa657);
+}

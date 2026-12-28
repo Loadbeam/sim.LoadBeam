@@ -1,7 +1,7 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { type Globe, startGlobe } from "../globe/globe.ts";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
-import { releaseOf } from "../version.ts";
 import {
   GITHUB_BLACK,
   GITHUB_WHITE,
@@ -10,9 +10,8 @@ import {
   X_BLACK,
   X_WHITE,
 } from "./brands.ts";
-import { CockpitDemo } from "./CockpitDemo.tsx";
 import { Cost } from "./Cost.tsx";
-import { HeroFlow } from "./HeroFlow.tsx";
+import { HeroCockpit } from "./HeroCockpit.tsx";
 import { Layers } from "./Layers.tsx";
 import { Proof } from "./Proof.tsx";
 import { Roadmap } from "./Roadmap.tsx";
@@ -46,7 +45,20 @@ const ASKS = [
 /** Enough marks to fill a wide screen at both ends of the scroll. */
 const BEATS = Array.from({ length: 44 }, (_, index) => `beat-${index}`);
 
-export function Landing({ version }: { version: string }) {
+export function Landing() {
+  const hero = useRef<HTMLElement>(null);
+  const field = useRef<HTMLCanvasElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const globe = useRef<Globe | null>(null);
+  useEffect(() => {
+    if (!hero.current || !field.current || !words.current) return;
+    globe.current = startGlobe(field.current, hero.current, words.current);
+    return () => globe.current?.destroy();
+  }, []);
+  const pauseGlobe = useCallback(
+    (paused: boolean) => globe.current?.setPaused(paused),
+    [],
+  );
   const theme = useSyncExternalStore(onThemeChange, currentTheme);
   const dark = theme === "dark";
 
@@ -98,11 +110,17 @@ export function Landing({ version }: { version: string }) {
       </header>
 
       <main>
-        <section className="hero" aria-labelledby="hero-title">
-          <div className="hero-copy">
+        <section className="hero" aria-labelledby="hero-title" ref={hero}>
+          <canvas
+            className="hero-globe"
+            ref={field}
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+          <div className="hero-copy" ref={words}>
             <h1 id="hero-title">
               Break it here, <br />
-              not in production.
+              <span className="hero-quiet">not in production.</span>
             </h1>
             <p>
               Loadbeam is a <strong>source-available</strong> outage simulator
@@ -111,8 +129,19 @@ export function Landing({ version }: { version: string }) {
               bottleneck, and see what the fix costs.{" "}
               <strong className="free">Free forever.</strong>
             </p>
+            <div className="actions hero-actions">
+              <a className="solid" href={SIMULATOR}>
+                Open the simulator
+              </a>
+              <a className="outline" href={DOCS}>
+                Read the docs
+              </a>
+            </div>
           </div>
-          <HeroFlow />
+          <HeroCockpit
+            theme={dark ? "dark" : "light"}
+            onPausedChange={pauseGlobe}
+          />
         </section>
 
         <section className="band split" aria-labelledby="tune-title">
@@ -169,17 +198,6 @@ export function Landing({ version }: { version: string }) {
 
         <Layers />
 
-        <section className="band cockpit" aria-labelledby="cockpit-title">
-          <h2 id="cockpit-title">From outage to fix in one run</h2>
-          <p className="cockpit-lead">
-            Pick an outage and press Run. Both stacks take it at peak load, side
-            by side, and every result is scored against your recovery goal. When
-            one misses, Loadbeam finds the cheapest change that meets it, and
-            you see what it bought. <a href={SIMULATOR}>Try it yourself</a>.
-          </p>
-          <CockpitDemo theme={dark ? "dark" : "light"} />
-        </section>
-
         <Cost />
 
         <Proof />
@@ -225,9 +243,6 @@ export function Landing({ version }: { version: string }) {
       </main>
 
       <footer className="band">
-        <p>
-          Version <span title={version}>{releaseOf(version)}</span>
-        </p>
         <p>
           Product names belong to their owners. Loadbeam is not affiliated with
           any vendor it simulates.

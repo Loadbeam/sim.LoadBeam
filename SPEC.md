@@ -397,18 +397,36 @@ infers a cause on its own.
 ## 5. Interface
 
 Four pages. `/`, `/docs/` and `/cli/` have Docs, CLI, Collaborate, GitHub and
-the simulator in their header. The theme follows the system until the visitor uses the switch:
+the simulator in their header, and no version in their footer: the simulator
+shows the release beside its logo. The theme follows the system until the
+visitor uses the switch:
 
-- `/` introduces the project and invites collaborators. It may use motion to
-  explain an idea, with a pause control. Its numbers are arithmetic on documented
-  settings, and it says plainly what is not built yet. It links to GitHub
+- `/` introduces the project and invites collaborators. On a wide screen its
+  first screen holds the headline and a recording of the cockpit on a loop, with a pause control:
+  `tests/fixtures/hero-stack.yaml` loses a region, with auto scaling on and the
+  Events tab showing Proposed. The captions are the run's own events and
+  verdict, and a test keeps them so. Without motion it shows the run's last
+  frame, and a text says what the recording shows. `scripts/record-hero.mjs`
+  records it again. Behind the hero is a dotted globe, as an illustration and
+  not a simulation run: cities send traffic to their nearest AWS region, the
+  main undersea cables carry traffic, and on a fixed schedule a region goes
+  down or a cable is cut and its traffic fails over. It turns eastward, once
+  in ten minutes, and a visitor can drag it but not zoom it. The cockpit's
+  Pause also stops the globe, and without motion it rests. Its coastlines are
+  Natural Earth's, made into `src/ui/globe/land.ts` by `scripts/land-mask.mjs`.
+  Further down it may use motion to explain an idea, with a
+  pause control. Those numbers are arithmetic on documented settings, and it
+  says plainly what is not built yet. It links to GitHub
   issues for corrections, GitHub Discussions for ideas, and Loadbeam on
   LinkedIn and X.
 - `/docs/` is this specification, generated from `SPEC.md` at build time. Each
   example to paste has an icon button that copies it, as the cockpit's
-  snippets have; sample output has none.
-- `/cli/` introduces the command line (section 6). A terminal plays a run on
-  a loop, with a pause control: it misses the goal, one line of `stack.yaml`
+  snippets have; sample output has none. YAML, shell, JSON and Groovy examples
+  are coloured at build time, here and on `/cli/`, in colours that keep 4.5:1
+  contrast in both themes. The page ships no highlighter.
+- `/cli/` introduces the command line (section 6). On a wide screen its first
+  screen holds the headline and a terminal that plays a run on a loop, in
+  front of the same globe as `/`, with a pause control that stops both: it misses the goal, one line of `stack.yaml`
   changes, and the next run meets it. Its lines are the command's own output,
   abridged, and a test keeps them so. Without motion it shows the whole run at
   once, and a text says what it shows. The rest shows how it fits a pipeline, and links to the
@@ -1181,3 +1199,5 @@ the console default).
 - Route 53 pricing: https://aws.amazon.com/route53/pricing/
 - Chrome system requirements: https://support.google.com/chrome/a/answer/7100626
 - Safari 17.5 release notes: https://developer.apple.com/documentation/safari-release-notes/safari-17_5-release-notes
+- Coastlines, public domain: https://www.naturalearthdata.com/about/terms-of-use/
+- Coastlines as TopoJSON: https://github.com/topojson/world-atlas
