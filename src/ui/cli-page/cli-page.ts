@@ -3,6 +3,7 @@ import "../base.css";
 import "../landing/landing.css";
 import "./cli-page.css";
 import { addCopyButton } from "../copy.ts";
+import { startGlobe } from "../globe/globe.ts";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
 import { playTerminal } from "./terminal.ts";
 
@@ -27,5 +28,10 @@ for (const pre of document.querySelectorAll<HTMLPreElement>(
   addCopyButton(pre);
 }
 
+const hero = document.querySelector<HTMLElement>(".cli-hero");
+const field = hero?.querySelector<HTMLCanvasElement>(".hero-globe");
+const words = hero?.querySelector<HTMLElement>(".cli-hero-copy");
+const globe = hero && field && words ? startGlobe(field, hero, words) : null;
+
 const terminal = document.querySelector<HTMLElement>(".cli-term");
-if (terminal) playTerminal(terminal);
+if (terminal) playTerminal(terminal, (paused) => globe?.setPaused(paused));

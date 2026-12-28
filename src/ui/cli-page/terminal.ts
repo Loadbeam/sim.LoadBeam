@@ -149,8 +149,14 @@ const WORDS: Record<State, string> = {
 };
 const TYPING_MS = 38;
 
-/** Plays the script in the terminal, on a loop, with a button that pauses it. */
-export function playTerminal(root: HTMLElement): void {
+/**
+ * Plays the script in the terminal, on a loop, with a button that pauses it.
+ * The same button stops the globe behind the hero, through onPause.
+ */
+export function playTerminal(
+  root: HTMLElement,
+  onPause: (paused: boolean) => void = () => {},
+): void {
   const screen = root.querySelector<HTMLElement>(".cli-screen");
   const status = root.querySelector<HTMLElement>(".cli-status");
   const stepLabel = root.querySelector<HTMLElement>(".cli-step");
@@ -254,6 +260,7 @@ export function playTerminal(root: HTMLElement): void {
     pause.setAttribute("aria-pressed", String(paused));
     pause.textContent = paused ? "Play" : "Pause";
     root.classList.toggle("paused", paused);
+    onPause(paused);
     if (!paused) {
       resume?.();
       resume = null;
@@ -268,6 +275,7 @@ export function playTerminal(root: HTMLElement): void {
     pause.setAttribute("aria-pressed", "false");
     pause.textContent = "Pause";
     root.classList.remove("paused");
+    onPause(false);
     if (still.matches) showAll();
     else void play();
   };

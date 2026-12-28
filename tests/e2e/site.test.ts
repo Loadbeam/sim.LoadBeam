@@ -781,3 +781,98 @@ test("the CLI page's terminal pauses, and plays on from where it was", async ({
     "false",
   );
 });
+
+// The globe behind the landing and CLI heroes.
+const GLOBE_PAGES = [
+  ["/", ".hero-cockpit"],
+  ["/cli/", ".cli-term"],
+] as const;
+const picture = (page: import("@playwright/test").Page) =>
+  page
+    .locator("canvas.hero-globe")
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+
+for (const [path, player] of GLOBE_PAGES) {
+  test(`${path} draws a globe behind its hero, hidden from screen readers`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const globe = page.locator("canvas.hero-globe");
+    await expect(globe).toHaveAttribute("aria-hidden", "true");
+    const drawn = () =>
+      globe.evaluate((c: HTMLCanvasElement) => {
+        const data =
+          c.getContext("2d")?.getImageData(0, 0, c.width, c.height).data ?? [];
+        let lit = 0;
+        for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) > 0) lit++;
+        return lit;
+      });
+    await expect.poll(drawn).toBeGreaterThan(1000);
+  });
+
+  test(`${path}'s Pause stops the globe, and Play starts it`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await page.waitForTimeout(500);
+    await page.locator(player).getByRole("button", { name: "Pause" }).click();
+    await page.waitForTimeout(300);
+    const stopped = await picture(page);
+    await page.waitForTimeout(1200);
+    expect(await picture(page)).toBe(stopped);
+    await page.locator(player).getByRole("button", { name: "Play" }).click();
+    await expect.poll(() => picture(page)).not.toBe(stopped);
+  });
+
+  test(`${path}'s globe can be dragged, from the open background only`, async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === "phone", "A drag needs a pointer.");
+    await page.goto(path);
+    await page.locator(player).getByRole("button", { name: "Pause" }).click();
+    await page.waitForTimeout(300);
+    const before = await picture(page);
+    // The left gutter, below the header, is open background.
+    await page.mouse.move(12, 420);
+    await page.mouse.down();
+    await page.mouse.move(300, 460, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(() => picture(page)).not.toBe(before);
+    // A drag that starts on the words leaves the globe alone.
+    const moved = await picture(page);
+    const heading = await page.locator("h1").boundingBox();
+    if (!heading) throw new Error("No heading");
+    await page.mouse.move(heading.x + 20, heading.y + heading.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(heading.x + 200, heading.y + heading.height / 2, {
+      steps: 10,
+    });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    expect(await picture(page)).toBe(moved);
+  });
+
+  test(`${path}'s globe rests under reduced motion`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+    const first = await picture(page);
+    await page.waitForTimeout(1200);
+    expect(await picture(page)).toBe(first);
+  });
+
+  test(`${path}'s globe stops when reduced motion is turned on`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // The cockpit swaps its recording for a still too, which can move the
+    // words; let the page settle before comparing.
+    await page.waitForTimeout(1500);
+    const first = await picture(page);
+    await page.waitForTimeout(1200);
+    expect(await picture(page)).toBe(first);
+  });
+}

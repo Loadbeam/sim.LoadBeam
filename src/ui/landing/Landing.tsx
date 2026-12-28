@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { type Globe, startGlobe } from "../globe/globe.ts";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, onThemeChange, setTheme } from "../theme.ts";
 import {
@@ -45,6 +46,19 @@ const ASKS = [
 const BEATS = Array.from({ length: 44 }, (_, index) => `beat-${index}`);
 
 export function Landing() {
+  const hero = useRef<HTMLElement>(null);
+  const field = useRef<HTMLCanvasElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const globe = useRef<Globe | null>(null);
+  useEffect(() => {
+    if (!hero.current || !field.current || !words.current) return;
+    globe.current = startGlobe(field.current, hero.current, words.current);
+    return () => globe.current?.destroy();
+  }, []);
+  const pauseGlobe = useCallback(
+    (paused: boolean) => globe.current?.setPaused(paused),
+    [],
+  );
   const theme = useSyncExternalStore(onThemeChange, currentTheme);
   const dark = theme === "dark";
 
@@ -96,8 +110,14 @@ export function Landing() {
       </header>
 
       <main>
-        <section className="hero" aria-labelledby="hero-title">
-          <div className="hero-copy">
+        <section className="hero" aria-labelledby="hero-title" ref={hero}>
+          <canvas
+            className="hero-globe"
+            ref={field}
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+          <div className="hero-copy" ref={words}>
             <h1 id="hero-title">
               Break it here, <br />
               <span className="hero-quiet">not in production.</span>
@@ -118,7 +138,10 @@ export function Landing() {
               </a>
             </div>
           </div>
-          <HeroCockpit theme={dark ? "dark" : "light"} />
+          <HeroCockpit
+            theme={dark ? "dark" : "light"}
+            onPausedChange={pauseGlobe}
+          />
         </section>
 
         <section className="band split" aria-labelledby="tune-title">

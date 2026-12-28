@@ -49,11 +49,12 @@
 
     <main>
       <section class="cli-hero" aria-labelledby="cli-title">
+        <canvas class="hero-globe" aria-hidden="true"></canvas>
         <div class="cli-hero-copy">
           <h1 id="cli-title">Every pull request, <span>tested against an outage.</span></h1>
           <p class="cli-lead">
-            loadbeam runs the simulator's engine on your machine or CI runner. One YAML file, one command, and a verdict
-            your pipeline can act on: which failure misses your recovery goal, and the setting behind it.
+            Infrastructure changes already go through review. Now how they fail does too: every pull request runs outages in
+            your pipeline, and a change that misses your recovery goal fails the check.
           </p>
           <div class="cli-install"><pre><code class="language-sh">npx loadbeam stack.yaml</code></pre></div>
           <div class="actions">

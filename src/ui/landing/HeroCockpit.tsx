@@ -31,13 +31,23 @@ const RECORDINGS = {
 /** The recording's size, in pixels. */
 const SHOT = { wide: 1280, tall: 792 };
 
-/** A recorded run of the cockpit, on a loop, in the theme of the page. */
-export function HeroCockpit({ theme }: { theme: "dark" | "light" }) {
+/**
+ * A recorded run of the cockpit, on a loop, in the theme of the page. Its
+ * Pause also stops the globe behind the hero, through onPausedChange.
+ */
+export function HeroCockpit({
+  theme,
+  onPausedChange,
+}: {
+  theme: "dark" | "light";
+  onPausedChange: (paused: boolean) => void;
+}) {
   const video = useRef<HTMLVideoElement>(null);
   const [still] = useState(prefersStill);
   const [paused, setPaused] = useState(still);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
+  useEffect(() => onPausedChange(paused), [paused, onPausedChange]);
   const [time, setTime] = useState(0);
   const recording = RECORDINGS[theme];
 
