@@ -36,10 +36,11 @@ const diagram = (file, alt) => {
 };
 
 /**
- * Anchors from before the command line became section 6, which moved the
- * sections after it down one. Old links to them still find their pages.
+ * Anchors that have moved: the command line became section 6, which moved the
+ * sections after it down one, and its CI pages merged. Old links still find
+ * their pages.
  */
-const MOVED = new Map([
+export const MOVED = new Map([
   ["5-5-command-line", "6-command-line"],
   ["6-acceptance-tests", "7-acceptance-tests"],
   ["7-engineering", "8-engineering"],
@@ -47,6 +48,12 @@ const MOVED = new Map([
   ["9-phases", "10-phases"],
   ["10-decisions", "11-decisions"],
   ["11-roadmap", "12-roadmap"],
+  // Then GitHub Actions and Other CI became one page, CI/CD pipelines.
+  ["6-5-github-actions", "6-5-ci-cd-pipelines"],
+  ["6-6-other-ci", "6-5-ci-cd-pipelines"],
+  ["6-7-coding-agents", "6-6-coding-agents"],
+  ["6-8-upgrades", "6-7-upgrades"],
+  ["6-9-when-a-file-is-refused", "6-8-when-a-file-is-refused"],
 ]);
 
 /**
@@ -292,12 +299,12 @@ export function renderSpec(markdown, template) {
 }
 
 /**
- * A sitemap of the landing page, the simulator and every docs page, so search
+ * A sitemap of the landing page, the simulator, the CLI page and every docs page, so search
  * engines find the docs without having to follow the tree.
  * @param {string[]} docs Addresses of the docs pages, such as /docs/engine/.
  */
 export function sitemap(docs) {
-  const urls = ["/", "/app/", ...docs]
+  const urls = ["/", "/app/", "/cli/", ...docs]
     .map((path) => `  <url><loc>https://sim.loadbeam.io${path}</loc></url>`)
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>

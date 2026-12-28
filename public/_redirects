@@ -1,3 +1,8 @@
 # Permanent moves, applied by Cloudflare. The command line became section 6.
 /docs/interface/command-line/ /docs/command-line/ 301
 /docs/interface/command-line /docs/command-line/ 301
+# GitHub Actions and Other CI became one page, CI/CD pipelines.
+/docs/command-line/github-actions/ /docs/command-line/ci-cd-pipelines/ 301
+/docs/command-line/github-actions /docs/command-line/ci-cd-pipelines/ 301
+/docs/command-line/other-ci/ /docs/command-line/ci-cd-pipelines/ 301
+/docs/command-line/other-ci /docs/command-line/ci-cd-pipelines/ 301

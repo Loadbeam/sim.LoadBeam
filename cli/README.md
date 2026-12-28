@@ -261,7 +261,32 @@ under you:
 loadbeam:
   image: node:24
   script:
-    - npx --yes loadbeam@0.8.0 stack.yaml
+    - npx --yes loadbeam@0.8.0 stack.yaml --report report.html
+  artifacts:
+    when: always
+    paths:
+      - report.html
+```
+
+```groovy
+// Jenkinsfile, with the Docker Pipeline plugin
+pipeline {
+  agent { docker { image 'node:24' } }
+  // npm needs a cache it can write, whatever user the agent runs as.
+  environment { npm_config_cache = "${WORKSPACE}/.npm" }
+  stages {
+    stage('Loadbeam') {
+      steps {
+        sh 'npx --yes loadbeam@0.8.0 stack.yaml --report report.html'
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'report.html', allowEmptyArchive: true
+        }
+      }
+    }
+  }
+}
 ```
 
 ```sh

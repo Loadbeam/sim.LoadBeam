@@ -396,7 +396,8 @@ infers a cause on its own.
 
 ## 5. Interface
 
-Three pages. The theme follows the system until the visitor uses the switch:
+Four pages. `/`, `/docs/` and `/cli/` have Docs, CLI, Collaborate, GitHub and
+the simulator in their header. The theme follows the system until the visitor uses the switch:
 
 - `/` introduces the project and invites collaborators. It may use motion to
   explain an idea, with a pause control. Its numbers are arithmetic on documented
@@ -406,6 +407,12 @@ Three pages. The theme follows the system until the visitor uses the switch:
 - `/docs/` is this specification, generated from `SPEC.md` at build time. Each
   example to paste has an icon button that copies it, as the cockpit's
   snippets have; sample output has none.
+- `/cli/` introduces the command line (section 6). A terminal plays a run on
+  a loop, with a pause control: it misses the goal, one line of `stack.yaml`
+  changes, and the next run meets it. Its lines are the command's own output,
+  abridged, and a test keeps them so. Without motion it shows the whole run at
+  once, and a text says what it shows. The rest shows how it fits a pipeline, and links to the
+  guide and to npm. Its source is `cli.html`, since `cli/` holds the npm package.
 - `/app` is the simulator, described below. It arrives in phase 3, and share links
   point to it.
 
@@ -769,7 +776,7 @@ counts:
 | Field | Holds |
 |---|---|
 | `apiVersion` | The shape of the file, `loadbeam/v1` |
-| `engine` | The engine the results were checked on. See 6.8 Upgrades |
+| `engine` | The engine the results were checked on. See 6.7 Upgrades |
 | `stack` | Regions and zones, targets, auto scaling, the load balancer, health checks, DNS and the entry point. Each setting names its AWS setting in brackets |
 | `load` | Requests a second on a normal day, where they come from (`worldwide`, or `own` with `shares` by country), the peak as a multiple (1 to 20) and the response size |
 | `goal` | `recovery` in seconds (1 to 270), and `availability`: 0.99, 0.999, 0.9995 or 0.9999 |
@@ -827,10 +834,16 @@ Only a missed goal exits with `1`, so a pipeline can tell a weak stack from a
 broken file. A missed goal still writes the report. A report that cannot be
 written, or that would replace the stack file, exits with `2`.
 
-### 6.5 GitHub Actions
+### 6.5 CI/CD pipelines
 
-Block a pull request until the stack meets the goal, with the action in
-Loadbeam's own repository. It fails the step when the goal is missed,
+Add one step to the pipeline you already have. It reads `stack.yaml` from the
+repository, fails the job when the stack misses the goal (exit code `1`), and
+leaves the results and the report with the build. Pin the release, so results
+only change when you choose to upgrade.
+
+#### GitHub Actions
+
+The action in Loadbeam's own repository fails the step when the goal is missed,
 adds a table of results to the job summary, and with `report: true` uploads the
 report as the run's `loadbeam-report` artifact. Add this as
 `.github/workflows/resilience.yml`:
@@ -838,10 +851,7 @@ report as the run's `loadbeam-report` artifact. Add this as
 ```yaml
 name: Resilience
 
-on:
-  pull_request:
-    paths:
-      - stack.yaml
+on: pull_request
 
 permissions:
   contents: read
@@ -880,11 +890,7 @@ updates:
       interval: weekly
 ```
 
-### 6.6 Other CI
-
-GitLab CI, Jenkins or any other runner with Node.js 22.13 runs it the same way.
-Pin the release, so results only change
-when you choose to upgrade.
+#### GitLab CI
 
 ```yaml
 # .gitlab-ci.yml
@@ -898,7 +904,42 @@ loadbeam:
       - report.html
 ```
 
-### 6.7 Coding agents
+#### Jenkins
+
+A declarative pipeline, with the Docker Pipeline plugin for the Node.js image:
+
+```groovy
+// Jenkinsfile
+pipeline {
+  agent { docker { image 'node:24' } }
+  // npm needs a cache it can write, whatever user the agent runs as.
+  environment { npm_config_cache = "${WORKSPACE}/.npm" }
+  stages {
+    stage('Loadbeam') {
+      steps {
+        sh 'npx --yes loadbeam@0.8.0 stack.yaml --report report.html'
+      }
+      post {
+        always {
+          archiveArtifacts artifacts: 'report.html', allowEmptyArchive: true
+        }
+      }
+    }
+  }
+}
+```
+
+#### Any other runner
+
+Any runner with Node.js 22.13 or newer runs the same command. The job fails on
+exit code `1` or `2`, like any other check, and `--summary` or `--report` write
+results for the build to keep.
+
+```sh
+npx --yes loadbeam@0.8.0 stack.yaml --report report.html
+```
+
+### 6.6 Coding agents
 
 Agents that can run commands, such as Claude Code or GitHub Copilot's agent,
 use the command line as it is. A server for agents without a shell is planned
@@ -917,7 +958,7 @@ It passes when `passed` is true. For each failure with `met: false`, read
 stack.yaml within the range its comment gives, and run it again.
 ```
 
-### 6.8 Upgrades
+### 6.7 Upgrades
 
 Files live in people's repositories, so an upgrade must never make them export
 again and lose their history. Like Kubernetes manifests, a file names its shape,
@@ -942,7 +983,7 @@ results were checked on:
 The engine changelog, defaults for new settings, warnings in `--json` and
 `migrate` are built with the first change that needs them.
 
-### 6.9 When a file is refused
+### 6.8 When a file is refused
 
 The file is read as YAML 1.2, so words such as `off` stay words, and checked as
 strictly as a share link, because a typo that is quietly ignored would test a

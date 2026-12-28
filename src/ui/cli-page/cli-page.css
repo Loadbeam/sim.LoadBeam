@@ -1,0 +1,653 @@
+/* The CLI page: the landing page's type and bands, with a terminal in the hero. */
+.cli-page {
+  --mono: "Red Hat Mono", ui-monospace, monospace;
+  --pass: light-dark(#1b7a4a, #4cc38a);
+  /* The terminal is dark in either theme, as the Events console is. */
+  --term: #0b0c0e;
+  --term-ink: #e6e7e9;
+  --term-quiet: #8d9098;
+  --term-line: #2a2c31;
+  --term-bad: #ff6b84;
+  --term-good: #4cc38a;
+}
+
+.cli-page code,
+.cli-page pre {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+/* Code in a sentence sits a little smaller, so it matches the words beside it. */
+.cli-page code {
+  font-size: 0.9em;
+}
+
+.cli-page .hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The hero: the words, and the terminal that shows them. */
+.cli-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(2rem, 4vw, 4.5rem);
+  align-items: center;
+  padding: clamp(5.5rem, 8vw, 7.5rem) var(--gutter) clamp(3rem, 5vw, 5rem);
+}
+
+.cli-hero h1 span {
+  color: var(--quiet);
+}
+
+.cli-lead {
+  max-width: 31rem;
+  margin-top: 1.4rem;
+  font-size: clamp(1.125rem, 1.4vw, 1.25rem);
+  line-height: 1.45;
+}
+
+.cli-hero .actions {
+  margin-top: 1rem;
+}
+
+/* One command to copy, with its button joined on. */
+.cli-install {
+  max-width: 30rem;
+  margin-top: 2rem;
+  border: 2px solid var(--ink);
+}
+
+.cli-install .code {
+  display: flex;
+}
+
+.cli-install pre {
+  flex: 1;
+  margin: 0;
+  padding: 0.7rem 1rem;
+  overflow-x: auto;
+  font-size: 1.05rem;
+}
+
+.cli-install pre::before {
+  content: "$ ";
+  color: var(--quiet);
+}
+
+.cli-install .copy {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  border: 0;
+  border-left: 2px solid var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cli-page .copy svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.cli-term {
+  margin: 0;
+  border: 1px solid var(--term-line);
+  background: var(--term);
+  color: var(--term-ink);
+}
+
+.cli-term-bar,
+.cli-term-foot {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  color: var(--term-quiet);
+  font: 600 0.8125rem var(--mono);
+}
+
+.cli-term-bar {
+  border-bottom: 1px solid var(--term-line);
+}
+
+.cli-term-foot {
+  border-top: 1px solid var(--term-line);
+  font-size: 0.75rem;
+}
+
+.cli-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.cli-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #3a3c42;
+}
+
+.cli-term-title {
+  flex: 1;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cli-status {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #f2b91d;
+}
+
+.cli-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cli-status[data-state="missed"] {
+  color: var(--term-bad);
+}
+
+.cli-status[data-state="met"] {
+  color: var(--term-good);
+}
+
+.cli-pause {
+  min-height: 24px;
+  margin-left: auto;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--term-line);
+  background: none;
+  color: var(--term-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cli-pause:hover {
+  border-color: var(--term-ink);
+}
+
+.cli-screen {
+  height: clamp(24rem, 40vw, 31rem);
+  overflow: hidden;
+  padding: 1rem 1.1rem;
+  font: 600 0.8125rem / 1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cli-screen .quiet {
+  color: var(--term-quiet);
+}
+
+.cli-screen .bad {
+  color: var(--term-bad);
+}
+
+.cli-screen .good {
+  color: var(--term-good);
+}
+
+.cli-screen .strong {
+  color: #ffffff;
+}
+
+.cli-screen .user {
+  color: var(--term-good);
+}
+
+.cli-screen .path {
+  color: #8fa6ff;
+}
+
+.cli-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  background: var(--term-ink);
+  animation: cli-blink 1s steps(1) infinite;
+}
+
+@keyframes cli-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Paused, or without motion, nothing moves. */
+.cli-term.paused .cli-cursor {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cli-cursor {
+    animation: none;
+  }
+}
+
+/* Without motion the whole session shows, so the screen grows to hold it. */
+.cli-term.still .cli-screen {
+  height: auto;
+}
+
+/* The sections. */
+.cli-rule {
+  border-top: 2px solid var(--ink);
+}
+
+.cli-alt {
+  background: var(--empty);
+}
+
+.cli-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem 4rem;
+  align-items: end;
+  margin-bottom: clamp(2rem, 4vw, 3.5rem);
+}
+
+.cli-head p,
+.cli-note {
+  max-width: 34rem;
+  color: var(--quiet);
+}
+
+.cli-head p {
+  font-size: 1.15rem;
+}
+
+.cli-note {
+  margin: 0.5rem 0 1rem;
+  font-size: 1rem;
+}
+
+.cli-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: cli-step;
+}
+
+.cli-steps li {
+  counter-increment: cli-step;
+  padding: 1.6rem 1.6rem 1.8rem 0;
+  border-top: 2px solid var(--ink);
+}
+
+.cli-steps li + li {
+  padding-left: 1.6rem;
+  border-left: 1px solid var(--line);
+}
+
+.cli-steps li::before {
+  content: counter(cli-step);
+  display: block;
+  margin-bottom: 1rem;
+  color: var(--quiet);
+  font: 700 3.2rem / 1 var(--display);
+}
+
+.cli-steps p {
+  margin-top: 0.6rem;
+  color: var(--quiet);
+}
+
+.cli-steps b,
+.cli-steps code {
+  color: var(--ink);
+}
+
+.cli-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(2rem, 4vw, 4rem);
+  align-items: start;
+}
+
+.cli-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+/* A file or command shown whole, with a copy button in its corner. */
+.cli-code {
+  border: 1px solid var(--line);
+  background: var(--empty);
+}
+
+.cli-alt .cli-code {
+  background: var(--ground);
+}
+
+.cli-code + .cli-code {
+  border-top: 0;
+}
+
+.cli-name {
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--quiet);
+  font: 600 0.8125rem var(--mono);
+}
+
+.cli-code .code {
+  position: relative;
+}
+
+.cli-code pre {
+  margin: 0;
+  padding: 1rem 3.5rem 1rem 1.1rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.cli-three .cli-code pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cli-code.cli-sample pre {
+  padding-right: 1.1rem;
+  color: var(--quiet);
+}
+
+.cli-code .copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ink);
+  background: var(--ground);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.cli-comment {
+  color: var(--quiet);
+}
+
+/* A pull request's checks, and the summary the action writes. */
+.cli-checks {
+  border: 1px solid var(--line);
+  background: var(--ground);
+}
+
+.cli-checks-title,
+.cli-check {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.cli-checks-title {
+  background: var(--empty);
+  font-weight: 600;
+}
+
+.cli-check {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.cli-check:last-child {
+  border-bottom: 0;
+}
+
+.cli-check b,
+.cli-check small {
+  display: block;
+}
+
+.cli-check small {
+  color: var(--quiet);
+  font-size: 0.95rem;
+}
+
+.cli-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cli-mark.bad {
+  background: var(--fail);
+}
+
+.cli-mark.good {
+  background: var(--pass);
+}
+
+.cli-summary {
+  margin-top: 1.5rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  background: var(--ground);
+}
+
+.cli-summary h3 {
+  font:
+    600 1.1rem Barlow,
+    system-ui,
+    sans-serif;
+}
+
+.cli-summary p {
+  margin: 0.4rem 0 0.8rem;
+}
+
+.cli-page table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.cli-page th,
+.cli-page td {
+  padding: 0.5rem 0.6rem 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.cli-page th {
+  border-bottom: 2px solid var(--ink);
+  font-weight: 600;
+}
+
+.cli-miss {
+  color: var(--fail);
+  font-weight: 600;
+}
+
+.cli-codes td:first-child {
+  width: 3rem;
+  font: 600 1.1rem var(--mono);
+}
+
+/* A small picture of the report, which is always light. */
+.cli-report {
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: #111214;
+}
+
+.cli-report-top {
+  padding: 1rem;
+  background: #101114;
+  color: #f3f3f0;
+}
+
+.cli-report-top > p {
+  display: flex;
+  justify-content: space-between;
+  color: #a9acb3;
+  font-size: 0.72rem;
+}
+
+.cli-report-top strong {
+  display: block;
+  margin: 0.6rem 0 0.8rem;
+  font: 700 1.7rem / 0.95 var(--display);
+}
+
+.cli-report-top div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.cli-report-top div p {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #ff4667;
+  color: #a9acb3;
+  font-size: 0.72rem;
+}
+
+.cli-report-top div b {
+  display: block;
+  color: #ff7d94;
+  font: 700 1rem var(--display);
+}
+
+.cli-report-bars {
+  padding: 0.8rem 1rem;
+}
+
+.cli-report-bars i {
+  display: block;
+  height: 10px;
+  margin: 0.35rem 0;
+  background: #86a1ef;
+}
+
+.cli-report-bars i.failing {
+  background: linear-gradient(
+    90deg,
+    #86a1ef 10%,
+    #d3123f 10%,
+    #d3123f 22%,
+    #86a1ef 22%
+  );
+}
+
+.cli-error {
+  margin: 1.5rem 0 0;
+  padding: 0.9rem 1rem;
+  border-left: 4px solid var(--term-bad);
+  background: var(--term);
+  color: var(--term-ink);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.cli-error .cli-prompt {
+  color: var(--term-quiet);
+}
+
+.cli-list {
+  margin-top: 1rem;
+}
+
+ul.cli-list li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+ul.cli-list b,
+ul.cli-list span {
+  display: block;
+}
+
+ul.cli-list span {
+  color: var(--quiet);
+}
+
+/* The closing band: the landing page's yellow one, in teal for the command line.
+   Named with the page, so it outranks the landing page's own .join. */
+.cli-page .cli-join {
+  --ground: #8fd6cb;
+  --quiet: #2c3a38;
+  border-top: 2px solid var(--ink);
+}
+
+.cli-join .lead {
+  margin-bottom: 0;
+}
+
+.cli-join .cli-install {
+  margin-bottom: clamp(2.5rem, 5vw, 4rem);
+}
+
+.cli-join .wordmark {
+  background-image: linear-gradient(
+    100deg,
+    #111214 0%,
+    #2b8c80 35%,
+    #4c66c9 70%,
+    #8a63c9 100%
+  );
+}
+
+@media (max-width: 900px) {
+  .cli-hero,
+  .cli-head,
+  .cli-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cli-steps,
+  .cli-three,
+  .cli-join ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cli-steps li + li {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .cli-screen {
+    height: 26rem;
+    font-size: 0.72rem;
+  }
+
+  .cli-install pre {
+    font-size: 0.95rem;
+  }
+}
+
+/* Code in a block keeps the block's size. */
+.cli-page pre code {
+  font-size: 1em;
+}
