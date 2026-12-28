@@ -1141,3 +1141,31 @@ footer .social img {
 .globe-ink {
   color: var(--ink);
 }
+
+/* A soft overlay in the page's colour behind the hero words: the globe
+   still shows through, darker, and the text keeps its contrast. The cli
+   page uses the same overlay. */
+.hero-copy,
+.cli-hero-copy {
+  position: relative;
+}
+
+/* The overlay reaches past the words; it must not widen a narrow page. */
+.hero,
+.cli-hero {
+  overflow-x: clip;
+}
+
+.hero-copy::before,
+.cli-hero-copy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -18% -22%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--ground) 78%, transparent) 55%,
+    transparent
+  );
+  pointer-events: none;
+}

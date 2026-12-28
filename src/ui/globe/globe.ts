@@ -179,22 +179,19 @@ export function startGlobe(
     landAt = null;
   };
 
-  // The words' box. Traffic, cables, markers and region names are bright,
-  // so none is drawn under the words, and the land there is fainter: the
-  // text keeps its contrast.
+  // The words' box. A region's name there would collide with the headline,
+  // so it is left out; the page's overlay keeps everything else readable.
   let box = { left: 0, top: 0, right: 0, bottom: 0 };
   const measureWords = () => {
     const w = words.getBoundingClientRect();
     const h = canvas.getBoundingClientRect();
     const k = W / (h.width || W);
-    const was = box;
     box = {
       left: (w.left - h.left) * k - 12,
       top: (w.top - h.top) * k - 12,
       right: (w.right - h.left) * k + 12,
       bottom: (w.bottom - h.top) * k + 12,
     };
-    if (box.left !== was.left || box.top !== was.top) landAt = null;
   };
   const underWords = (x: number, y: number, width = 0, height = 0) =>
     x + width > box.left &&
@@ -219,11 +216,7 @@ export function startGlobe(
       for (let x = CELL / 2; x < W; x += CELL) {
         const point = toEarth(view, (x - cx) / R, (cy - y) / R);
         if (!point || !isLand(point.lon, point.lat)) continue;
-        // Fainter under the words, so the headline keeps its contrast.
-        const faint = underWords(x, y) ? 0.4 : 1;
-        const alpha = Math.round(
-          255 * strength * faint * (0.55 + 0.45 * point.z),
-        );
+        const alpha = Math.round(255 * strength * (0.55 + 0.45 * point.z));
         const colour = ((alpha << 24) | (b << 16) | (g << 8) | r) >>> 0;
         const half = (CELL * (0.42 + 0.18 * point.z)) / 2;
         const x0 = Math.max(0, Math.round(x - half));
@@ -246,9 +239,7 @@ export function startGlobe(
   const onScreen = (x: number, y: number) =>
     x > -4 && x < W + 4 && y > top - 4 && y < H + 4;
   const dot = (x: number, y: number, size: number, alpha: number) => {
-    if (alpha < 0.02 || underWords(x - size / 2, y - size / 2, size, size)) {
-      return;
-    }
+    if (alpha < 0.02) return;
     ctx.globalAlpha = Math.min(1, alpha);
     ctx.fillRect(x - size / 2, y - size / 2, size, size);
   };
