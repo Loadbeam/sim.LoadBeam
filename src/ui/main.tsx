@@ -1,7 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Landing } from "./landing/Landing.tsx";
-import { readVersion } from "./version.ts";
 import "./fonts/fonts.css";
 import "./base.css";
 import "./landing/landing.css";
@@ -13,6 +12,6 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <Landing version={readVersion()} />
+    <Landing />
   </StrictMode>,
 );

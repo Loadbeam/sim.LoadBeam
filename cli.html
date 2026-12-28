@@ -55,7 +55,7 @@
             loadbeam runs the simulator's engine on your machine or CI runner. One YAML file, one command, and a verdict
             your pipeline can act on: which failure misses your recovery goal, and the setting behind it.
           </p>
-          <div class="cli-install"><pre><code>npx loadbeam stack.yaml</code></pre></div>
+          <div class="cli-install"><pre><code class="language-sh">npx loadbeam stack.yaml</code></pre></div>
           <div class="actions">
             <a class="solid" href="/docs/command-line/quick-start/">Read the guide</a>
             <a class="outline" href="/app/">Make a stack.yaml</a>
@@ -124,7 +124,7 @@
         <div class="cli-two">
           <div class="cli-code">
             <p class="cli-name">.github/workflows/resilience.yml</p>
-            <pre><code>name: Resilience
+            <pre><code class="language-yaml">name: Resilience
 on: pull_request
 permissions:
   contents: read
@@ -183,8 +183,8 @@ jobs:
           <div>
             <h3>JSON for scripts and agents</h3>
             <p class="cli-note">Every result, and every event with the setting behind it.</p>
-            <div class="cli-code"><pre><code>npx loadbeam stack.yaml --json</code></pre></div>
-            <div class="cli-code cli-sample"><pre><code>{ "passed": false,
+            <div class="cli-code"><pre><code class="language-sh">npx loadbeam stack.yaml --json</code></pre></div>
+            <div class="cli-code cli-sample"><pre><code class="language-json">{ "passed": false,
   "failures": [{
     "name": "6 targets crash",
     "met": false,
@@ -195,7 +195,7 @@ jobs:
           <div>
             <h3>A report to send</h3>
             <p class="cli-note">One page that works offline, with a link back to the simulator.</p>
-            <div class="cli-code"><pre><code>npx loadbeam stack.yaml --report report.html</code></pre></div>
+            <div class="cli-code"><pre><code class="language-sh">npx loadbeam stack.yaml --report report.html</code></pre></div>
             <div class="cli-report" aria-hidden="true">
               <div class="cli-report-top">
                 <p><span>Outage and cost report</span><span>stack.yaml</span></p>
@@ -226,7 +226,7 @@ stack.yaml is not valid: stack.interval must be a number from 5 to 60.
           </div>
           <div class="cli-code cli-sample">
             <p class="cli-name">stack.yaml, in part</p>
-            <pre><code>apiVersion: loadbeam/v1
+            <pre><code class="language-yaml">apiVersion: loadbeam/v1
 engine: 5
 stack:
   regions:
@@ -234,12 +234,12 @@ stack:
       zones: 2
     - id: us-west-2
       zones: 2
-  targetsPerZone: 6 <span class="cli-comment"># Targets per zone: 1 to 5000</span>
-  interval: 30 <span class="cli-comment"># Check interval (HealthCheckIntervalSeconds), s: 5 to 60</span>
-  unhealthy: 2 <span class="cli-comment"># Failures to remove (UnhealthyThresholdCount): 2 to 10</span>
-  entry: accelerator <span class="cli-comment"># Entry point: failover, latency, accelerator</span>
-  balancer: ALB <span class="cli-comment"># Load balancer: ALB, NLB</span>
-  <span class="cli-comment"># ...one line for each setting, then the load</span>
+  targetsPerZone: 6 # Targets per zone: 1 to 5000
+  interval: 30 # Check interval (HealthCheckIntervalSeconds), s: 5 to 60
+  unhealthy: 2 # Failures to remove (UnhealthyThresholdCount): 2 to 10
+  entry: accelerator # Entry point: failover, latency, accelerator
+  balancer: ALB # Load balancer: ALB, NLB
+  # ...one line for each setting, then the load
 goal:
   recovery: 60
   availability: 0.999
@@ -248,7 +248,7 @@ failures:
   - zone
 counts:
   target: 6
-  <span class="cli-comment"># ...</span></code></pre>
+  # ...</code></pre>
           </div>
         </div>
       </section>
@@ -260,7 +260,7 @@ counts:
             Add one step to the pipeline you already have. It reads <code>stack.yaml</code> from your repository, fails
             the job when the stack misses the goal, and leaves the results and the report with the build.
           </p>
-          <div class="cli-install"><pre><code>npx loadbeam stack.yaml</code></pre></div>
+          <div class="cli-install"><pre><code class="language-sh">npx loadbeam stack.yaml</code></pre></div>
           <ul>
             <li class="ask">
               <h3><a href="/docs/command-line/quick-start/">Quick start</a></h3>

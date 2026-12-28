@@ -3,6 +3,7 @@
 // (4.2, say) a page of its own under it.
 import { readFileSync } from "node:fs";
 import { Marked } from "marked";
+import { highlight } from "./highlight.mjs";
 
 const EDIT = "https://github.com/Loadbeam/sim.LoadBeam/edit/main/SPEC.md";
 
@@ -149,6 +150,11 @@ function renderBody(page, before) {
   const lift = page.depth === 2 ? 1 : 2;
   const marked = new Marked({
     renderer: {
+      code({ text, lang }) {
+        const language = lang?.match(/^[a-z]+$/)?.[0];
+        const name = language ? ` class="language-${language}"` : "";
+        return `<pre><code${name}>${highlight(text, language)}</code></pre>\n`;
+      },
       heading({ tokens, depth, text }) {
         const html = this.parser.parseInline(tokens);
         const id = slug(text);
