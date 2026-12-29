@@ -1106,7 +1106,10 @@ simulator's for `apps/sim`; the command line's build and run for
 `packages/cli` or `action.yml`; and Terraform export for the engine. A change to
 a package checks everything that uses it, and a change to CI, scripts, fixtures
 or shared configuration checks everything. Lighthouse runs whenever browser
-tests do. A push to `main` runs every check.
+tests do. A push to `main` runs every check. Each check is a job of its own,
+so a failure names what broke, and the browser tests and Lighthouse use the one
+build that deploys rather than building again. A last job, Checks, passes when
+every other job passed or was skipped, and is the one check `main` requires.
 
 **Budgets, enforced in CI:** under 150 KB of gzipped JavaScript to open any page,
 Lighthouse performance 95+, the speeds in section 4.4, and no main-thread task
