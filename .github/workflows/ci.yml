@@ -60,16 +60,12 @@ jobs:
           printf '%s\n' "$files"
           printf '%s\n' "$files" | node scripts/changes.mjs $all >> "$GITHUB_OUTPUT"
 
-  checks:
-    name: Checks
-    needs: [changes]
+  lint:
+    name: Lint, types and audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      SITE: ${{ needs.changes.outputs.site }}
-      SIM: ${{ needs.changes.outputs.sim }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,32 +87,70 @@ jobs:
         run: |
           pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
           printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose
-
-      - run: pnpm check
-      - if: needs.changes.outputs.cli == 'true'
-        run: pnpm build:cli
-      - if: needs.changes.outputs.cli == 'true'
-        name: Run the CLI as a user would
-        run: node packages/cli/dist/loadbeam.mjs --summary "$GITHUB_STEP_SUMMARY" --report "$RUNNER_TEMP/report.html" -- tests/fixtures/stack.yaml
+      - run: pnpm lint
+      - run: pnpm typecheck
       - run: pnpm audit --prod
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  cli:
+    name: CLI
+    needs: [changes]
+    if: needs.changes.outputs.cli == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:cli
+      - name: Run the CLI as a user would
+        run: node packages/cli/dist/loadbeam.mjs --summary "$GITHUB_STEP_SUMMARY" --report "$RUNNER_TEMP/report.html" -- tests/fixtures/stack.yaml
+
+  # The one build that is tested and deployed. Later jobs download it rather
+  # than building again, so what ships is what passed.
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm size
-      - if: env.SITE == 'true' || env.SIM == 'true'
-        run: pnpm exec playwright install --with-deps chromium
-      # site.test.ts covers loadbeam.io's pages; the rest, the simulator.
-      - if: env.SITE == 'true' || env.SIM == 'true'
-        name: Browser tests
-        run: |
-          tests=()
-          if [ "$SITE" != "true" ]; then
-            mapfile -t tests < <(ls tests/e2e/*.test.ts | grep -v '/site\.test\.ts$')
-          elif [ "$SIM" != "true" ]; then
-            tests=(tests/e2e/site.test.ts)
-          fi
-          pnpm test:e2e "${tests[@]}"
-      - if: env.SITE == 'true' || env.SIM == 'true'
-        run: pnpm lighthouse
-
       # Both sites joined, as the simulator's Worker serves them, and the
       # site alone, for its own Worker at loadbeam.io.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -131,6 +165,115 @@ jobs:
           path: apps/site/dist
           if-no-files-found: error
           retention-days: 7
+
+  # site.test.ts covers loadbeam.io's pages; the rest, the simulator.
+  e2e-site:
+    name: Browser tests (site)
+    needs: [changes, build]
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: joined
+          path: dist
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Browser tests
+        run: pnpm test:e2e tests/e2e/site.test.ts
+
+  e2e-sim:
+    name: Browser tests (simulator)
+    needs: [changes, build]
+    if: needs.changes.outputs.sim == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: joined
+          path: dist
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Browser tests
+        run: |
+          mapfile -t tests < <(ls tests/e2e/*.test.ts | grep -v '/site\.test\.ts$')
+          pnpm test:e2e "${tests[@]}"
+
+  lighthouse:
+    name: Lighthouse
+    needs: [changes, build]
+    if: needs.changes.outputs.site == 'true' || needs.changes.outputs.sim == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: joined
+          path: dist
+      - run: pnpm lighthouse
+
+  # The one check branch protection requires: every job before it passed, or
+  # was skipped because the change could not affect it.
+  checks:
+    name: Checks
+    needs:
+      [
+        changes,
+        lint,
+        unit,
+        cli,
+        build,
+        e2e-site,
+        e2e-sim,
+        lighthouse,
+        terraform,
+        secrets,
+      ]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [ "$FAILED" = "true" ]; then
+            echo "::error::A check above failed or was cancelled."
+            exit 1
+          fi
 
   # Export stack must give a file Terraform accepts, for every kind of stack.
   terraform:
@@ -199,7 +342,7 @@ jobs:
   # "true" then, and the first tag will cover everything since v0.0.0.
   release:
     name: Release
-    needs: [checks, secrets, terraform]
+    needs: [checks]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       vars.RELEASES_ENABLED == 'true'
@@ -280,12 +423,11 @@ jobs:
   # Cloudflare secrets stored in the "production" environment.
   deploy:
     name: Deploy
-    needs: [checks, secrets, terraform, release]
+    needs: [checks, release]
     if: >-
       !cancelled() && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
-      needs.checks.result == 'success' && needs.secrets.result == 'success' &&
-      needs.terraform.result == 'success' &&
+      needs.checks.result == 'success' &&
       needs.release.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -325,13 +467,12 @@ jobs:
   # moves, sim.loadbeam.io serves the same pages from the joined build.
   deploy-site:
     name: Deploy site
-    needs: [changes, checks, secrets, terraform, release]
+    needs: [changes, checks, release]
     if: >-
       !cancelled() && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
       needs.changes.outputs.deploy_site == 'true' &&
-      needs.checks.result == 'success' && needs.secrets.result == 'success' &&
-      needs.terraform.result == 'success' &&
+      needs.checks.result == 'success' &&
       needs.release.result != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 25
