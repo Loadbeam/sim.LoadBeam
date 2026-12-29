@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "landing-loadbeam",
+  "compatibility_date": "2026-12-10",
+  // loadbeam.io: the landing page, /cli/ and the docs. Assets only: there is
+  // no Worker script, so no code runs on the server.
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "loadbeam.io", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false
+}

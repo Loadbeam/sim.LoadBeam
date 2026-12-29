@@ -1099,6 +1099,15 @@ CodeQL leaves out `apps/sim/prototype/`, which never ships. A pull request with 
 CodeQL alert of medium or worse does not merge. An alert is fixed, or dismissed
 with a reason that names the check or test showing it cannot happen.
 
+**Checks by what changed.** A pull request runs lint, types, unit tests and the
+build every time, and the rest by the files it touches (`scripts/changes.mjs`):
+the site's browser tests for `apps/site`, `SPEC.md` or its diagrams; the
+simulator's for `apps/sim`; the command line's build and run for
+`packages/cli` or `action.yml`; and Terraform export for the engine. A change to
+a package checks everything that uses it, and a change to CI, scripts, fixtures
+or shared configuration checks everything. Lighthouse runs whenever browser
+tests do. A push to `main` runs every check.
+
 **Budgets, enforced in CI:** under 150 KB of gzipped JavaScript to open any page,
 Lighthouse performance 95+, the speeds in section 4.4, and no main-thread task
 over 50 ms while simulating. Parts that not everyone needs, such as the report,
@@ -1125,7 +1134,10 @@ and `/cli/` go to the same paths on `loadbeam.io`, and `sim.loadbeam.io/` goes
 to `/app/`.
 
 The split into two sites is under way, in the steps of its plan. Until the
-step that moves the site, `sim.loadbeam.io` serves every page.
+step that moves the site, `sim.loadbeam.io` serves every page, from both
+builds joined, and `loadbeam.io` serves the site's pages from `apps/site`
+alone, deployed on every merge that changes them. Links from the site to the
+simulator name `https://sim.loadbeam.io/app/` in full, so they work from both.
 
 A `v0.0.0` tag is seeded so the first feature release is `v0.1.0`. Tagging stays
 switched off until phase 4 so that earlier phases do not use up version numbers;

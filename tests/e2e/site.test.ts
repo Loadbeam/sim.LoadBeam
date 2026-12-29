@@ -100,7 +100,7 @@ test("unknown addresses return a 404 page that runs terraform", async ({
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Back to the simulator" }),
-  ).toHaveAttribute("href", "/app/");
+  ).toHaveAttribute("href", "https://sim.loadbeam.io/app/");
   await expect(
     page.getByRole("link", { name: "Go to the home page" }),
   ).toBeVisible();
@@ -614,11 +614,11 @@ test("the landing page leads to the simulator, and shows its numbers", async ({
   const outage = page.locator(".options tbody tr").nth(2).locator("td").first();
   const recovery = (await outage.innerText()).trim();
 
-  await page
-    .locator(".top")
-    .getByRole("link", { name: "Open simulator" })
-    .click();
-  await expect(page).toHaveURL(/\/app\/$/);
+  // The link names sim.loadbeam.io in full; the test opens this build's copy.
+  await expect(
+    page.locator(".top").getByRole("link", { name: "Open simulator" }),
+  ).toHaveAttribute("href", "https://sim.loadbeam.io/app/");
+  await page.goto("/app/");
   const total = page.locator(".costs tfoot");
   await expect(total).toContainText(one ?? "");
   await expect(total).toContainText(accelerated ?? "");
@@ -648,7 +648,8 @@ for (const path of ["/", "/docs/", "/cli/"]) {
     await page.goto(path);
     const link = page.locator(".top").getByRole("link", { name: /simulator$/ });
     await expect(link).toBeInViewport();
-    await expect(link).toHaveAttribute("href", "/app/");
+    // Absolute, so it works from loadbeam.io too.
+    await expect(link).toHaveAttribute("href", "https://sim.loadbeam.io/app/");
   });
 }
 
