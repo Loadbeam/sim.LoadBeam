@@ -1,7 +1,7 @@
-# sim.loadbeam.io: specification
+# Loadbeam: specification
 
 Status: approved 2026-12-19, revised 2026-12-25 for what Loadbeam does today
-and the roadmap. Vendor facts checked 2026-12-19. This is the working
+and the roadmap, and 2026-12-29 for the split into two sites. Vendor facts checked 2026-12-19. This is the working
 specification, and every vendor rule needs a source. Spot a mistake?
 [Suggest an edit](https://github.com/Loadbeam/sim.LoadBeam/edit/main/SPEC.md).
 
@@ -31,7 +31,8 @@ Global Accelerator, ALB, NLB, certificates and EC2 Auto Scaling. The roadmap in
 section 12 covers the rest.
 
 It runs entirely in the browser: no backend, no API calls, no accounts, no
-tracking.
+tracking. It lives at two addresses: `loadbeam.io` introduces it and holds this
+guide, and the simulator runs at `sim.loadbeam.io`.
 
 **It promises behaviour, not prediction.** It shows how a configuration reacts
 and why. It does not forecast the exact latency of a real system, and the UI
@@ -212,17 +213,20 @@ Nothing leaves the browser.
 
 #### How Loadbeam reaches you
 
-A static site. GitHub checks every change and
-deploys it when it is merged, Cloudflare serves the files over HTTPS, and the
-simulator runs in the visitor's browser. Nothing else is involved.
+Two static sites from one repository: `loadbeam.io` for the landing page, the
+command line page and these docs, and `sim.loadbeam.io` for the simulator.
+GitHub checks every change and deploys it when it is merged, Cloudflare serves
+the files over HTTPS, and the simulator runs in the visitor's browser. Nothing
+else is involved.
 
 ![How Loadbeam reaches you](docs/diagrams/hosting.svg)
 
 - **Build and deploy.** Every change is a pull request that CI checks (section
-  8). Merging tags a release and deploys that build to Cloudflare (section 9).
+  8). Merging deploys each site whose files changed, and tags a release when
+  the engine, the simulator or the command line changed (section 9).
   AWS prices arrive the same way, as a monthly pull request.
 - **Cloudflare.** DNS for `loadbeam.io`, TLS at the edge with HSTS, and Workers
-  Static Assets: static files with no server code. Every response carries the
+  Static Assets: static files with no server code, one Worker for each site. Every response carries the
   security headers in section 8.
 - **The browser.** Runs every simulation. Stacks live in the link after `#`,
   which browsers never send to a server. Only the theme, the tour and the panel
@@ -396,9 +400,11 @@ infers a cause on its own.
 
 ## 5. Interface
 
-Four pages. `/`, `/docs/` and `/cli/` have Docs, CLI, Collaborate, GitHub and
-the simulator in their header, and no version in their footer: the simulator
-shows the release beside its logo. The theme follows the system until the
+Four pages on two sites. `loadbeam.io` serves `/`, `/docs/` and `/cli/`, which
+have Docs, CLI, Collaborate, GitHub and the simulator in their header, and no
+version in their footer. `sim.loadbeam.io` serves the simulator at `/app/`, and
+its `/` opens the simulator. The simulator shows the release beside its logo,
+and the logo links to `loadbeam.io`. The theme follows the system until the
 visitor uses the switch:
 
 - `/` introduces the project and invites collaborators. On a wide screen its
@@ -431,8 +437,8 @@ visitor uses the switch:
   abridged, and a test keeps them so. Without motion it shows the whole run at
   once, and a text says what it shows. The rest shows how it fits a pipeline, and links to the
   guide and to npm. Its source is `cli.html`, since `cli/` holds the npm package.
-- `/app` is the simulator, described below. It arrives in phase 3, and share links
-  point to it.
+- `sim.loadbeam.io/app/` is the simulator, described below. Share links point
+  to it.
 
 The simulator was agreed from a working prototype on 2026-12-19, kept as
 `prototype/cockpit.html`. It shows layout and behaviour only. Its model is
@@ -555,7 +561,7 @@ are left to the user.
 
 **Report.** One HTML file that works offline, fits a phone and prints one topic to a
 page, with no scripts and no outside files. It holds no Terraform: that is
-Export stack's. Its logo leads to the landing page. The chosen failure opens it,
+Export stack's. Its logo leads to `loadbeam.io`. The chosen failure opens it,
 measured against the availability goal as an SLO: whether each stack keeps it,
 the share of the month's error budget the failure used or when the budget runs
 out, the month's availability and the requests served during the failure. A
@@ -679,8 +685,8 @@ file's one stack as both. Any other value is ignored.
 An unknown address answers 404 with a terminal that types `terraform apply`. The
 plan creates `aws_page.the_one_you_wanted`, wakes the on-call intern and
 destroys a bucket called `definitely-not-a-backdoor`; the apply fails with a
-404. It ends with "It’s a 404." and links back to the simulator and the home
-page. The run is the same for every address, which is never shown. A key or a
+404. It ends with "It’s a 404." and links back to the simulator and to
+`loadbeam.io`. Both sites answer an unknown address this way. The run is the same for every address, which is never shown. A key or a
 click skips to the end; with reduced motion the whole run shows at once. Without
 JavaScript the ending shows alone. Search engines are asked not to index it.
 
@@ -1095,7 +1101,20 @@ stays under 50 KB.
 3. The owner approves by merging the pull request, which starts the release.
 4. GitHub Actions re-runs every check, then semantic-release tags the version
    and the same workflow deploys that exact build, adding only the version
-   number.
+   number. Each site deploys only when its files, or the code it is built from,
+   changed.
+
+A version is released for changes to the engine, the simulator or the command
+line. A commit scoped `site`, such as `feat(site): add a page`, changes only
+`loadbeam.io` and releases nothing; a check fails a pull request whose files
+are all in the site unless its commits use that scope.
+
+Addresses that moved answer with a permanent redirect: `sim.loadbeam.io/docs/`
+and `/cli/` go to the same paths on `loadbeam.io`, and `sim.loadbeam.io/` goes
+to `/app/`.
+
+The split into two sites is under way, in the steps of its plan. Until the
+step that moves the site, `sim.loadbeam.io` serves every page.
 
 A `v0.0.0` tag is seeded so the first feature release is `v0.1.0`. Tagging stays
 switched off until phase 4 so that earlier phases do not use up version numbers;
@@ -1128,6 +1147,7 @@ review.
 |---|---|
 | Visibility and licence | Decided: public, so engineers can check and correct vendor rules. FSL-1.1-ALv2 from 2026-12-22: free to use, change and use at work, but not to sell or offer as a competing product or service. Each release also becomes Apache-2.0 two years after it is made available. Earlier releases stay Apache-2.0 |
 | `loadbeam.io` DNS | Decided: managed by Cloudflare |
+| Site and simulator | Decided 2026-12-29: two sites, `loadbeam.io` for the landing page, the command line page and the docs, `sim.loadbeam.io` for the simulator, built from one repository. One repository because the docs are built from this file and the landing page's figures from the engine, so both change in the same pull request as the code they describe. Each site deploys on its own, and the site releases no version |
 | Interface | Decided: one-screen cockpit, Current against Proposed |
 | Cost | Decided: from the first release, from AWS's public price list, with a link to the AWS Pricing Calculator |
 | First vendor | Decided: AWS, with the full stack finished before any other vendor |

@@ -1,7 +1,9 @@
-# sim.loadbeam.io
+# Loadbeam
 
-Infrastructure outage simulator. v0.1 covers the network layer (DNS and load
-balancers); compute and storage come later. Static files only: no backend, no API calls.
+Infrastructure outage simulator: the site and docs at loadbeam.io, the
+simulator at sim.loadbeam.io, both built from this repository. v0.1 covers the
+network layer (DNS and load balancers); compute and storage come later. Static
+files only: no backend, no API calls.
 `SPEC.md` defines scope and what counts as done. Read the relevant section
 before starting work. If the code needs to differ from it, ask first.
 
