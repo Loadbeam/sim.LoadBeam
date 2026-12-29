@@ -22,6 +22,11 @@ export class Playback {
   reached = FIRST;
   /** Waiting in the middle of a run for what happens next to be worked out. */
   held = false;
+  /**
+   * Skip was pressed while the run could not move yet: its result was still
+   * being worked out. It skips as soon as the run can.
+   */
+  private skipping = false;
   private frame = 0;
   private last = 0;
   private readonly listeners = new Set<() => void>();
@@ -67,6 +72,7 @@ export class Playback {
   reset(): void {
     this.running = false;
     this.held = false;
+    this.skipping = false;
     this.time = FIRST;
     this.reached = FIRST;
     this.changed();
@@ -78,6 +84,7 @@ export class Playback {
     this.time = LEAD_IN;
     this.reached = known ? LAST : LEAD_IN;
     this.play();
+    if (this.skipping) this.skip();
   }
 
   /** Something broke at this moment, so what came after it no longer holds. */
@@ -94,6 +101,7 @@ export class Playback {
     this.held = false;
     if (known) this.reached = LAST;
     this.changed();
+    if (this.skipping) this.skip();
   }
 
   seek(time: number): void {
@@ -107,7 +115,8 @@ export class Playback {
 
   /** Shows the whole result now. */
   skip(): void {
-    if (this.held) return;
+    this.skipping = this.held || !this.running;
+    if (this.skipping) return;
     this.pause();
     this.seek(LAST);
   }

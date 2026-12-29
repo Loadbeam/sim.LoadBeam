@@ -270,6 +270,36 @@ test("the clock reveals a run only as far as it has played", () => {
   vi.unstubAllGlobals();
 });
 
+test("Skip pressed while a result is worked out skips once the run can", () => {
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  // The next failure's results have not all arrived, so no run has begun.
+  const waiting = new Playback();
+  waiting.skip();
+  expect(waiting.finished).toBe(false);
+  waiting.begin(false);
+  expect(waiting).toMatchObject({
+    reached: LAST,
+    finished: true,
+    playing: false,
+  });
+  // Something broke mid-run, and what follows is being worked out.
+  const held = new Playback();
+  held.begin(false);
+  held.cut(40);
+  held.skip();
+  expect(held).toMatchObject({ reached: 40, finished: false });
+  held.release(false);
+  expect(held).toMatchObject({ reached: LAST, finished: true, playing: false });
+  // Reset forgets it, so the next run plays.
+  const reset = new Playback();
+  reset.skip();
+  reset.reset();
+  reset.begin(false);
+  expect(reset).toMatchObject({ finished: false, playing: true });
+  vi.unstubAllGlobals();
+});
+
 // Failover routing sends all 300 requests/s to one region.
 const RATES = [200, 100];
 test("traffic is what clients send, whatever the sample", () => {
