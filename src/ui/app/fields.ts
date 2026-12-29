@@ -1,4 +1,8 @@
-import { offeredTypes, RANGES, type Setup } from "../../scenarios/setup.ts";
+import {
+  offeredTypes,
+  RANGES,
+  type Setup,
+} from "@loadbeam/engine/scenarios/setup.ts";
 
 type Value = Setup[keyof Setup];
 

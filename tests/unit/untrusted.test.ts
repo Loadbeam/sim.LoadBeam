@@ -1,7 +1,7 @@
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import type { Failure } from "@loadbeam/engine/engine/types.ts";
+import { InvalidScenario } from "@loadbeam/engine/engine/validate.ts";
 import { expect, test } from "vitest";
-import { simulate } from "../../src/engine/simulate.ts";
-import type { Failure } from "../../src/engine/types.ts";
-import { InvalidScenario } from "../../src/engine/validate.ts";
 import { scenario, stack } from "./fixtures.ts";
 
 // A share link reaches the engine as plain data. CodeQL cannot see that

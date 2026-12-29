@@ -1,10 +1,10 @@
-import type { Goal } from "../../engine/goal.ts";
-import { STAYS_RECOVERED_FOR } from "../../engine/measure.ts";
+import type { Goal } from "@loadbeam/engine/engine/goal.ts";
+import { STAYS_RECOVERED_FOR } from "@loadbeam/engine/engine/measure.ts";
 import {
   DEFAULT_LOAD,
   EXAMPLES,
   type Example,
-} from "../../scenarios/examples.ts";
+} from "@loadbeam/engine/scenarios/examples.ts";
 import {
   COUNTED,
   type Counted,
@@ -13,7 +13,7 @@ import {
   FAILS_AT,
   MOST_COUNT,
   ONE,
-} from "../../scenarios/failures.ts";
+} from "@loadbeam/engine/scenarios/failures.ts";
 import {
   act,
   type Fault,
@@ -24,16 +24,16 @@ import {
   type Own,
   shift,
   strike,
-} from "../../scenarios/own.ts";
+} from "@loadbeam/engine/scenarios/own.ts";
 import {
   buildStack,
   change,
   DURATION,
   type Load,
   type Setup,
-} from "../../scenarios/setup.ts";
-import type { Shared } from "../../scenarios/share.ts";
-import type { Hit } from "../../scenarios/targets.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import type { Shared } from "@loadbeam/engine/scenarios/share.ts";
+import type { Hit } from "@loadbeam/engine/scenarios/targets.ts";
 import { describeChange } from "./differences.ts";
 
 /** Everything that decides the results. */

@@ -1,25 +1,25 @@
-import { expect, test } from "vitest";
-import { assess } from "../../src/engine/goal.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import { Traffic } from "../../src/engine/traffic.ts";
+import { assess } from "@loadbeam/engine/engine/goal.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { Traffic } from "@loadbeam/engine/engine/traffic.ts";
 import type {
   CertificateExpiry,
   Failure,
   Result,
   Stack,
   ZoneLoss,
-} from "../../src/engine/types.ts";
+} from "@loadbeam/engine/engine/types.ts";
 import {
   capNote,
   cappedIn,
   FAILURES,
   nameOf,
   ONE,
-} from "../../src/scenarios/failures.ts";
-import { failuresFor } from "../../src/scenarios/own.ts";
-import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
-import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
-import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
+} from "@loadbeam/engine/scenarios/failures.ts";
+import { failuresFor } from "@loadbeam/engine/scenarios/own.ts";
+import { GLOBAL_ACCELERATOR_DEFAULTS } from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
+import { NLB_DEFAULTS } from "@loadbeam/engine/vendors/aws-nlb.ts";
+import { ROUTE53_DEFAULTS } from "@loadbeam/engine/vendors/aws-route53.ts";
+import { expect, test } from "vitest";
 import { all, kinds, region, SEEDS, scenario, stack, sum } from "./fixtures.ts";
 
 /** The fixtures send 300 requests a second, peak or not. */

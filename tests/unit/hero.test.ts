@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
 import { expect, test } from "vitest";
-import { PLAIN, runStacks, toText } from "../../src/cli/run.ts";
-import { readStacks } from "../../src/cli/stacks.ts";
-import { ENGINE_VERSION } from "../../src/engine/version.ts";
+import { PLAIN, runStacks, toText } from "../../packages/cli/src/run.ts";
+import { readStacks } from "../../packages/cli/src/stacks.ts";
 import { DESCRIPTION, STEPS, simulated } from "../../src/ui/landing/hero.ts";
 
 // The stack the landing page's recording runs.

@@ -1,8 +1,8 @@
+import type { Bill } from "@loadbeam/engine/cost/bill.ts";
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
+import { labelOf, listed, OWN } from "@loadbeam/engine/scenarios/own.ts";
+import { encodeLink, type Shared } from "@loadbeam/engine/scenarios/share.ts";
 import { useEffect, useRef, useState } from "react";
-import type { Bill } from "../../cost/bill.ts";
-import type { Verdict } from "../../engine/goal.ts";
-import { labelOf, listed, OWN } from "../../scenarios/own.ts";
-import { encodeLink, type Shared } from "../../scenarios/share.ts";
 import { TERRAFORM_ON_DARK, TERRAFORM_ON_LIGHT } from "../landing/brands.ts";
 import type { ReportInput } from "../report/report.ts";
 import { readVersion } from "../version.ts";

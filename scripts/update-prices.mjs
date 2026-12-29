@@ -3,11 +3,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
-import { VCPUS } from "../src/vendors/aws-instances.ts";
-import { AWS_REGIONS } from "../src/vendors/aws-regions.ts";
+// By path, not by package name: the Prices workflow runs this before
+// installing anything, so there is no node_modules to find the package in.
+import { VCPUS } from "../packages/engine/src/vendors/aws-instances.ts";
+import { AWS_REGIONS } from "../packages/engine/src/vendors/aws-regions.ts";
 
 const HOST = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws";
-export const FILE = "src/vendors/aws-prices.json";
+export const FILE = "packages/engine/src/vendors/aws-prices.json";
 
 const INSTANCES = Object.keys(VCPUS);
 /** Regions downloaded at once. EC2's file for one region is hundreds of MB. */

@@ -1,3 +1,8 @@
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
+import type { Result, Stack } from "@loadbeam/engine/engine/types.ts";
+import { FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
+import { OWN, type Own, playsAs } from "@loadbeam/engine/scenarios/own.ts";
+import type { Load } from "@loadbeam/engine/scenarios/setup.ts";
 import {
   type CSSProperties,
   type Dispatch,
@@ -7,11 +12,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { Verdict } from "../../engine/goal.ts";
-import type { Result, Stack } from "../../engine/types.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
-import { OWN, type Own, playsAs } from "../../scenarios/own.ts";
-import type { Load } from "../../scenarios/setup.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { Console } from "./Console.tsx";

@@ -1,3 +1,5 @@
+import { bill } from "@loadbeam/engine/cost/bill.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
 import { expect, test } from "vitest";
 import {
   onePrice,
@@ -5,8 +7,6 @@ import {
   readRows,
   splitCsv,
 } from "../../scripts/update-prices.mjs";
-import { bill } from "../../src/cost/bill.ts";
-import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
 import { EAST, stack } from "./fixtures.ts";
 
 test("empty cells are not quoted in AWS's files", () => {

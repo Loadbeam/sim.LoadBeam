@@ -34,12 +34,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "src/engine/**",
-        "src/vendors/**",
-        "src/scenarios/**",
-        "src/cost/**"
-      ],
+      "includes": ["packages/engine/src/**"],
       "linter": {
         "rules": {
           "style": {

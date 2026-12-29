@@ -5,6 +5,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client"]
   },
-  "include": ["src"],
-  "exclude": ["src/cli"]
+  "include": ["src"]
 }

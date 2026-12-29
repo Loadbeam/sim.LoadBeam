@@ -1,8 +1,12 @@
-import type { BillLine } from "../../cost/bill.ts";
-import type { Verdict } from "../../engine/goal.ts";
-import { REASONS, type Reason, type Result } from "../../engine/types.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
-import type { Setup } from "../../scenarios/setup.ts";
+import type { BillLine } from "@loadbeam/engine/cost/bill.ts";
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
+import {
+  REASONS,
+  type Reason,
+  type Result,
+} from "@loadbeam/engine/engine/types.ts";
+import { FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
+import type { Setup } from "@loadbeam/engine/scenarios/setup.ts";
 import { FIRST, LAST } from "../app/draw-track.ts";
 import { duration, percent } from "../app/words.ts";
 import type { Palette } from "../canvas.ts";

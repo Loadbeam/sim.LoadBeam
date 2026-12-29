@@ -1,5 +1,5 @@
+import type { Setup } from "@loadbeam/engine/scenarios/setup.ts";
 import { type Dispatch, useEffect, useRef } from "react";
-import type { Setup } from "../../scenarios/setup.ts";
 import { besideOpener } from "./beside.ts";
 import { display, type Field, rangeOf, tuning } from "./fields.ts";
 import { Control } from "./StackPanel.tsx";

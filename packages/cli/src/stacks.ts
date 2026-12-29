@@ -1,13 +1,13 @@
-import { Document, isMap, isScalar, parseDocument } from "yaml";
-import { ENGINE_VERSION } from "../engine/version.ts";
-import type { Setup } from "../scenarios/setup.ts";
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
+import type { Setup } from "@loadbeam/engine/scenarios/setup.ts";
 import {
   API_VERSION,
   BadLink,
   readStackFile,
   type StackFile,
-} from "../scenarios/share.ts";
-import { field, rangeOf } from "../ui/app/fields.ts";
+} from "@loadbeam/engine/scenarios/share.ts";
+import { Document, isMap, isScalar, parseDocument } from "yaml";
+import { field, rangeOf } from "../../../src/ui/app/fields.ts";
 
 /** A stack file that will not be run. The message names the file and field. */
 export class BadStacks extends Error {

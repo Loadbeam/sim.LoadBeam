@@ -1,5 +1,5 @@
-import type { Result } from "../../engine/types.ts";
-import type { Subject } from "../../scenarios/own.ts";
+import type { Result } from "@loadbeam/engine/engine/types.ts";
+import type { Subject } from "@loadbeam/engine/scenarios/own.ts";
 import type { Note } from "./draw-flow.ts";
 import type { Traffic } from "./traffic.ts";
 

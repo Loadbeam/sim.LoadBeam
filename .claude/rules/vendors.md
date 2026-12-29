@@ -2,7 +2,7 @@
 
 paths:
 
-- "src/vendors/**"
+- "packages/engine/src/vendors/**"
 
 ---
 

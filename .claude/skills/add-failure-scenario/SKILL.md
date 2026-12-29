@@ -12,7 +12,7 @@ description: Add a failure type or a preset A/B comparison to the simulator. Use
    on the surviving targets.
 3. Add that as a failing acceptance test.
 4. For a new failure type, add the engine behaviour and its timeline events.
-   For a preset, only add data in `src/scenarios`.
+   For a preset, only add data in `packages/engine/src/scenarios`.
 5. Change one setting between A and B. If more must differ, explain why.
 6. Run it with five seeds. The lesson must hold for all of them.
 7. Run `pnpm verify`.

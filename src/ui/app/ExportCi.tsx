@@ -1,6 +1,6 @@
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
+import type { Shared } from "@loadbeam/engine/scenarios/share.ts";
 import { useEffect, useRef, useState } from "react";
-import { FAILURES } from "../../scenarios/failures.ts";
-import type { Shared } from "../../scenarios/share.ts";
 import { readVersion } from "../version.ts";
 import { CopyButton, dayOf, download } from "./ExportStack.tsx";
 
@@ -49,7 +49,7 @@ export function ExportCi({ shared, onBack }: Props) {
     const kept = shared.tests.filter((id) => IDS.includes(id));
     const failures = kept.length > 0 ? kept : [...IDS];
     // Only people who export need the YAML writer, so it loads on first use.
-    import("../../cli/stacks.ts").then(({ writeStacks }) => {
+    import("../../../packages/cli/src/stacks.ts").then(({ writeStacks }) => {
       if (!current) return;
       setFile(
         writeStacks(

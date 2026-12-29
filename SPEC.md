@@ -244,14 +244,14 @@ worker.
 
 ![How Loadbeam runs](docs/diagrams/runs.svg)
 
-- **Interface** (`src/ui/`, `src/scenarios/`). Turns what the visitor sets into a
+- **Interface** (`src/ui/`, `packages/engine/src/scenarios/`). Turns what the visitor sets into a
   `Stack` and a `Scenario`, sends one job per failure and stack, and draws the
   results. It never simulates, so nothing on the main thread takes over 50 ms.
 - **Worker pool** (`src/ui/app/pool.ts`). Up to four workers, one fewer than the
   device's cores. Dragging, Run and fix searches each have their own lane, and a
   newer batch replaces an older one in its lane, so results never arrive out of
   order.
-- **Engine** (`src/engine/`). One function, `simulate(scenario, stack)`, with no
+- **Engine** (`packages/engine/src/engine/`). One function, `simulate(scenario, stack)`, with no
   imports from the interface. It checks the input against the limits, builds the
   regions, then runs a single loop until the run ends.
 
@@ -436,7 +436,7 @@ visitor uses the switch:
   changes, and the next run meets it. Its lines are the command's own output,
   abridged, and a test keeps them so. Without motion it shows the whole run at
   once, and a text says what it shows. The rest shows how it fits a pipeline, and links to the
-  guide and to npm. Its source is `cli.html`, since `cli/` holds the npm package.
+  guide and to npm. Its source is `cli.html`.
 - `sim.loadbeam.io/app/` is the simulator, described below. Share links point
   to it.
 
@@ -1067,9 +1067,12 @@ Defaults apply unless stated. These run in CI.
 | Runtime dependencies | React, and `yaml` for the command line and Export for CI: a strict YAML 1.2 parser with no dependencies of its own, loaded only when used. Anything more needs a written reason |
 
 ```text
-src/engine/     simulation, no imports from ui/
-src/vendors/    one profile per product: defaults, sources, dates, labels
-src/scenarios/  examples, share links and Terraform export
+packages/engine/src/
+  engine/       simulation, no imports from the interface
+  vendors/      one profile per product: defaults, sources, dates, labels
+  scenarios/    examples, share links and Terraform export
+  cost/         monthly bills from AWS prices
+packages/cli/   the command line, published to npm as loadbeam
 src/ui/         React interface and the docs page
 prototype/      the agreed design, for reference only
 tests/          acceptance tests, numbered as in section 7

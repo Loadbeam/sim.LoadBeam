@@ -1,14 +1,18 @@
-import { type Dispatch, useEffect, useRef } from "react";
-import type { Bill, BillLine } from "../../cost/bill.ts";
-import type { Verdict } from "../../engine/goal.ts";
+import type { Bill, BillLine } from "@loadbeam/engine/cost/bill.ts";
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
 import {
   COUNTED,
   type Counted,
   type Counts,
-} from "../../scenarios/failures.ts";
-import type { Fix } from "../../scenarios/fixes.ts";
-import { labelOf, OWN } from "../../scenarios/own.ts";
-import { change, changeFor, type Setup } from "../../scenarios/setup.ts";
+} from "@loadbeam/engine/scenarios/failures.ts";
+import type { Fix } from "@loadbeam/engine/scenarios/fixes.ts";
+import { labelOf, OWN } from "@loadbeam/engine/scenarios/own.ts";
+import {
+  change,
+  changeFor,
+  type Setup,
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { type Dispatch, useEffect, useRef } from "react";
 import { besideOpener } from "./beside.ts";
 import { FoldButton } from "./Folding.tsx";
 import { display, field } from "./fields.ts";

@@ -1,0 +1,11 @@
+{
+  "name": "@loadbeam/engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The simulation engine, vendor profiles, scenarios and costs, shared by the simulator, the command line and the site's build.",
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  }
+}

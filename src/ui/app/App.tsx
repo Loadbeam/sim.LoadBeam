@@ -1,3 +1,28 @@
+import { bill } from "@loadbeam/engine/cost/bill.ts";
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
+import type { Result, Stack } from "@loadbeam/engine/engine/types.ts";
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
+import {
+  COUNTED,
+  type Counts,
+  capNote,
+  cappedIn,
+  SURGE,
+} from "@loadbeam/engine/scenarios/failures.ts";
+import {
+  labelOf,
+  listed,
+  OWN,
+  playsAs,
+} from "@loadbeam/engine/scenarios/own.ts";
+import {
+  buildStack,
+  buildUsage,
+  type Setup,
+  zoneCount,
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { BadLink, decodeLink } from "@loadbeam/engine/scenarios/share.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
 import {
   lazy,
   Suspense,
@@ -9,26 +34,6 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { bill } from "../../cost/bill.ts";
-import type { Verdict } from "../../engine/goal.ts";
-import type { Result, Stack } from "../../engine/types.ts";
-import { ENGINE_VERSION } from "../../engine/version.ts";
-import {
-  COUNTED,
-  type Counts,
-  capNote,
-  cappedIn,
-  SURGE,
-} from "../../scenarios/failures.ts";
-import { labelOf, listed, OWN, playsAs } from "../../scenarios/own.ts";
-import {
-  buildStack,
-  buildUsage,
-  type Setup,
-  zoneCount,
-} from "../../scenarios/setup.ts";
-import { BadLink, decodeLink } from "../../scenarios/share.ts";
-import { AWS_PRICES } from "../../vendors/aws-prices.ts";
 import { Logo } from "../Logo.tsx";
 import { currentTheme, setTheme, type Theme } from "../theme.ts";
 import { readVersion, releaseOf } from "../version.ts";

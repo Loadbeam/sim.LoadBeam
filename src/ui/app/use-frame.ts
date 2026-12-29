@@ -1,5 +1,5 @@
+import { STAYS_RECOVERED_FOR } from "@loadbeam/engine/engine/measure.ts";
 import { useCallback, useSyncExternalStore } from "react";
-import { STAYS_RECOVERED_FOR } from "../../engine/measure.ts";
 import { LAST } from "./draw-track.ts";
 import type { Playback } from "./playback.ts";
 

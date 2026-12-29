@@ -9,8 +9,8 @@ on:
   pull_request:
     paths:
       - scripts/update-prices.mjs
-      - src/vendors/aws-regions.ts
-      - src/vendors/aws-instances.ts
+      - packages/engine/src/vendors/aws-regions.ts
+      - packages/engine/src/vendors/aws-instances.ts
       - .github/workflows/prices.yml
 
 permissions: {}
@@ -42,7 +42,7 @@ jobs:
       - name: Compare
         id: compare
         run: |
-          if git diff --exit-code -- src/vendors/aws-prices.json; then
+          if git diff --exit-code -- packages/engine/src/vendors/aws-prices.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -55,7 +55,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prices
-          path: src/vendors/aws-prices.json
+          path: packages/engine/src/vendors/aws-prices.json
           if-no-files-found: error
           retention-days: 7
 
@@ -92,7 +92,7 @@ jobs:
                 branch: { repositoryNameWithOwner: $repo, branchName: $branch },
                 expectedHeadOid: $head,
                 message: { headline: $title },
-                fileChanges: { additions: [{ path: "src/vendors/aws-prices.json", contents: $contents }] }
+                fileChanges: { additions: [{ path: "packages/engine/src/vendors/aws-prices.json", contents: $contents }] }
               } }
             }' | gh api graphql --input -
           gh pr create --base main --head "$branch" --title "$title" --body "AWS changed at least one price we use. The diff shows the old and new values.

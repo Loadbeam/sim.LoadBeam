@@ -1,9 +1,11 @@
+import { assess } from "@loadbeam/engine/engine/goal.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
+import { DEFAULT_SETUP, type Setup } from "@loadbeam/engine/scenarios/setup.ts";
+import { GLOBAL_ACCELERATOR_DEFAULTS } from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
+import { ROUTE53_DEFAULTS } from "@loadbeam/engine/vendors/aws-route53.ts";
 import { expect, test, vi } from "vitest";
-import { assess } from "../../src/engine/goal.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import { EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
-import { DEFAULT_SETUP, type Setup } from "../../src/scenarios/setup.ts";
 import { LAST } from "../../src/ui/app/draw-track.ts";
 import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
 import { Playback } from "../../src/ui/app/playback.ts";
@@ -23,8 +25,6 @@ import {
   reasons,
   stories,
 } from "../../src/ui/app/words.ts";
-import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
-import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { CRASH, region, scenario, stack } from "./fixtures.ts";
 
 /** The fixtures send 300 requests a second, peak or not. */

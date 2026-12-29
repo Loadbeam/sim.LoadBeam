@@ -1,6 +1,6 @@
+import type { Shared } from "@loadbeam/engine/scenarios/share.ts";
+import type { Exported } from "@loadbeam/engine/scenarios/terraform.ts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Shared } from "../../scenarios/share.ts";
-import type { Exported } from "../../scenarios/terraform.ts";
 
 const FILE_NAME = "loadbeam-proposed.tf";
 
@@ -140,7 +140,7 @@ export function ExportStack({ shared, onBack }: Props) {
   useEffect(() => {
     let current = true;
     // Only people who export need the generator, so it loads on first use.
-    import("../../scenarios/terraform.ts")
+    import("@loadbeam/engine/scenarios/terraform.ts")
       .then(({ exportStack }) =>
         exportStack({
           setup: shared.proposed,

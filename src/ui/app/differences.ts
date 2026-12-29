@@ -1,7 +1,7 @@
-import { EXAMPLES } from "../../scenarios/examples.ts";
-import { COUNTED, nameOf } from "../../scenarios/failures.ts";
-import { placeName, targetName } from "../../scenarios/own.ts";
-import type { Setup } from "../../scenarios/setup.ts";
+import { EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { COUNTED, nameOf } from "@loadbeam/engine/scenarios/failures.ts";
+import { placeName, targetName } from "@loadbeam/engine/scenarios/own.ts";
+import type { Setup } from "@loadbeam/engine/scenarios/setup.ts";
 import { display, field, SECTIONS } from "./fields.ts";
 import type { Plan } from "./state.ts";
 

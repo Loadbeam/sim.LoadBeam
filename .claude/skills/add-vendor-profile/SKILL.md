@@ -13,7 +13,7 @@ description: Add a load balancer or global router to the simulator, or correct a
    assumption stated.
 4. Write a failing acceptance test for each behaviour, with the expected number
    worked out by hand in a comment.
-5. Add the profile, following an existing file in `src/vendors`.
+5. Add the profile, following an existing file in `packages/engine/src/vendors`.
 6. Check each setting has an effect in every topology that offers it. Hide it
    where it does not.
 7. Run `pnpm verify`, then report what is documented, what is approximated and

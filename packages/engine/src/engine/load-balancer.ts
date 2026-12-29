@@ -28,7 +28,7 @@ export interface Checker {
   fresh: Set<number>;
 }
 
-/** Not a setting. See the behaviour in src/vendors. */
+/** Not a setting. See the behaviour in packages/engine/src/vendors. */
 const INITIAL_CHECK = "Initial health check";
 
 export interface Cause {

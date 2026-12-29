@@ -1,3 +1,12 @@
+import type { Result, Stack } from "@loadbeam/engine/engine/types.ts";
+import { FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
+import {
+  NOTHING,
+  type Own,
+  targetsOf,
+} from "@loadbeam/engine/scenarios/own.ts";
+import type { Load } from "@loadbeam/engine/scenarios/setup.ts";
+import type { Deed, Place } from "@loadbeam/engine/scenarios/targets.ts";
 import {
   type CSSProperties,
   type ReactNode,
@@ -6,11 +15,6 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Result, Stack } from "../../engine/types.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
-import { NOTHING, type Own, targetsOf } from "../../scenarios/own.ts";
-import type { Load } from "../../scenarios/setup.ts";
-import type { Deed, Place } from "../../scenarios/targets.ts";
 import { type Palette, readPalette } from "../canvas.ts";
 import { onThemeChange } from "../theme.ts";
 import { Breaks, type OnPlace } from "./Breaks.tsx";

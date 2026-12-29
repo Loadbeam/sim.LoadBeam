@@ -1,3 +1,6 @@
+packages:
+  - packages/*
+
 # Exact versions only, and nothing published in the last 3 days.
 savePrefix: ""
 minimumReleaseAge: 4320

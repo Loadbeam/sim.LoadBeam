@@ -1,8 +1,8 @@
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import type { Scenario, Stack } from "@loadbeam/engine/engine/types.ts";
+import { LIMITS } from "@loadbeam/engine/engine/validate.ts";
+import { ROUTE53_DEFAULTS } from "@loadbeam/engine/vendors/aws-route53.ts";
 import { expect, test } from "vitest";
-import { simulate } from "../../src/engine/simulate.ts";
-import type { Scenario, Stack } from "../../src/engine/types.ts";
-import { LIMITS } from "../../src/engine/validate.ts";
-import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { all, CRASH, region, scenario, stack } from "../unit/fixtures.ts";
 
 // Section 4.3: six failures on two stacks, each at the full 600,000 requests,

@@ -1,11 +1,11 @@
-import { expect, test } from "vitest";
-import { DEFAULT_LOAD } from "../../src/scenarios/examples.ts";
-import { ONE } from "../../src/scenarios/failures.ts";
+import { DEFAULT_LOAD } from "@loadbeam/engine/scenarios/examples.ts";
+import { ONE } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   buildScenario,
   buildStack,
   DEFAULT_SETUP,
-} from "../../src/scenarios/setup.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { expect, test } from "vitest";
 import { type Answer, type Job, work } from "../../src/ui/app/jobs.ts";
 import { Pool, type Thread } from "../../src/ui/app/pool.ts";
 

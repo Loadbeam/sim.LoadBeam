@@ -1,12 +1,12 @@
-import type { Verdict } from "../../engine/goal.ts";
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
 import {
   REASONS,
   type Reason,
   type Result,
   type Stack,
   type TimelineEvent,
-} from "../../engine/types.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
+} from "@loadbeam/engine/engine/types.ts";
+import { FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   type Fault,
   hasTarget,
@@ -16,8 +16,8 @@ import {
   placeName,
   runsIn,
   targetName,
-} from "../../scenarios/own.ts";
-import type { Deed, Hit } from "../../scenarios/targets.ts";
+} from "@loadbeam/engine/scenarios/own.ts";
+import type { Deed, Hit } from "@loadbeam/engine/scenarios/targets.ts";
 
 export const REASON_NAMES: Record<Reason, string> = {
   timedOut: "timed out",

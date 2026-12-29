@@ -1,29 +1,32 @@
-import { expect, test } from "vitest";
-import { GlobalRouting, RecordHealth } from "../../src/engine/global.ts";
-import { createRegions } from "../../src/engine/load-balancer.ts";
-import { stream } from "../../src/engine/random.ts";
-import { simulate } from "../../src/engine/simulate.ts";
+import { GlobalRouting, RecordHealth } from "@loadbeam/engine/engine/global.ts";
+import { createRegions } from "@loadbeam/engine/engine/load-balancer.ts";
+import { stream } from "@loadbeam/engine/engine/random.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
 import type {
   RegionLoss,
   Result,
   Stack,
   TimelineEvent,
-} from "../../src/engine/types.ts";
-import { CERTIFICATE_BEHAVIOUR } from "../../src/vendors/aws-acm.ts";
-import { ALB_BEHAVIOUR } from "../../src/vendors/aws-alb.ts";
-import { AUTO_SCALING_BEHAVIOUR } from "../../src/vendors/aws-autoscaling.ts";
+} from "@loadbeam/engine/engine/types.ts";
+import { CERTIFICATE_BEHAVIOUR } from "@loadbeam/engine/vendors/aws-acm.ts";
+import { ALB_BEHAVIOUR } from "@loadbeam/engine/vendors/aws-alb.ts";
+import { AUTO_SCALING_BEHAVIOUR } from "@loadbeam/engine/vendors/aws-autoscaling.ts";
 import {
   GLOBAL_ACCELERATOR_DEFAULTS as ACCELERATOR,
   GLOBAL_ACCELERATOR_BEHAVIOUR,
-} from "../../src/vendors/aws-global-accelerator.ts";
-import { INSTANCE_BEHAVIOUR } from "../../src/vendors/aws-instances.ts";
-import { NLB_BEHAVIOUR, NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
-import { BILLING } from "../../src/vendors/aws-pricing.ts";
-import { REGION_BEHAVIOUR } from "../../src/vendors/aws-regions.ts";
+} from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
+import { INSTANCE_BEHAVIOUR } from "@loadbeam/engine/vendors/aws-instances.ts";
+import {
+  NLB_BEHAVIOUR,
+  NLB_DEFAULTS,
+} from "@loadbeam/engine/vendors/aws-nlb.ts";
+import { BILLING } from "@loadbeam/engine/vendors/aws-pricing.ts";
+import { REGION_BEHAVIOUR } from "@loadbeam/engine/vendors/aws-regions.ts";
 import {
   ROUTE53_DEFAULTS as ROUTE53,
   ROUTE53_BEHAVIOUR,
-} from "../../src/vendors/aws-route53.ts";
+} from "@loadbeam/engine/vendors/aws-route53.ts";
+import { expect, test } from "vitest";
 import {
   all,
   CRASH,

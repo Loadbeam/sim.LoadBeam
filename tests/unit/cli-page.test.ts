@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { PLAIN, runStacks, toText } from "../../src/cli/run.ts";
-import { readStacks } from "../../src/cli/stacks.ts";
+import { PLAIN, runStacks, toText } from "../../packages/cli/src/run.ts";
+import { readStacks } from "../../packages/cli/src/stacks.ts";
 import { SCRIPT } from "../../src/ui/cli-page/terminal.ts";
 
 // The stack the CLI page's terminal runs, and the one line it changes.

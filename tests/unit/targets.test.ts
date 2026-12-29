@@ -1,6 +1,5 @@
-import { expect, test } from "vitest";
-import { simulate } from "../../src/engine/simulate.ts";
-import { FAILS_AT, FAILURES } from "../../src/scenarios/failures.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { FAILS_AT, FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   act,
   FAULTS,
@@ -15,16 +14,17 @@ import {
   shift,
   strike,
   targetsOf,
-} from "../../src/scenarios/own.ts";
-import { DURATION } from "../../src/scenarios/setup.ts";
-import { decodeLink, encodeLink } from "../../src/scenarios/share.ts";
+} from "@loadbeam/engine/scenarios/own.ts";
+import { DURATION } from "@loadbeam/engine/scenarios/setup.ts";
+import { decodeLink, encodeLink } from "@loadbeam/engine/scenarios/share.ts";
 import {
   BOOT,
   type Deed,
   deedsFor,
   type Place,
   samePlace,
-} from "../../src/scenarios/targets.ts";
+} from "@loadbeam/engine/scenarios/targets.ts";
+import { expect, test } from "vitest";
 import { notesAt } from "../../src/ui/app/notes.ts";
 import {
   INITIAL,

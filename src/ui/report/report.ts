@@ -1,9 +1,9 @@
-import type { Bill, BillLine } from "../../cost/bill.ts";
-import { MONTH, type Verdict } from "../../engine/goal.ts";
-import { REASONS, type Result } from "../../engine/types.ts";
-import { ENGINE_VERSION } from "../../engine/version.ts";
-import { WORLDWIDE_SOURCE } from "../../scenarios/countries.ts";
-import { capNote, FAILS_AT } from "../../scenarios/failures.ts";
+import type { Bill, BillLine } from "@loadbeam/engine/cost/bill.ts";
+import { MONTH, type Verdict } from "@loadbeam/engine/engine/goal.ts";
+import { REASONS, type Result } from "@loadbeam/engine/engine/types.ts";
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
+import { WORLDWIDE_SOURCE } from "@loadbeam/engine/scenarios/countries.ts";
+import { capNote, FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   labelOf,
   listed,
@@ -11,14 +11,14 @@ import {
   ownOf,
   playsAs,
   targetsOf,
-} from "../../scenarios/own.ts";
+} from "@loadbeam/engine/scenarios/own.ts";
 import {
   buildStack,
   buildUsage,
   customerGroups,
-} from "../../scenarios/setup.ts";
-import type { Shared } from "../../scenarios/share.ts";
-import { AWS_PRICES } from "../../vendors/aws-prices.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import type { Shared } from "@loadbeam/engine/scenarios/share.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
 import { differences, shownKeys, value } from "../app/differences.ts";
 import { renderFlow } from "../app/draw-flow.ts";
 import { FIRST, LAST, NEAR, TICKS } from "../app/draw-track.ts";

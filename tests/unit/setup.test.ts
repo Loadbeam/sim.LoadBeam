@@ -1,21 +1,20 @@
-import { expect, test } from "vitest";
-import { bill } from "../../src/cost/bill.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import { LIMITS } from "../../src/engine/validate.ts";
+import { bill } from "@loadbeam/engine/cost/bill.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { LIMITS } from "@loadbeam/engine/engine/validate.ts";
 import {
   COUNTRIES,
   COUNTRY_IDS,
   worldwideShares,
-} from "../../src/scenarios/countries.ts";
-import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
-import { changes } from "../../src/scenarios/fixes.ts";
+} from "@loadbeam/engine/scenarios/countries.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
+import { changes } from "@loadbeam/engine/scenarios/fixes.ts";
 import {
   REGION_IDS,
   type RegionId,
   roundTripMs,
   spareRegion,
-} from "../../src/scenarios/places.ts";
+} from "@loadbeam/engine/scenarios/places.ts";
 import {
   buildScenario,
   buildStack,
@@ -27,9 +26,10 @@ import {
   type Load,
   offeredTypes,
   type Setup,
-} from "../../src/scenarios/setup.ts";
-import { VCPUS } from "../../src/vendors/aws-instances.ts";
-import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { VCPUS } from "@loadbeam/engine/vendors/aws-instances.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
+import { expect, test } from "vitest";
 
 const at = (...list: [RegionId, number][]) =>
   list.map(([id, zones]) => ({ id, zones }));

@@ -1,6 +1,10 @@
-import { REASONS, type Reason, type Result } from "../../engine/types.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
-import { DURATION } from "../../scenarios/setup.ts";
+import {
+  REASONS,
+  type Reason,
+  type Result,
+} from "@loadbeam/engine/engine/types.ts";
+import { FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
+import { DURATION } from "@loadbeam/engine/scenarios/setup.ts";
 import { type Palette, startDrawing } from "../canvas.ts";
 
 export const FIRST = -30;

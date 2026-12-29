@@ -47,7 +47,7 @@ jobs:
       - run: pnpm check
       - run: pnpm build:cli
       - name: Run the CLI as a user would
-        run: node cli/dist/loadbeam.mjs --summary "$GITHUB_STEP_SUMMARY" --report "$RUNNER_TEMP/report.html" -- tests/fixtures/stack.yaml
+        run: node packages/cli/dist/loadbeam.mjs --summary "$GITHUB_STEP_SUMMARY" --report "$RUNNER_TEMP/report.html" -- tests/fixtures/stack.yaml
       - run: pnpm audit --prod
       - run: pnpm build
       - run: pnpm size
@@ -191,7 +191,7 @@ jobs:
         env:
           LOADBEAM_VERSION: ${{ steps.release.outputs.version }}
       - if: steps.release.outputs.version
-        working-directory: cli
+        working-directory: packages/cli
         env:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
@@ -200,7 +200,7 @@ jobs:
             echo "loadbeam@$VERSION is already on npm."
             exit 0
           fi
-          cp ../LICENSE .
+          cp ../../LICENSE .
           npm version "$VERSION" --no-git-tag-version
           npm publish --provenance --access public
 

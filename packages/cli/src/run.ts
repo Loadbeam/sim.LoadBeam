@@ -1,21 +1,25 @@
-import { bill } from "../cost/bill.ts";
-import type { Verdict } from "../engine/goal.ts";
-import { SAMPLE_LIMIT, simulate } from "../engine/simulate.ts";
-import { REASONS, type Result } from "../engine/types.ts";
-import { ENGINE_VERSION } from "../engine/version.ts";
-import { failuresFor, labelOf } from "../scenarios/own.ts";
-import { buildScenario, buildStack, buildUsage } from "../scenarios/setup.ts";
-import type { StackFile } from "../scenarios/share.ts";
-import { judge } from "../ui/app/judge.ts";
-import { type Line, logOf } from "../ui/app/log.ts";
+import { bill } from "@loadbeam/engine/cost/bill.ts";
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
+import { SAMPLE_LIMIT, simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { REASONS, type Result } from "@loadbeam/engine/engine/types.ts";
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
+import { failuresFor, labelOf } from "@loadbeam/engine/scenarios/own.ts";
+import {
+  buildScenario,
+  buildStack,
+  buildUsage,
+} from "@loadbeam/engine/scenarios/setup.ts";
+import type { StackFile } from "@loadbeam/engine/scenarios/share.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
+import { judge } from "../../../src/ui/app/judge.ts";
+import { type Line, logOf } from "../../../src/ui/app/log.ts";
 import {
   causesInShort,
   finding,
   outcome,
   REASON_NAMES,
-} from "../ui/app/words.ts";
-import { buildStackReport } from "../ui/report/stack-report.ts";
-import { AWS_PRICES } from "../vendors/aws-prices.ts";
+} from "../../../src/ui/app/words.ts";
+import { buildStackReport } from "../../../src/ui/report/stack-report.ts";
 
 /** One failure, run on the file's stack, and what it means against the goal. */
 export interface Tested {

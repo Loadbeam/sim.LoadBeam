@@ -1,19 +1,20 @@
 // Runs the engine at build time for the landing page's cost table, so that its
 // numbers are the simulator's own and follow the monthly price update.
-import type { Plugin } from "vite";
-import { bill } from "../src/cost/bill.ts";
-import { simulate } from "../src/engine/simulate.ts";
-import { DEFAULT_LOAD, EXAMPLES } from "../src/scenarios/examples.ts";
-import { FAILURES } from "../src/scenarios/failures.ts";
+
+import { bill } from "@loadbeam/engine/cost/bill.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   buildScenario,
   buildStack,
   buildUsage,
   change,
   type Setup,
-} from "../src/scenarios/setup.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
+import type { Plugin } from "vite";
 import type { LandingResults } from "../src/ui/landing/results.d.ts";
-import { AWS_PRICES } from "../src/vendors/aws-prices.ts";
 
 const ID = "virtual:landing-results";
 
