@@ -1,10 +1,12 @@
 // Confirms that a deploy is really being served: right version, right headers.
 // Retries because a new hostname needs a few minutes to get its certificate.
-const [url = "", version = "", minutes = "10"] = process.argv.slice(2);
+//   node scripts/check-live.mjs URL VERSION MINUTES PAGE...
+// Each page named, such as "" for the home page or "app/", must carry the
+// version, which the stamp wrote into it.
+const [url = "", version = "", minutes = "10", ...PAGES] =
+  process.argv.slice(2);
 const deadline = Date.now() + Number(minutes) * 60_000;
-
-/** Both pages carry the version, and the stamp writes each one. */
-const PAGES = ["", "app/"];
+if (PAGES.length === 0) throw new Error("Name the pages to check.");
 
 async function problem() {
   for (const page of PAGES) {

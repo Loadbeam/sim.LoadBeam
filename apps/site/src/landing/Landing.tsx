@@ -19,7 +19,8 @@ import { TuneDemo } from "./TuneDemo.tsx";
 
 const REPOSITORY = "https://github.com/Loadbeam/sim.LoadBeam";
 const DOCS = "/docs/";
-const SIMULATOR = "/app/";
+// Absolute, so the link works from loadbeam.io as well as sim.loadbeam.io.
+const SIMULATOR = "https://sim.loadbeam.io/app/";
 const ISSUES = `${REPOSITORY}/issues/new`;
 const DISCUSSIONS = "https://github.com/orgs/Loadbeam/discussions";
 const LINKEDIN_PAGE = "https://www.linkedin.com/company/loadbeam";

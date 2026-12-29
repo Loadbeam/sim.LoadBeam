@@ -1,6 +1,7 @@
 // Writes the release version into the already tested pages, so the files that
 // ship are the files CI checked apart from this one value.
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const PLACEHOLDER = '<meta name="app-version" content="dev" />';
@@ -19,10 +20,12 @@ export function stampVersion(html, version) {
   return html.replace(PLACEHOLDER, PLACEHOLDER.replace("dev", version));
 }
 
+// node scripts/stamp-version.mjs VERSION FOLDER PAGE...
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const version = process.argv[2] ?? "";
-  for (const page of ["index.html", "app/index.html"]) {
-    const file = new URL(`../dist/${page}`, import.meta.url);
+  const [version = "", folder = "", ...pages] = process.argv.slice(2);
+  if (pages.length === 0) throw new Error("Name the pages to stamp.");
+  for (const page of pages) {
+    const file = join(folder, page);
     writeFileSync(file, stampVersion(readFileSync(file, "utf8"), version));
   }
   console.log(`Stamped ${version}`);
