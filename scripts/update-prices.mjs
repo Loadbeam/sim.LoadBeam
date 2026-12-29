@@ -3,8 +3,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
-import { VCPUS } from "@loadbeam/engine/vendors/aws-instances.ts";
-import { AWS_REGIONS } from "@loadbeam/engine/vendors/aws-regions.ts";
+// By path, not by package name: the Prices workflow runs this before
+// installing anything, so there is no node_modules to find the package in.
+import { VCPUS } from "../packages/engine/src/vendors/aws-instances.ts";
+import { AWS_REGIONS } from "../packages/engine/src/vendors/aws-regions.ts";
 
 const HOST = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws";
 export const FILE = "packages/engine/src/vendors/aws-prices.json";
