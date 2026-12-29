@@ -12,10 +12,10 @@ before starting work. If the code needs to differ from it, ask first.
 - `pnpm check`: lint, types and unit tests. Run while working.
 - `pnpm verify`: everything CI runs except Lighthouse. Run before a commit.
 - `pnpm format`: fix formatting.
-- `pnpm preview`: build both sites and serve them at http://localhost:4173
-  with the production headers. `pnpm preview:site` serves the site alone at
-  http://localhost:4174, as loadbeam.io does. `pnpm dev:site` and
-  `pnpm dev:sim` do not apply the headers, so check security changes here.
+- `pnpm preview`: build both sites and serve them with the production headers
+  and redirects: the simulator at http://localhost:4173/app/, the site at
+  http://localhost:4174. `pnpm dev:site` and `pnpm dev:sim` do not apply them,
+  so check security changes here.
 
 ## Conventions
 

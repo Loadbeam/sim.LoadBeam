@@ -6,14 +6,14 @@ import { gzipSync } from "node:zlib";
 
 const PAGE_KB = 150;
 const PART_KB = 50;
-const DIST = "dist";
+/** @type {[string, string][]} Each site's build, by the address it serves. */
+const SITES = [
+  ["https://loadbeam.io", "apps/site/dist"],
+  ["https://sim.loadbeam.io", "apps/sim/dist"],
+];
 
-const sizes = new Map(
-  globSync(`${DIST}/assets/*.js`).map((path) => {
-    const code = readFileSync(path, "utf8");
-    return [basename(path), { code, kb: gzipSync(code).length / 1024 }];
-  }),
-);
+/** @type {Map<string, { code: string, kb: number }>} */
+let sizes = new Map();
 
 /**
  * The scripts a file loads by itself. Vite writes `from"./a.js"` for these and
@@ -37,7 +37,7 @@ function filesOf(html) {
   return files;
 }
 
-let failed = sizes.size === 0;
+let failed = false;
 /** @param {string} name @param {number} kb @param {number} limit */
 function report(name, kb, limit) {
   const over = kb > limit;
@@ -47,19 +47,32 @@ function report(name, kb, limit) {
   );
 }
 
-const opened = new Set();
-console.log("To open a page, gzipped:");
-for (const page of globSync(`${DIST}/**/index.html`).sort()) {
-  const files = filesOf(readFileSync(page, "utf8"));
-  for (const name of files) opened.add(name);
-  const kb = [...files].reduce((sum, n) => sum + (sizes.get(n)?.kb ?? 0), 0);
-  report(page.slice(DIST.length).replace("index.html", ""), kb, PAGE_KB);
-}
-console.log("Only when used:");
-for (const [name, { kb }] of sizes) {
-  if (!opened.has(name)) report(name, kb, PART_KB);
+for (const [site, dist] of SITES) {
+  sizes = new Map(
+    globSync(`${dist}/assets/*.js`).map((path) => {
+      const code = readFileSync(path, "utf8");
+      return [basename(path), { code, kb: gzipSync(code).length / 1024 }];
+    }),
+  );
+  if (sizes.size === 0) {
+    console.error(`No JavaScript found in ${dist}.`);
+    failed = true;
+    continue;
+  }
+  const opened = new Set();
+  console.log(`${site}, to open a page, gzipped:`);
+  for (const page of globSync(`${dist}/**/index.html`).sort()) {
+    const files = filesOf(readFileSync(page, "utf8"));
+    for (const name of files) opened.add(name);
+    const kb = [...files].reduce((sum, n) => sum + (sizes.get(n)?.kb ?? 0), 0);
+    report(page.slice(dist.length).replace("index.html", ""), kb, PAGE_KB);
+  }
+  console.log(`${site}, only when used:`);
+  for (const [name, { kb }] of sizes) {
+    if (!opened.has(name)) report(name, kb, PART_KB);
+  }
 }
 if (failed) {
-  console.error(sizes.size === 0 ? "No JavaScript found." : "Over budget.");
+  console.error("Over budget, or a build is missing.");
   process.exit(1);
 }

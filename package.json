@@ -12,10 +12,9 @@
   "scripts": {
     "dev:site": "vite -c apps/site/vite.config.ts",
     "dev:sim": "vite -c apps/sim/vite.config.ts",
-    "build": "vite build -c apps/site/vite.config.ts && vite build -c apps/sim/vite.config.ts && node scripts/join-dist.mjs",
+    "build": "vite build -c apps/site/vite.config.ts && vite build -c apps/sim/vite.config.ts",
     "build:cli": "vite build --config packages/cli/vite.config.ts",
-    "preview": "pnpm build && wrangler dev --port 4173",
-    "preview:site": "pnpm build && wrangler dev --config apps/site/wrangler.jsonc --port 4174",
+    "preview": "pnpm build && node scripts/serve.mjs",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "typecheck": "tsc -p tsconfig.engine.json && tsc -p tsconfig.json && tsc -p tsconfig.cli.json && tsc -p tsconfig.node.json",

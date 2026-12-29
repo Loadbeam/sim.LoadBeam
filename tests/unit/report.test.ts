@@ -208,7 +208,7 @@ test("costs sit side by side, and gold marks only what changes", () => {
 
 test("the logo leads home, and the footer is the landing page's", () => {
   const { page } = make("first");
-  expect(page).toContain('<a class="logo" href="https://sim.loadbeam.io/">');
+  expect(page).toContain('<a class="logo" href="https://loadbeam.io/">');
   expect(page).toContain("Version 0.1.0");
   expect(page).toContain(
     "Product names belong to their owners. Loadbeam is not affiliated with any vendor it simulates.",

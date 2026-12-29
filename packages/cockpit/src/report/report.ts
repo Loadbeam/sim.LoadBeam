@@ -450,12 +450,8 @@ export function buildReport(input: ReportInput): string {
     ? ""
     : `<div class="trade"><div><span>Proposed ${gap > 0 ? "costs" : "saves"}</span><b>${cents(Math.abs(gap) * 12)} a year</b></div><div><span>SLO in ${nameFor(failure)}</span><b>${then(kept(chosenToday.verdict) ? "Kept" : "Broken", kept(chosen.verdict) ? "Kept" : "Broken")}</b></div><div><span>Recovery in ${nameFor(failure)}</span><b>${then(headline(chosenToday.result), headline(chosen.result))}</b></div></div>`;
 
-  let home = "https://sim.loadbeam.io/";
-  try {
-    home = new URL("/", link).href;
-  } catch {
-    // A link that does not parse still leaves the landing page to point at.
-  }
+  // The product's home, wherever the simulator that made the report ran.
+  const home = "https://loadbeam.io/";
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:"><title>Loadbeam report, ${day}</title><style>${FONTS}${styles}</style></head><body>${PATTERNS}

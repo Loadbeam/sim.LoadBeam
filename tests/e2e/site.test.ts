@@ -1,5 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { SIM, SITE } from "./sites.ts";
+
+// loadbeam.io's pages. A test that needs the simulator names SIM.
+test.use({ baseURL: SITE });
 
 test("loads without errors, policy violations or third-party requests", async ({
   page,
@@ -25,7 +29,7 @@ test("robots.txt points search engines at a sitemap of every page", async ({
   request,
 }) => {
   const robots = await (await request.get("/robots.txt")).text();
-  expect(robots).toContain("Sitemap: https://sim.loadbeam.io/sitemap.xml");
+  expect(robots).toContain("Sitemap: https://loadbeam.io/sitemap.xml");
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.ok()).toBe(true);
   const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(
@@ -51,10 +55,12 @@ test("the content security policy blocks outbound requests", async ({
 test("only the report frame relaxes the policy, and only for styles and fonts", async ({
   request,
 }) => {
-  const app = (await request.get("/app/")).headers()["content-security-policy"];
+  const app = (await request.get(`${SIM}/app/`)).headers()[
+    "content-security-policy"
+  ];
   expect(app).toContain("frame-src 'self'");
   expect(app).not.toContain("unsafe");
-  const frame = await request.get("/app/report/");
+  const frame = await request.get(`${SIM}/app/report/`);
   const policies = frame
     .headersArray()
     .filter(({ name }) => name.toLowerCase() === "content-security-policy");
@@ -524,12 +530,46 @@ for (const path of ["/", "/docs/", "/cli/"]) {
   });
 }
 
-for (const path of ["/", "/docs/", "/app/", "/cli/"]) {
+for (const path of ["/", "/docs/", "/cli/"]) {
   test(`${path} links the logo home`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("a.logo").first()).toHaveAttribute("href", "/");
   });
 }
+
+test("the simulator's logo leads to loadbeam.io", async ({ page }) => {
+  await page.goto(`${SIM}/app/`);
+  await expect(page.locator("a.logo").first()).toHaveAttribute(
+    "href",
+    "https://loadbeam.io/",
+  );
+});
+
+test("sim.loadbeam.io opens the simulator and sends the site's pages to loadbeam.io", async ({
+  request,
+}) => {
+  const moved = async (path: string) => {
+    const response = await request.get(`${SIM}${path}`, { maxRedirects: 0 });
+    return [response.status(), response.headers().location];
+  };
+  expect(await moved("/")).toEqual([301, "/app/"]);
+  expect(await moved("/docs/")).toEqual([301, "https://loadbeam.io/docs/"]);
+  expect(await moved("/docs/engineering/")).toEqual([
+    301,
+    "https://loadbeam.io/docs/engineering/",
+  ]);
+  // A page that had moved before goes straight to where it is now.
+  expect(await moved("/docs/command-line/other-ci/")).toEqual([
+    301,
+    "https://loadbeam.io/docs/command-line/ci-cd-pipelines/",
+  ]);
+  expect(await moved("/cli/")).toEqual([301, "https://loadbeam.io/cli/"]);
+  expect(await moved("/sitemap.xml")).toEqual([
+    301,
+    "https://loadbeam.io/sitemap.xml",
+  ]);
+  expect((await request.get(`${SIM}/app/`)).status()).toBe(200);
+});
 
 test("the page presents the whole stack, not only load balancers", async ({
   page,
@@ -614,11 +654,11 @@ test("the landing page leads to the simulator, and shows its numbers", async ({
   const outage = page.locator(".options tbody tr").nth(2).locator("td").first();
   const recovery = (await outage.innerText()).trim();
 
-  // The link names sim.loadbeam.io in full; the test opens this build's copy.
+  // The link names sim.loadbeam.io; the test opens this build's simulator.
   await expect(
     page.locator(".top").getByRole("link", { name: "Open simulator" }),
   ).toHaveAttribute("href", "https://sim.loadbeam.io/app/");
-  await page.goto("/app/");
+  await page.goto(`${SIM}/app/`);
   const total = page.locator(".costs tfoot");
   await expect(total).toContainText(one ?? "");
   await expect(total).toContainText(accelerated ?? "");

@@ -1136,11 +1136,10 @@ Addresses that moved answer with a permanent redirect: `sim.loadbeam.io/docs/`
 and `/cli/` go to the same paths on `loadbeam.io`, and `sim.loadbeam.io/` goes
 to `/app/`.
 
-The split into two sites is under way, in the steps of its plan. Until the
-step that moves the site, `sim.loadbeam.io` serves every page, from both
-builds joined, and `loadbeam.io` serves the site's pages from `apps/site`
-alone, deployed on every merge that changes them. Links from the site to the
-simulator name `https://sim.loadbeam.io/app/` in full, so they work from both.
+Each site deploys from its own build: `loadbeam.io` from `apps/site` on a
+merge that changes the site, `sim.loadbeam.io` from `apps/sim` on a merge that
+changes the simulator. A change to a shared package or to CI deploys both. Links
+between the two sites name the other site in full.
 
 A `v0.0.0` tag is seeded so the first feature release is `v0.1.0`. Tagging stays
 switched off until phase 4 so that earlier phases do not use up version numbers;

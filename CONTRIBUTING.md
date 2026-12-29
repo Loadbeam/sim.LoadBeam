@@ -25,8 +25,10 @@ pnpm exec playwright install chromium
 pnpm preview
 ```
 
-`pnpm preview` builds the site and serves it at http://localhost:4173 with the
-production security headers. `pnpm dev:site` and `pnpm dev:sim` give live reload but no headers.
+`pnpm preview` builds both sites and serves them with the production security
+headers and redirects: the simulator at http://localhost:4173/app/, the site at
+http://localhost:4174. `pnpm dev:site` and `pnpm dev:sim` give live reload but
+no headers.
 
 ## While you work
 

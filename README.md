@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://sim.loadbeam.io/">
+  <a href="https://loadbeam.io/">
     <img src="apps/sim/public/favicon.svg" width="96" height="96" alt="Loadbeam logo: a ring in blue, gold and red">
   </a>
 </p>
@@ -26,7 +26,7 @@ Everything runs in your browser: no backend, no accounts and no tracking.
 **Status:** in development. The network layer on AWS works today.
 [SPEC.md](SPEC.md) describes what Loadbeam does today, how the engine works and
 the roadmap. It is published at
-https://sim.loadbeam.io/docs/.
+https://loadbeam.io/docs/.
 
 The simulator shows how a configuration behaves and why. It does not predict the
 exact latency of a real system.
@@ -40,8 +40,10 @@ pnpm install
 pnpm preview
 ```
 
-Then open http://localhost:4173. `pnpm preview` serves the production build with
-the production security headers. For live reload while editing, use `pnpm dev:site` or `pnpm dev:sim`.
+Then open http://localhost:4173/app/ for the simulator and http://localhost:4174
+for the site. `pnpm preview` serves the production builds with the production
+security headers and redirects. For live reload while editing, use
+`pnpm dev:site` or `pnpm dev:sim`.
 
 To run the browser tests, first run `pnpm exec playwright install chromium`.
 Then `pnpm verify` runs every check CI does, apart from Lighthouse.
