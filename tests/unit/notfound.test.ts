@@ -1,5 +1,5 @@
+import { SCRIPT } from "@loadbeam/ui/notfound/plan.ts";
 import { expect, test } from "vitest";
-import { SCRIPT } from "../../src/ui/notfound/plan.ts";
 
 const text = SCRIPT.map((line) => line.text);
 

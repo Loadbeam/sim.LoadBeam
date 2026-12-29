@@ -1,3 +1,4 @@
+import { stories } from "@loadbeam/cockpit/words.ts";
 import { timeToRecovery } from "@loadbeam/engine/engine/measure.ts";
 import { simulate } from "@loadbeam/engine/engine/simulate.ts";
 import type {
@@ -14,7 +15,6 @@ import { ALB_DEFAULTS } from "@loadbeam/engine/vendors/aws-alb.ts";
 import { NLB_DEFAULTS } from "@loadbeam/engine/vendors/aws-nlb.ts";
 import { ROUTE53_DEFAULTS } from "@loadbeam/engine/vendors/aws-route53.ts";
 import { expect, test } from "vitest";
-import { stories } from "../../src/ui/app/words.ts";
 import {
   all,
   CRASH,

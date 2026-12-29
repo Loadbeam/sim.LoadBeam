@@ -1,5 +1,5 @@
+import { zoneLabel } from "@loadbeam/cockpit/draw-flow.ts";
 import { describe, expect, test } from "vitest";
-import { zoneLabel } from "../../src/ui/app/draw-flow.ts";
 
 /** About 6 px a character, a little less in small type. */
 const measure = (text: string, small: boolean) =>

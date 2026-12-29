@@ -6,8 +6,8 @@ import {
   DEFAULT_SETUP,
 } from "@loadbeam/engine/scenarios/setup.ts";
 import { expect, test } from "vitest";
-import { type Answer, type Job, work } from "../../src/ui/app/jobs.ts";
-import { Pool, type Thread } from "../../src/ui/app/pool.ts";
+import { type Answer, type Job, work } from "../../apps/sim/src/jobs.ts";
+import { Pool, type Thread } from "../../apps/sim/src/pool.ts";
 
 /** Stands in for a worker. It answers only when told to. */
 class Fake implements Thread {

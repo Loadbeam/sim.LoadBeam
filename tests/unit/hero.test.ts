@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
 import { expect, test } from "vitest";
+import {
+  DESCRIPTION,
+  STEPS,
+  simulated,
+} from "../../apps/site/src/landing/hero.ts";
 import { PLAIN, runStacks, toText } from "../../packages/cli/src/run.ts";
 import { readStacks } from "../../packages/cli/src/stacks.ts";
-import { DESCRIPTION, STEPS, simulated } from "../../src/ui/landing/hero.ts";
 
 // The stack the landing page's recording runs.
 const file = readStacks(
@@ -40,7 +44,7 @@ test("the captions come in the order of the run", () => {
 for (const theme of ["light", "dark"]) {
   test(`the ${theme} recording covers the whole run, in order`, () => {
     const timeline: [number, number][] = JSON.parse(
-      readFileSync(`src/ui/landing/hero-video/${theme}.json`, "utf8"),
+      readFileSync(`apps/site/src/landing/hero-video/${theme}.json`, "utf8"),
     );
     const video = timeline.map(([t]) => t);
     const run = timeline.map(([, at]) => at);
@@ -66,7 +70,7 @@ test("the simulation's time is read between two samples", () => {
 
 // The video is a picture of one engine's run. A new engine may move the
 // events, so it fails here until the recording is made again and the file's
-// engine raised: node scripts/record-hero.mjs.
+// engine raised: node apps/site/scripts/record-hero.mjs.
 test("the hero was recorded on the current engine", () => {
   expect(file.engine).toBe(ENGINE_VERSION);
 });

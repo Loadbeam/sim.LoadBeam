@@ -1,3 +1,12 @@
+import { notesAt } from "@loadbeam/cockpit/notes.ts";
+import {
+  INITIAL,
+  ownOnScreen,
+  reduce,
+  type State,
+} from "@loadbeam/cockpit/state.ts";
+import { trafficAt } from "@loadbeam/cockpit/traffic.ts";
+import { sequence, stories } from "@loadbeam/cockpit/words.ts";
 import { simulate } from "@loadbeam/engine/engine/simulate.ts";
 import { FAILS_AT, FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
 import {
@@ -25,15 +34,6 @@ import {
   samePlace,
 } from "@loadbeam/engine/scenarios/targets.ts";
 import { expect, test } from "vitest";
-import { notesAt } from "../../src/ui/app/notes.ts";
-import {
-  INITIAL,
-  ownOnScreen,
-  reduce,
-  type State,
-} from "../../src/ui/app/state.ts";
-import { trafficAt } from "../../src/ui/app/traffic.ts";
-import { sequence, stories } from "../../src/ui/app/words.ts";
 import { region, scenario, stack } from "./fixtures.ts";
 
 const EAST = "us-east-1";

@@ -1,0 +1,11 @@
+{
+  "name": "@loadbeam/cockpit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the simulator and the command line share: the stack state, the verdicts and their words, the drawings and the report.",
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  }
+}

@@ -26,7 +26,7 @@ pnpm preview
 ```
 
 `pnpm preview` builds the site and serves it at http://localhost:4173 with the
-production security headers. `pnpm dev` gives live reload but no headers.
+production security headers. `pnpm dev:site` and `pnpm dev:sim` give live reload but no headers.
 
 ## While you work
 

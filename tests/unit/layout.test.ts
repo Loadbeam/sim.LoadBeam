@@ -5,7 +5,7 @@ import {
   LEAST_SPLIT,
   MOST_SPLIT,
   parseLayout,
-} from "../../src/ui/app/layout.ts";
+} from "../../apps/sim/src/layout.ts";
 
 describe("the remembered layout", () => {
   test("starts with both panels open and an even split", () => {

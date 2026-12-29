@@ -1,0 +1,12 @@
+{
+  "name": "@loadbeam/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The look both sites share: fonts, colours, theme, logo, brand marks and the page-not-found terminal.",
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "exports": {
+    "./vite": "./vite.ts",
+    "./*": "./src/*"
+  }
+}

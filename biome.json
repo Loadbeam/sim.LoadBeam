@@ -10,8 +10,8 @@
       "**",
       "!pnpm-lock.yaml",
       "!**/*.md",
-      "!prototype",
-      "!src/ui/landing/brands"
+      "!apps/sim/prototype",
+      "!packages/ui/src/brands"
     ]
   },
   "formatter": {
@@ -54,7 +54,7 @@
       }
     },
     {
-      "includes": ["scripts/**", ".claude/hooks/**"],
+      "includes": ["scripts/**", "apps/*/scripts/**", ".claude/hooks/**"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -64,7 +64,7 @@
       }
     },
     {
-      "includes": ["src/ui/report/report.css"],
+      "includes": ["packages/cockpit/src/report/report.css"],
       "linter": {
         "rules": {
           "style": {

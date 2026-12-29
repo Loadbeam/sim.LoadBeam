@@ -7,7 +7,7 @@ import {
   nearestRegion,
   outageAt,
   REGIONS,
-} from "../../src/ui/globe/places.ts";
+} from "../../apps/site/src/globe/places.ts";
 import {
   along,
   isLand,
@@ -16,7 +16,7 @@ import {
   toView,
   turn,
   unit,
-} from "../../src/ui/globe/sphere.ts";
+} from "../../apps/site/src/globe/sphere.ts";
 
 describe("the land mask", () => {
   it.each([

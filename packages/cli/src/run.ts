@@ -1,3 +1,12 @@
+import { judge } from "@loadbeam/cockpit/judge.ts";
+import { type Line, logOf } from "@loadbeam/cockpit/log.ts";
+import { buildStackReport } from "@loadbeam/cockpit/report/stack-report.ts";
+import {
+  causesInShort,
+  finding,
+  outcome,
+  REASON_NAMES,
+} from "@loadbeam/cockpit/words.ts";
 import { bill } from "@loadbeam/engine/cost/bill.ts";
 import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
 import { SAMPLE_LIMIT, simulate } from "@loadbeam/engine/engine/simulate.ts";
@@ -11,15 +20,6 @@ import {
 } from "@loadbeam/engine/scenarios/setup.ts";
 import type { StackFile } from "@loadbeam/engine/scenarios/share.ts";
 import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
-import { judge } from "../../../src/ui/app/judge.ts";
-import { type Line, logOf } from "../../../src/ui/app/log.ts";
-import {
-  causesInShort,
-  finding,
-  outcome,
-  REASON_NAMES,
-} from "../../../src/ui/app/words.ts";
-import { buildStackReport } from "../../../src/ui/report/stack-report.ts";
 
 /** One failure, run on the file's stack, and what it means against the goal. */
 export interface Tested {

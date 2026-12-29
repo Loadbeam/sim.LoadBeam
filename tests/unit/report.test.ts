@@ -1,3 +1,6 @@
+import { judge } from "@loadbeam/cockpit/judge.ts";
+import { buildReport } from "@loadbeam/cockpit/report/report.ts";
+import { escapeHtml, SvgPen } from "@loadbeam/cockpit/report/svg-pen.ts";
 import { bill } from "@loadbeam/engine/cost/bill.ts";
 import { assess } from "@loadbeam/engine/engine/goal.ts";
 import { simulate } from "@loadbeam/engine/engine/simulate.ts";
@@ -16,9 +19,6 @@ import {
 import { encodeLink } from "@loadbeam/engine/scenarios/share.ts";
 import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
 import { expect, test } from "vitest";
-import { judge } from "../../src/ui/app/judge.ts";
-import { buildReport } from "../../src/ui/report/report.ts";
-import { escapeHtml, SvgPen } from "../../src/ui/report/svg-pen.ts";
 
 const goal = { recovery: 60, availability: 0.999 };
 

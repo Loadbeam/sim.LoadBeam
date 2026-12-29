@@ -11,6 +11,9 @@
     "scripts",
     "*.config.ts",
     "*.config.mjs",
-    "packages/*/vite.config.ts"
+    "apps/*/scripts",
+    "apps/*/vite.config.ts",
+    "packages/*/vite.config.ts",
+    "packages/ui/vite.ts"
   ]
 }

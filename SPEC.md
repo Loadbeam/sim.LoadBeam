@@ -244,10 +244,11 @@ worker.
 
 ![How Loadbeam runs](docs/diagrams/runs.svg)
 
-- **Interface** (`src/ui/`, `packages/engine/src/scenarios/`). Turns what the visitor sets into a
+- **Interface** (`apps/sim/src/`, `packages/cockpit/src/`,
+  `packages/engine/src/scenarios/`). Turns what the visitor sets into a
   `Stack` and a `Scenario`, sends one job per failure and stack, and draws the
   results. It never simulates, so nothing on the main thread takes over 50 ms.
-- **Worker pool** (`src/ui/app/pool.ts`). Up to four workers, one fewer than the
+- **Worker pool** (`apps/sim/src/pool.ts`). Up to four workers, one fewer than the
   device's cores. Dragging, Run and fix searches each have their own lane, and a
   newer batch replaces an older one in its lane, so results never arrive out of
   order.
@@ -412,14 +413,15 @@ visitor uses the switch:
   `tests/fixtures/hero-stack.yaml` loses a region, with auto scaling on and the
   Events tab showing Proposed. The captions are the run's own events and
   verdict, and a test keeps them so. Without motion it shows the run's last
-  frame, and a text says what the recording shows. `scripts/record-hero.mjs`
+  frame, and a text says what the recording shows. `apps/site/scripts/record-hero.mjs`
   records it again. Behind the hero is a dotted globe, as an illustration and
   not a simulation run: cities send traffic to their nearest AWS region, the
   main undersea cables carry traffic, and on a fixed schedule a region goes
   down or a cable is cut and its traffic fails over. It turns eastward, once
   in ten minutes, and a visitor can drag it but not zoom it. The cockpit's
   Pause also stops the globe, and without motion it rests. Its coastlines are
-  Natural Earth's, made into `src/ui/globe/land.ts` by `scripts/land-mask.mjs`.
+  Natural Earth's, made into `apps/site/src/globe/land.ts` by
+  `apps/site/scripts/land-mask.mjs`.
   Further down it may use motion to explain an idea, with a
   pause control. Those numbers are arithmetic on documented settings, and it
   says plainly what is not built yet. It links to GitHub
@@ -441,7 +443,7 @@ visitor uses the switch:
   to it.
 
 The simulator was agreed from a working prototype on 2026-12-19, kept as
-`prototype/cockpit.html`. It shows layout and behaviour only. Its model is
+`apps/sim/prototype/cockpit.html`. It shows layout and behaviour only. Its model is
 simplified, and none of its code is reused without tests.
 
 Everything happens on one screen that never scrolls as a page:
@@ -1072,10 +1074,16 @@ packages/engine/src/
   vendors/      one profile per product: defaults, sources, dates, labels
   scenarios/    examples, share links and Terraform export
   cost/         monthly bills from AWS prices
-packages/cli/   the command line, published to npm as loadbeam
-src/ui/         React interface and the docs page
-prototype/      the agreed design, for reference only
-tests/          acceptance tests, numbered as in section 7
+packages/cockpit/  what the simulator and the command line share: the
+                   stack state, verdicts and their words, drawings, report
+packages/ui/       what both sites share: fonts, theme, logo, brand marks,
+                   the page-not-found terminal
+packages/cli/      the command line, published to npm as loadbeam
+apps/site/         loadbeam.io: the landing page, /cli/ and the docs
+apps/sim/          sim.loadbeam.io: the simulator, and prototype/, the
+                   agreed design, for reference only
+tests/             acceptance tests, numbered as in section 7
+scripts/           joins both builds, stamps the version, reads AWS prices
 ```
 
 **Security:** content security policy of `default-src 'none'` with only our own
@@ -1087,7 +1095,7 @@ policy in its own page. Dependencies and GitHub Actions are pinned. CI runs gitl
 version and checksum, over the whole history, and a security workflow: CodeQL on
 the TypeScript and the workflows, zizmor on the workflows, and a dependency
 review that fails a pull request adding a moderate or worse vulnerability.
-CodeQL leaves out `prototype/`, which never ships. A pull request with a new
+CodeQL leaves out `apps/sim/prototype/`, which never ships. A pull request with a new
 CodeQL alert of medium or worse does not merge. An alert is fixed, or dismissed
 with a reason that names the check or test showing it cannot happen.
 

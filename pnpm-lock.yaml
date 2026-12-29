@@ -210,9 +210,15 @@ importers:
       '@lhci/cli':
         specifier: 0.18.0
         version: 0.18.0(@types/node@24.19.5)(supports-color@10.2.2)
+      '@loadbeam/cockpit':
+        specifier: workspace:*
+        version: link:packages/cockpit
       '@loadbeam/engine':
         specifier: workspace:*
         version: link:packages/engine
+      '@loadbeam/ui':
+        specifier: workspace:*
+        version: link:packages/ui
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -252,7 +258,11 @@ importers:
 
   packages/cli: {}
 
+  packages/cockpit: {}
+
   packages/engine: {}
+
+  packages/ui: {}
 
 packages:
 

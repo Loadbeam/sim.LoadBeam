@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://sim.loadbeam.io/">
-    <img src="public/favicon.svg" width="96" height="96" alt="Loadbeam logo: a ring in blue, gold and red">
+    <img src="apps/sim/public/favicon.svg" width="96" height="96" alt="Loadbeam logo: a ring in blue, gold and red">
   </a>
 </p>
 
@@ -41,7 +41,7 @@ pnpm preview
 ```
 
 Then open http://localhost:4173. `pnpm preview` serves the production build with
-the production security headers. For live reload while editing, use `pnpm dev`.
+the production security headers. For live reload while editing, use `pnpm dev:site` or `pnpm dev:sim`.
 
 To run the browser tests, first run `pnpm exec playwright install chromium`.
 Then `pnpm verify` runs every check CI does, apart from Lighthouse.
