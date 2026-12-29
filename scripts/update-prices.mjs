@@ -3,11 +3,11 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
-import { VCPUS } from "../src/vendors/aws-instances.ts";
-import { AWS_REGIONS } from "../src/vendors/aws-regions.ts";
+import { VCPUS } from "@loadbeam/engine/vendors/aws-instances.ts";
+import { AWS_REGIONS } from "@loadbeam/engine/vendors/aws-regions.ts";
 
 const HOST = "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws";
-export const FILE = "src/vendors/aws-prices.json";
+export const FILE = "packages/engine/src/vendors/aws-prices.json";
 
 const INSTANCES = Object.keys(VCPUS);
 /** Regions downloaded at once. EC2's file for one region is hundreds of MB. */

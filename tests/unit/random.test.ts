@@ -1,5 +1,5 @@
+import { exp, ln, logNormal, stream } from "@loadbeam/engine/engine/random.ts";
 import { expect, test } from "vitest";
-import { exp, ln, logNormal, stream } from "../../src/engine/random.ts";
 
 test("ln and exp agree with the built-in functions", () => {
   for (let x = 1e-10; x < 1e7; x *= 1.37) {

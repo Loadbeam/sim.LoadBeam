@@ -1,6 +1,14 @@
-import type { Result, Stack, TimelineEvent } from "../../engine/types.ts";
-import { FAILS_AT, SURGE } from "../../scenarios/failures.ts";
-import { customerGroups, DURATION, type Load } from "../../scenarios/setup.ts";
+import type {
+  Result,
+  Stack,
+  TimelineEvent,
+} from "@loadbeam/engine/engine/types.ts";
+import { FAILS_AT, SURGE } from "@loadbeam/engine/scenarios/failures.ts";
+import {
+  customerGroups,
+  DURATION,
+  type Load,
+} from "@loadbeam/engine/scenarios/setup.ts";
 import { FIRST } from "./draw-track.ts";
 import { percent } from "./words.ts";
 

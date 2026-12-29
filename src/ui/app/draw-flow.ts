@@ -1,5 +1,5 @@
-import type { Stack } from "../../engine/types.ts";
-import { ZONE_LETTERS } from "../../scenarios/places.ts";
+import type { Stack } from "@loadbeam/engine/engine/types.ts";
+import { ZONE_LETTERS } from "@loadbeam/engine/scenarios/places.ts";
 import { type Palette, startDrawing } from "../canvas.ts";
 import type { Client, Flow, Traffic } from "./traffic.ts";
 

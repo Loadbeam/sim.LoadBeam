@@ -12,10 +12,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_SETUP } from "@loadbeam/engine/scenarios/setup.ts";
+import { encodeLink } from "@loadbeam/engine/scenarios/share.ts";
 import { chromium } from "@playwright/test";
-import { readStacks } from "../src/cli/stacks.ts";
-import { DEFAULT_SETUP } from "../src/scenarios/setup.ts";
-import { encodeLink } from "../src/scenarios/share.ts";
+import { readStacks } from "../packages/cli/src/stacks.ts";
 
 const BASE = process.argv[2] ?? "http://localhost:4211";
 const STACK = "tests/fixtures/hero-stack.yaml";

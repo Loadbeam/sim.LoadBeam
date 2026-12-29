@@ -1,5 +1,5 @@
-import type { Result, Stack } from "../../engine/types.ts";
-import { OWN, type Own, ownOf } from "../../scenarios/own.ts";
+import type { Result, Stack } from "@loadbeam/engine/engine/types.ts";
+import { OWN, type Own, ownOf } from "@loadbeam/engine/scenarios/own.ts";
 import { SIDES, type Side } from "./sides.ts";
 import { stories } from "./words.ts";
 

@@ -2,7 +2,7 @@
 
 paths:
 
-- "src/engine/**"
+- "packages/engine/src/engine/**"
 - "tests/unit/**"
 
 ---

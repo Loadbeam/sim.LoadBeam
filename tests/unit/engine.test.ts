@@ -1,20 +1,20 @@
-import { expect, test } from "vitest";
-import { timeToRecovery } from "../../src/engine/measure.ts";
-import { simulate } from "../../src/engine/simulate.ts";
+import { timeToRecovery } from "@loadbeam/engine/engine/measure.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
 import type {
   Failure,
   LoadBalancer,
   Result,
   Scenario,
   Stack,
-} from "../../src/engine/types.ts";
-import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
-import { buildScenario, buildStack } from "../../src/scenarios/setup.ts";
+} from "@loadbeam/engine/engine/types.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
+import { buildScenario, buildStack } from "@loadbeam/engine/scenarios/setup.ts";
+import { ALB_DEFAULTS } from "@loadbeam/engine/vendors/aws-alb.ts";
+import { NLB_DEFAULTS } from "@loadbeam/engine/vendors/aws-nlb.ts";
+import { ROUTE53_DEFAULTS } from "@loadbeam/engine/vendors/aws-route53.ts";
+import { expect, test } from "vitest";
 import { stories } from "../../src/ui/app/words.ts";
-import { ALB_DEFAULTS } from "../../src/vendors/aws-alb.ts";
-import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
-import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import {
   all,
   CRASH,

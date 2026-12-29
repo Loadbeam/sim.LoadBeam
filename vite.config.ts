@@ -6,8 +6,8 @@ import { landingResultsPlugin } from "./scripts/landing-results.ts";
 import { specPage } from "./scripts/spec-page.mjs";
 
 /**
- * The CLI page's source is cli.html, beside 404.html, because cli/ holds the
- * npm package. It is served, and written, as /cli/.
+ * The CLI page's source is cli.html, beside 404.html. It is served, and
+ * written, as /cli/.
  */
 function cliPage(): Plugin {
   return {

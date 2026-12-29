@@ -6,5 +6,11 @@
     "allowJs": true,
     "checkJs": true
   },
-  "include": ["tests", "scripts", "*.config.ts", "*.config.mjs"]
+  "include": [
+    "tests",
+    "scripts",
+    "*.config.ts",
+    "*.config.mjs",
+    "packages/*/vite.config.ts"
+  ]
 }

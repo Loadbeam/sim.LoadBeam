@@ -49,7 +49,7 @@ function validateLoadBalancer(loadBalancer: LoadBalancer) {
   if ((type === "NLB") !== (algorithm === "flow_hash")) {
     throw new InvalidScenario(`An ${type} cannot use ${algorithm}.`);
   }
-  // Ranges from the AWS documentation, linked in src/vendors.
+  // Ranges from the AWS documentation, linked in packages/engine/src/vendors.
   const check = loadBalancer.healthCheck;
   const whole = (name: keyof typeof check, min: number, max: number) =>
     range(name, check[name], min, max, "whole");

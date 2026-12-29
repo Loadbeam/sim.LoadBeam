@@ -1,8 +1,8 @@
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import type { Failure, Result } from "@loadbeam/engine/engine/types.ts";
+import { GLOBAL_ACCELERATOR_DEFAULTS } from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
+import { NLB_DEFAULTS } from "@loadbeam/engine/vendors/aws-nlb.ts";
 import { expect, test } from "vitest";
-import { simulate } from "../../src/engine/simulate.ts";
-import type { Failure, Result } from "../../src/engine/types.ts";
-import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
-import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
 import { kinds, region, SEEDS, scenario, stack } from "./fixtures.ts";
 
 const IMPAIRED = {

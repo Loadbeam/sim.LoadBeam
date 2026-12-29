@@ -4,8 +4,8 @@ import type {
   Result,
   Scenario,
   Stack,
-} from "../../src/engine/types.ts";
-import { ALB_DEFAULTS } from "../../src/vendors/aws-alb.ts";
+} from "@loadbeam/engine/engine/types.ts";
+import { ALB_DEFAULTS } from "@loadbeam/engine/vendors/aws-alb.ts";
 
 export const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 export const CRASH: Crash = {

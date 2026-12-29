@@ -1,14 +1,14 @@
+import { bill, capacityUnits, type Usage } from "@loadbeam/engine/cost/bill.ts";
+import { type Prices, tiered } from "@loadbeam/engine/cost/prices.ts";
+import { assess } from "@loadbeam/engine/engine/goal.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import type { Stack } from "@loadbeam/engine/engine/types.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
+import { changes, suggestFix } from "@loadbeam/engine/scenarios/fixes.ts";
+import { GLOBAL_ACCELERATOR_DEFAULTS } from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
+import { NLB_DEFAULTS } from "@loadbeam/engine/vendors/aws-nlb.ts";
+import { ROUTE53_DEFAULTS } from "@loadbeam/engine/vendors/aws-route53.ts";
 import { expect, test } from "vitest";
-import { bill, capacityUnits, type Usage } from "../../src/cost/bill.ts";
-import { type Prices, tiered } from "../../src/cost/prices.ts";
-import { assess } from "../../src/engine/goal.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import type { Stack } from "../../src/engine/types.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
-import { changes, suggestFix } from "../../src/scenarios/fixes.ts";
-import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
-import { NLB_DEFAULTS } from "../../src/vendors/aws-nlb.ts";
-import { ROUTE53_DEFAULTS } from "../../src/vendors/aws-route53.ts";
 import { EAST, region, scenario, stack } from "./fixtures.ts";
 
 /** The fixtures send 300 requests a second, peak or not. */

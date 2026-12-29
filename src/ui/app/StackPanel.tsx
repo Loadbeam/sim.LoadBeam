@@ -1,15 +1,24 @@
-import { type Dispatch, useRef } from "react";
-import { LIMITS } from "../../engine/validate.ts";
+import { LIMITS } from "@loadbeam/engine/engine/validate.ts";
 import {
   COUNTRIES,
   COUNTRY_IDS,
   type CountryId,
   WORLDWIDE_SOURCE,
   worldwideShares,
-} from "../../scenarios/countries.ts";
-import { EXAMPLES } from "../../scenarios/examples.ts";
-import { REGION_IDS, type RegionId, zonesIn } from "../../scenarios/places.ts";
-import type { Load, RegionSetup, Setup, Share } from "../../scenarios/setup.ts";
+} from "@loadbeam/engine/scenarios/countries.ts";
+import { EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import {
+  REGION_IDS,
+  type RegionId,
+  zonesIn,
+} from "@loadbeam/engine/scenarios/places.ts";
+import type {
+  Load,
+  RegionSetup,
+  Setup,
+  Share,
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { type Dispatch, useRef } from "react";
 import { FoldButton } from "./Folding.tsx";
 import { type Field, field, rangeOf, SECTIONS } from "./fields.ts";
 import { NumberField } from "./NumberField.tsx";

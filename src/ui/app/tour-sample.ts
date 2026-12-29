@@ -1,17 +1,17 @@
-import { useEffect, useState } from "react";
-import { type Bill, bill } from "../../cost/bill.ts";
-import type { Verdict } from "../../engine/goal.ts";
-import { SAMPLE_LIMIT } from "../../engine/simulate.ts";
-import type { Result } from "../../engine/types.ts";
-import { listed, OWN } from "../../scenarios/own.ts";
+import { type Bill, bill } from "@loadbeam/engine/cost/bill.ts";
+import type { Verdict } from "@loadbeam/engine/engine/goal.ts";
+import { SAMPLE_LIMIT } from "@loadbeam/engine/engine/simulate.ts";
+import type { Result } from "@loadbeam/engine/engine/types.ts";
+import { listed, OWN } from "@loadbeam/engine/scenarios/own.ts";
 import {
   buildScenario,
   buildStack,
   buildUsage,
   type Setup,
-} from "../../scenarios/setup.ts";
-import type { Shared } from "../../scenarios/share.ts";
-import { AWS_PRICES } from "../../vendors/aws-prices.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import type { Shared } from "@loadbeam/engine/scenarios/share.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
+import { useEffect, useState } from "react";
 import type { Answer, RunJob } from "./jobs.ts";
 import { judge } from "./judge.ts";
 import { INITIAL } from "./state.ts";

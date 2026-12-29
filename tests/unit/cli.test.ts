@@ -1,11 +1,15 @@
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { FAILURES, ONE } from "@loadbeam/engine/scenarios/failures.ts";
+import { decodeLink } from "@loadbeam/engine/scenarios/share.ts";
 import { expect, test } from "vitest";
-import { cli, MISSED, PASSED, UNUSABLE } from "../../src/cli/cli.ts";
-import { PLAIN, runStacks } from "../../src/cli/run.ts";
-import { LARGEST, readStacks, writeStacks } from "../../src/cli/stacks.ts";
-import { ENGINE_VERSION } from "../../src/engine/version.ts";
-import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES, ONE } from "../../src/scenarios/failures.ts";
-import { decodeLink } from "../../src/scenarios/share.ts";
+import { cli, MISSED, PASSED, UNUSABLE } from "../../packages/cli/src/cli.ts";
+import { PLAIN, runStacks } from "../../packages/cli/src/run.ts";
+import {
+  LARGEST,
+  readStacks,
+  writeStacks,
+} from "../../packages/cli/src/stacks.ts";
 
 const example = EXAMPLES[0];
 if (!example) throw new Error("missing example");

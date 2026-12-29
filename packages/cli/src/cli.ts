@@ -1,6 +1,6 @@
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { ENGINE_VERSION } from "../engine/version.ts";
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
 import {
   type Paint,
   PLAIN,

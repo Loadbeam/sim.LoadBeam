@@ -1,11 +1,11 @@
-import type { Usage } from "../../cost/bill.ts";
-import type { Prices } from "../../cost/prices.ts";
-import type { Goal } from "../../engine/goal.ts";
-import { simulate } from "../../engine/simulate.ts";
-import type { Result, Scenario, Stack } from "../../engine/types.ts";
-import type { Counts } from "../../scenarios/failures.ts";
-import { type Fix, suggestFix } from "../../scenarios/fixes.ts";
-import { failuresFor, type Own } from "../../scenarios/own.ts";
+import type { Usage } from "@loadbeam/engine/cost/bill.ts";
+import type { Prices } from "@loadbeam/engine/cost/prices.ts";
+import type { Goal } from "@loadbeam/engine/engine/goal.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import type { Result, Scenario, Stack } from "@loadbeam/engine/engine/types.ts";
+import type { Counts } from "@loadbeam/engine/scenarios/failures.ts";
+import { type Fix, suggestFix } from "@loadbeam/engine/scenarios/fixes.ts";
+import { failuresFor, type Own } from "@loadbeam/engine/scenarios/own.ts";
 
 /** Everything here is copied between threads, so it holds no functions. */
 interface Question {

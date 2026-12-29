@@ -1,18 +1,29 @@
-import { expect, test } from "vitest";
-import { ENGINE_VERSION } from "../../src/engine/version.ts";
-import { COUNTRY_IDS } from "../../src/scenarios/countries.ts";
-import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES, MOST_COUNT, ONE } from "../../src/scenarios/failures.ts";
-import { changes } from "../../src/scenarios/fixes.ts";
-import { MOST_BREAKS, NOTHING, OWN } from "../../src/scenarios/own.ts";
-import { REGION_IDS, type RegionId } from "../../src/scenarios/places.ts";
-import { buildStack, change, changeFor } from "../../src/scenarios/setup.ts";
+import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
+import { COUNTRY_IDS } from "@loadbeam/engine/scenarios/countries.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import {
+  FAILURES,
+  MOST_COUNT,
+  ONE,
+} from "@loadbeam/engine/scenarios/failures.ts";
+import { changes } from "@loadbeam/engine/scenarios/fixes.ts";
+import { MOST_BREAKS, NOTHING, OWN } from "@loadbeam/engine/scenarios/own.ts";
+import {
+  REGION_IDS,
+  type RegionId,
+} from "@loadbeam/engine/scenarios/places.ts";
+import {
+  buildStack,
+  change,
+  changeFor,
+} from "@loadbeam/engine/scenarios/setup.ts";
 import {
   BadLink,
   decodeLink,
   encodeLink,
   type Shared,
-} from "../../src/scenarios/share.ts";
+} from "@loadbeam/engine/scenarios/share.ts";
+import { expect, test } from "vitest";
 
 const shared = (change: Partial<Shared> = {}): Shared => {
   const [example] = EXAMPLES;

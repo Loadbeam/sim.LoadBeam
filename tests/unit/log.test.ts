@@ -1,7 +1,7 @@
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { failuresFor } from "@loadbeam/engine/scenarios/own.ts";
+import { buildScenario, buildStack } from "@loadbeam/engine/scenarios/setup.ts";
 import { expect, test } from "vitest";
-import { simulate } from "../../src/engine/simulate.ts";
-import { failuresFor } from "../../src/scenarios/own.ts";
-import { buildScenario, buildStack } from "../../src/scenarios/setup.ts";
 import { logOf, plainLog, reachedBy, stamp } from "../../src/ui/app/log.ts";
 import { INITIAL } from "../../src/ui/app/state.ts";
 

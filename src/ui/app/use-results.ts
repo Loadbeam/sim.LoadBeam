@@ -1,22 +1,27 @@
-import { useEffect, useRef, useState } from "react";
-import type { Prices } from "../../cost/prices.ts";
-import type { Goal } from "../../engine/goal.ts";
-import { SAMPLE_LIMIT } from "../../engine/simulate.ts";
-import type { Result, Scenario, Stack } from "../../engine/types.ts";
+import type { Prices } from "@loadbeam/engine/cost/prices.ts";
+import type { Goal } from "@loadbeam/engine/engine/goal.ts";
+import { SAMPLE_LIMIT } from "@loadbeam/engine/engine/simulate.ts";
+import type { Result, Scenario, Stack } from "@loadbeam/engine/engine/types.ts";
 import {
   COUNTED,
   type Counted,
   type Counts,
-} from "../../scenarios/failures.ts";
-import type { Fix } from "../../scenarios/fixes.ts";
-import { listed, OWN, type Own, ownOf } from "../../scenarios/own.ts";
-import { spareRegion } from "../../scenarios/places.ts";
+} from "@loadbeam/engine/scenarios/failures.ts";
+import type { Fix } from "@loadbeam/engine/scenarios/fixes.ts";
+import {
+  listed,
+  OWN,
+  type Own,
+  ownOf,
+} from "@loadbeam/engine/scenarios/own.ts";
+import { spareRegion } from "@loadbeam/engine/scenarios/places.ts";
 import {
   buildScenario,
   buildStack,
   buildUsage,
-} from "../../scenarios/setup.ts";
-import { AWS_PRICES } from "../../vendors/aws-prices.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
+import { useEffect, useRef, useState } from "react";
 import type { Answer, Job } from "./jobs.ts";
 import { Pool } from "./pool.ts";
 import { SIDES, type Side } from "./sides.ts";

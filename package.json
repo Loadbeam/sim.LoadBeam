@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:cli": "vite build --config vite.cli.config.ts",
+    "build:cli": "vite build --config packages/cli/vite.config.ts",
     "preview": "vite build && wrangler dev --port 4173",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
@@ -22,7 +22,7 @@
     "size": "node scripts/check-bundle-size.mjs",
     "lighthouse": "lhci autorun",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "verify": "pnpm check && pnpm build && pnpm size && pnpm build:cli && node cli/dist/loadbeam.mjs --no-color tests/fixtures/stack.yaml && pnpm test:e2e"
+    "verify": "pnpm check && pnpm build && pnpm size && pnpm build:cli && node packages/cli/dist/loadbeam.mjs --no-color tests/fixtures/stack.yaml && pnpm test:e2e"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -35,6 +35,7 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@lhci/cli": "0.18.0",
+    "@loadbeam/engine": "workspace:*",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",

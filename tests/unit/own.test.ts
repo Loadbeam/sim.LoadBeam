@@ -1,9 +1,8 @@
-import { expect, test } from "vitest";
-import { longestRecovery } from "../../src/engine/measure.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import type { Result } from "../../src/engine/types.ts";
-import { EXAMPLES } from "../../src/scenarios/examples.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
+import { longestRecovery } from "@loadbeam/engine/engine/measure.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import type { Result } from "@loadbeam/engine/engine/types.ts";
+import { EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   type Fault,
   failuresFor,
@@ -19,12 +18,13 @@ import {
   shiftAt,
   strike,
   targetsOf,
-} from "../../src/scenarios/own.ts";
-import { buildStack, DEFAULT_SETUP } from "../../src/scenarios/setup.ts";
-import { decodeLink, encodeLink } from "../../src/scenarios/share.ts";
+} from "@loadbeam/engine/scenarios/own.ts";
+import { buildStack, DEFAULT_SETUP } from "@loadbeam/engine/scenarios/setup.ts";
+import { decodeLink, encodeLink } from "@loadbeam/engine/scenarios/share.ts";
+import { GLOBAL_ACCELERATOR_DEFAULTS } from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
+import { expect, test } from "vitest";
 import { INITIAL, reduce, type State } from "../../src/ui/app/state.ts";
 import { sequence, stories } from "../../src/ui/app/words.ts";
-import { GLOBAL_ACCELERATOR_DEFAULTS } from "../../src/vendors/aws-global-accelerator.ts";
 import { region, scenario, stack } from "./fixtures.ts";
 
 const MAINS = ["us-east-1", "us-west-2"];

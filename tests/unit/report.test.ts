@@ -1,20 +1,24 @@
-import { expect, test } from "vitest";
-import { bill } from "../../src/cost/bill.ts";
-import { assess } from "../../src/engine/goal.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { type Counted, FAILURES, ONE } from "../../src/scenarios/failures.ts";
+import { bill } from "@loadbeam/engine/cost/bill.ts";
+import { assess } from "@loadbeam/engine/engine/goal.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import {
+  type Counted,
+  FAILURES,
+  ONE,
+} from "@loadbeam/engine/scenarios/failures.ts";
 import {
   buildScenario,
   buildStack,
   buildUsage,
   type Setup,
-} from "../../src/scenarios/setup.ts";
-import { encodeLink } from "../../src/scenarios/share.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { encodeLink } from "@loadbeam/engine/scenarios/share.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
+import { expect, test } from "vitest";
 import { judge } from "../../src/ui/app/judge.ts";
 import { buildReport } from "../../src/ui/report/report.ts";
 import { escapeHtml, SvgPen } from "../../src/ui/report/svg-pen.ts";
-import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
 
 const goal = { recovery: 60, availability: 0.999 };
 

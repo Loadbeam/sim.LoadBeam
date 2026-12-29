@@ -1,19 +1,19 @@
-import { type RefObject, useState } from "react";
-import { FAILS_AT, SLOWDOWN } from "../../scenarios/failures.ts";
+import { FAILS_AT, SLOWDOWN } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   isFull,
   MOST_BREAKS,
   type Own,
   type Subject,
   targetName,
-} from "../../scenarios/own.ts";
+} from "@loadbeam/engine/scenarios/own.ts";
 import {
   BOOT,
   type Condition,
   type Deed,
   deedsFor,
   type Place,
-} from "../../scenarios/targets.ts";
+} from "@loadbeam/engine/scenarios/targets.ts";
+import { type RefObject, useState } from "react";
 import { fullNote, Menu, type Opened } from "./Menu.tsx";
 import type { Playback } from "./playback.ts";
 import { moment, useFrame } from "./use-frame.ts";

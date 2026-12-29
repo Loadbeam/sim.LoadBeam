@@ -1,10 +1,9 @@
-import { expect, test } from "vitest";
-import { bill } from "../../src/cost/bill.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import { InvalidScenario, LIMITS } from "../../src/engine/validate.ts";
-import { DEFAULT_LOAD } from "../../src/scenarios/examples.ts";
-import { FAILURES } from "../../src/scenarios/failures.ts";
-import { changes } from "../../src/scenarios/fixes.ts";
+import { bill } from "@loadbeam/engine/cost/bill.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import { InvalidScenario, LIMITS } from "@loadbeam/engine/engine/validate.ts";
+import { DEFAULT_LOAD } from "@loadbeam/engine/scenarios/examples.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
+import { changes } from "@loadbeam/engine/scenarios/fixes.ts";
 import {
   buildScenario,
   buildStack,
@@ -13,8 +12,9 @@ import {
   DEFAULT_SETUP,
   grouping,
   MOST_TARGETS,
-} from "../../src/scenarios/setup.ts";
-import { AWS_PRICES } from "../../src/vendors/aws-prices.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
+import { expect, test } from "vitest";
 
 const two = change(DEFAULT_SETUP, {
   regions: [...DEFAULT_SETUP.regions, { id: "us-west-2", zones: 2 }],

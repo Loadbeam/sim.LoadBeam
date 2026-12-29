@@ -1,6 +1,5 @@
-import { type RefObject, useState } from "react";
-import type { Stack } from "../../engine/types.ts";
-import { FAILS_AT } from "../../scenarios/failures.ts";
+import type { Stack } from "@loadbeam/engine/engine/types.ts";
+import { FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   type Fault,
   faultAt,
@@ -11,8 +10,9 @@ import {
   type Own,
   placeName,
   shiftAt,
-} from "../../scenarios/own.ts";
-import { ZONE_LETTERS } from "../../scenarios/places.ts";
+} from "@loadbeam/engine/scenarios/own.ts";
+import { ZONE_LETTERS } from "@loadbeam/engine/scenarios/places.ts";
+import { type RefObject, useState } from "react";
 import { fullNote, type Item, Menu, type Opened } from "./Menu.tsx";
 import type { Playback } from "./playback.ts";
 import { moment, useFrame } from "./use-frame.ts";

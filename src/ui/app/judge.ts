@@ -1,12 +1,16 @@
-import { assess, type Goal, type Verdict } from "../../engine/goal.ts";
-import type { Result } from "../../engine/types.ts";
-import { FAILURES } from "../../scenarios/failures.ts";
+import {
+  assess,
+  type Goal,
+  type Verdict,
+} from "@loadbeam/engine/engine/goal.ts";
+import type { Result } from "@loadbeam/engine/engine/types.ts";
+import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   buildScenario,
   buildStack,
   type Load,
   type Setup,
-} from "../../scenarios/setup.ts";
+} from "@loadbeam/engine/scenarios/setup.ts";
 
 /** The availability targets offered, which the report also compares against. */
 export const AVAILABILITY = [0.99, 0.999, 0.9995, 0.9999];

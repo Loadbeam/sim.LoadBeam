@@ -1,13 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
-import { DEFAULT_LOAD, EXAMPLES } from "../../src/scenarios/examples.ts";
-import { change, type Setup } from "../../src/scenarios/setup.ts";
+import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { change, type Setup } from "@loadbeam/engine/scenarios/setup.ts";
 import {
   type ExportInput,
   exportStack,
   hclString,
-} from "../../src/scenarios/terraform.ts";
+} from "@loadbeam/engine/scenarios/terraform.ts";
+import { describe, expect, test } from "vitest";
 
 const GOAL = { recovery: 60, availability: 0.999 };
 const input = (setup: Setup) => ({

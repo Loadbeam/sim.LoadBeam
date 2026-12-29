@@ -1,8 +1,12 @@
+import { BREACHES, PERIOD } from "@loadbeam/engine/engine/scaling.ts";
+import { simulate } from "@loadbeam/engine/engine/simulate.ts";
+import type {
+  AutoScaling,
+  Failure,
+  Stack,
+} from "@loadbeam/engine/engine/types.ts";
+import { InvalidScenario } from "@loadbeam/engine/engine/validate.ts";
 import { expect, test } from "vitest";
-import { BREACHES, PERIOD } from "../../src/engine/scaling.ts";
-import { simulate } from "../../src/engine/simulate.ts";
-import type { AutoScaling, Failure, Stack } from "../../src/engine/types.ts";
-import { InvalidScenario } from "../../src/engine/validate.ts";
 import { all, kinds, region, scenario, stack, sum } from "./fixtures.ts";
 
 const SCALING: AutoScaling = {
