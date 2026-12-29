@@ -3,7 +3,7 @@ import {
   escapeHtml,
   highlight,
   unescapeHtml,
-} from "../../scripts/highlight.mjs";
+} from "../../apps/site/scripts/highlight.mjs";
 
 /**
  * What a reader, or a copy button, gets back from the HTML: the text between

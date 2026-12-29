@@ -1,5 +1,5 @@
+import { nextOutage, RING_SVG } from "@loadbeam/ui/logo.ts";
 import { expect, test } from "vitest";
-import { nextOutage, RING_SVG } from "../../src/ui/logo.ts";
 
 test("the logo's outage is rare: once in the first minute, then minutes apart", () => {
   for (const drawn of [0, 0.5, 0.999]) {

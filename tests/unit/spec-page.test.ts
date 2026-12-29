@@ -5,7 +5,7 @@ import {
   renderSpec,
   sitemap,
   splitSpec,
-} from "../../scripts/spec-page.mjs";
+} from "../../apps/site/scripts/spec-page.mjs";
 
 const TEMPLATE =
   "<title>{{spec:title}}</title><nav>{{spec:tree}}</nav><h1>{{spec:heading}}</h1>{{spec:body}}<aside>{{spec:onpage}}</aside>{{spec:pager}}";

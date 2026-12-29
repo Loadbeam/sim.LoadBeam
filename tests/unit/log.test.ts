@@ -1,9 +1,9 @@
+import { logOf, plainLog, reachedBy, stamp } from "@loadbeam/cockpit/log.ts";
+import { INITIAL } from "@loadbeam/cockpit/state.ts";
 import { simulate } from "@loadbeam/engine/engine/simulate.ts";
 import { failuresFor } from "@loadbeam/engine/scenarios/own.ts";
 import { buildScenario, buildStack } from "@loadbeam/engine/scenarios/setup.ts";
 import { expect, test } from "vitest";
-import { logOf, plainLog, reachedBy, stamp } from "../../src/ui/app/log.ts";
-import { INITIAL } from "../../src/ui/app/state.ts";
 
 const plan = INITIAL.plan;
 const stacks = {

@@ -1,3 +1,20 @@
+import { LAST } from "@loadbeam/cockpit/draw-track.ts";
+import { display, field, SECTIONS, tuning } from "@loadbeam/cockpit/fields.ts";
+import {
+  INITIAL,
+  ownOnScreen,
+  reduce,
+  type State,
+  testsAll,
+} from "@loadbeam/cockpit/state.ts";
+import { clientsAt, ratesAt, trafficAt } from "@loadbeam/cockpit/traffic.ts";
+import {
+  clock,
+  finding,
+  outcome,
+  reasons,
+  stories,
+} from "@loadbeam/cockpit/words.ts";
 import { assess } from "@loadbeam/engine/engine/goal.ts";
 import { simulate } from "@loadbeam/engine/engine/simulate.ts";
 import { EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
@@ -6,25 +23,8 @@ import { DEFAULT_SETUP, type Setup } from "@loadbeam/engine/scenarios/setup.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
 import { ROUTE53_DEFAULTS } from "@loadbeam/engine/vendors/aws-route53.ts";
 import { expect, test, vi } from "vitest";
-import { LAST } from "../../src/ui/app/draw-track.ts";
-import { display, field, SECTIONS, tuning } from "../../src/ui/app/fields.ts";
-import { Playback } from "../../src/ui/app/playback.ts";
-import {
-  INITIAL,
-  ownOnScreen,
-  reduce,
-  type State,
-  testsAll,
-} from "../../src/ui/app/state.ts";
-import { clientsAt, ratesAt, trafficAt } from "../../src/ui/app/traffic.ts";
-import { keysFor } from "../../src/ui/app/use-results.ts";
-import {
-  clock,
-  finding,
-  outcome,
-  reasons,
-  stories,
-} from "../../src/ui/app/words.ts";
+import { Playback } from "../../apps/sim/src/playback.ts";
+import { keysFor } from "../../apps/sim/src/use-results.ts";
 import { CRASH, region, scenario, stack } from "./fixtures.ts";
 
 /** The fixtures send 300 requests a second, peak or not. */

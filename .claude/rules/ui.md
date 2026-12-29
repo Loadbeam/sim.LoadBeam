@@ -2,9 +2,11 @@
 
 paths:
 
-- "src/ui/**"
-- "index.html"
-- "public/**"
+- "apps/*/src/**"
+- "apps/*/**/*.html"
+- "apps/*/public/**"
+- "packages/ui/**"
+- "packages/cockpit/**"
 
 ---
 
