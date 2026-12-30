@@ -2,6 +2,13 @@
 // redirects: the simulator at http://localhost:4173, the site at :4174.
 // Says "Both sites ready" once both answer, for Lighthouse to wait on.
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+// Wrangler's own script, run with this Node. Spawning "pnpm" fails on Windows,
+// where it is pnpm.cmd, and a shell in between would outlive kill().
+const WRANGLER = fileURLToPath(
+  new URL("../node_modules/wrangler/bin/wrangler.js", import.meta.url),
+);
 
 /** @type {[name: string, config: string, port: string, inspector: string][]} */
 const SITES = [
@@ -12,10 +19,9 @@ const SITES = [
 let ready = 0;
 const children = SITES.map(([name, config, port, inspector]) => {
   const child = spawn(
-    "pnpm",
+    process.execPath,
     [
-      "exec",
-      "wrangler",
+      WRANGLER,
       "dev",
       "--config",
       config,
