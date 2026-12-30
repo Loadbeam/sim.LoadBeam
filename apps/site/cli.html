@@ -53,28 +53,31 @@
         <div class="cli-hero-copy">
           <h1 id="cli-title">Every pull request, <span>tested against an outage.</span></h1>
           <p class="cli-lead">
-            Infrastructure changes already go through review. Now how they fail does too: every pull request runs outages in
-            your pipeline, and a change that misses your recovery goal fails the check.
+            A plan shows what a change does to your infrastructure. loadbeam shows how it fails: every pull request runs
+            target, zone and region outages against your stack, and a change that misses your recovery target fails the
+            check.
           </p>
-          <div class="cli-install"><pre><code class="language-sh">npx loadbeam run</code></pre></div>
+          <div class="cli-install"><pre><code class="language-sh">npx loadbeam init</code></pre></div>
           <div class="actions">
             <a class="solid" href="/docs/command-line/quickstart-for-the-command-line/">Read the guide</a>
-            <a class="outline" href="https://sim.loadbeam.io/app/">Make a stack.yaml</a>
+            <a class="outline" href="https://sim.loadbeam.io/app/">Open simulator</a>
           </div>
         </div>
         <figure class="cli-term">
           <div class="cli-term-bar">
             <span class="cli-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="cli-term-title">dev@ci: ~/payments-infra</span>
+            <span class="cli-term-title">dev@terminal: ~/webapi-infra</span>
             <span class="cli-status" data-state="run">Running</span>
           </div>
           <div class="cli-screen" aria-hidden="true"></div>
           <figcaption class="cli-term-foot">
-            <span class="cli-step">1 of 3: install</span>
+            <span class="cli-step">1 of 5: install</span>
             <span class="hidden">
-              A terminal, on a loop, installs loadbeam and runs a stack file. Six targets crashing and losing a zone both miss the
-              60 second recovery goal, so it exits with 1. One line of the file changes, from 5 targets per zone to 6,
-              and the next run meets the goal in both and exits with 0.
+              A terminal, on a loop, installs loadbeam and makes a stack file with init: two regions, three zones each and a
+              90 second recovery goal. The first run meets the goal when a target crashes but misses it when a zone is lost,
+              so it exits with 1. A run with a 10 second health check interval and 9 targets per zone meets it in both and
+              exits with 0. Then 8 combinations of interval and targets are compared, and the cheapest that meets the goal
+              is saved.
             </span>
             <button type="button" class="cli-pause" aria-pressed="false">Pause</button>
           </figcaption>
@@ -83,32 +86,32 @@
 
       <section class="band cli-rule" aria-labelledby="flow-title">
         <div class="cli-head">
-          <h2 id="flow-title">From the simulator to every pull request.</h2>
+          <h2 id="flow-title">Failure testing as code.</h2>
           <p>
-            Design and tune in the browser, then keep the stack in your repository, where every change to it is tested
-            before it merges.
+            Keep how your stack fails in version control, next to the Terraform that builds it, and test it like any
+            other code.
           </p>
         </div>
         <ol class="cli-steps">
           <li>
-            <h3>Export it</h3>
+            <h3>Model the stack</h3>
             <p>
-              In the simulator, choose Finish, then <b>Export for CI</b>. You get <code>stack.yaml</code>: your Proposed
-              stack, goal and failures, with a comment on every setting.
+              Regions, load balancers, health checks and DNS failover in one file, made with <code>loadbeam init</code> or
+              exported from the simulator.
             </p>
           </li>
           <li>
-            <h3>Change it in the file</h3>
+            <h3>Compare configurations</h3>
             <p>
-              Every setting says what it is and what it may be, such as <code>interval: 30 # 5 to 60</code>. Edit a
-              line, run it again, compare.
+              Run every combination of the settings you're weighing, and see which meets your recovery target for the
+              least money.
             </p>
           </li>
           <li>
-            <h3>Block the pull request</h3>
+            <h3>Gate the merge</h3>
             <p>
-              Add one step to your pipeline. A stack that misses the goal fails the job, with the results and the report
-              kept with the build.
+              Add one step to your Terraform pipeline, so a change that weakens failover fails the check before it is
+              applied.
             </p>
           </li>
         </ol>
@@ -116,10 +119,11 @@
 
       <section class="band cli-rule cli-alt" aria-labelledby="check-title">
         <div class="cli-head">
-          <h2 id="check-title">A check on every pull request.</h2>
+          <h2 id="check-title">A required check on every pull request.</h2>
           <p>
-            Pin a release, and the engine never changes under a workflow. GitHub Actions, GitLab CI, Jenkins or any
-            runner with Node.js.
+            Resilience testing stops being a scheduled game day. It runs before every deployment, in the pipeline that
+            ships the change, so a failover regression fails a check instead of production. GitHub Actions, GitLab CI,
+            Jenkins or any runner with Node.js.
           </p>
         </div>
         <div class="cli-two">
@@ -136,7 +140,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: Loadbeam/sim.LoadBeam@v0.8.0
+      - uses: Loadbeam/sim.LoadBeam@v0.13.0
         with:
           stack: stack.yaml
           report: true</code></pre>
@@ -165,13 +169,13 @@ jobs:
 
       <section class="band cli-rule" aria-labelledby="made-title">
         <div class="cli-head">
-          <h2 id="made-title">Made for pipelines, people and agents.</h2>
-          <p>Text for people, JSON for scripts, a report for the team, and exit codes a pipeline can trust.</p>
+          <h2 id="made-title">Made for pipelines, agents and people.</h2>
+          <p>Exit codes a pipeline can act on, JSON for scripts and agents, and a report for the people who review the change.</p>
         </div>
         <div class="cli-three">
           <div>
             <h3>Exit codes that mean one thing</h3>
-            <p class="cli-note">A weak stack and a broken file never look the same.</p>
+            <p class="cli-note">A missed target and a broken file never share an exit code.</p>
             <table class="cli-codes">
               <thead><tr><th scope="col">Code</th><th scope="col">Means</th></tr></thead>
               <tbody>
@@ -186,6 +190,7 @@ jobs:
             <p class="cli-note">Every result, and every event with the setting behind it.</p>
             <div class="cli-code"><pre><code class="language-sh">npx loadbeam run --json</code></pre></div>
             <div class="cli-code cli-sample"><pre><code class="language-json">{ "passed": false,
+  "monthlyCost": 2639.04,
   "failures": [{
     "name": "6 targets crash",
     "met": false,
@@ -213,15 +218,21 @@ jobs:
         <div class="cli-two">
           <div>
             <h2 id="strict-title">One file, checked strictly.</h2>
-            <p class="cli-lead">
-              A typo that's quietly ignored would test a different stack. So an unknown field, a value out of range or a
-              repeated key stops the run and says exactly what's wrong.
+            <p class="cli-drift-title"><b>Drift gate</b> <span class="cli-soon">Planned</span></p>
+            <p class="cli-drift-text">
+              Give it the Terraform plan, and a <code>stack.yaml</code> that no longer matches what you are about to deploy
+              fails the pipeline, so what you simulate is always what you ship.
             </p>
-            <pre class="cli-error"><span class="cli-prompt">$ npx loadbeam run</span>
-stack.yaml is not valid: stack.interval must be a number from 5 to 60.
-<span class="cli-prompt">exit 2</span></pre>
+            <pre class="cli-error"><span class="cli-prompt">$ terraform show -json tfplan &gt; plan.json</span>
+<span class="cli-prompt">$ npx loadbeam run --plan plan.json</span>
+stack.yaml does not match the Terraform plan:
+  stack.interval is 30, but aws_lb_target_group.api health_check.interval is 10.
+  stack.unhealthy is 2, but aws_lb_target_group.api health_check.unhealthy_threshold is 3.
+Update stack.yaml, or the plan, so the run tests what you deploy.
+<span class="cli-prompt">exit 3</span></pre>
             <ul class="cli-list">
               <li><b>Upgrades keep your history</b><span>A new engine warns and runs. Change <code>engine:</code> when the results look right, a one-line diff.</span></li>
+              <li><b>Every setting explained</b><span><code>loadbeam explain stack.interval</code> gives what it means, its AWS name and the values it takes.</span></li>
               <li><b>Coding agents use it as it is</b><span>Claude Code, Copilot's agent and others change a setting, run it, and read the JSON.</span></li>
             </ul>
           </div>
@@ -236,6 +247,8 @@ stack:
     - id: us-west-2
       zones: 2
   targetsPerZone: 6 # Targets per zone: 1 to 5000
+  # Requests a second one target handles on m7g.large. Uncomment once measured.
+  # capacity: 220
   interval: 30 # Check interval (HealthCheckIntervalSeconds), s: 5 to 60
   unhealthy: 2 # Failures to remove (UnhealthyThresholdCount): 2 to 10
   entry: accelerator # Entry point: failover, latency, accelerator
@@ -259,13 +272,13 @@ counts:
           <h2 id="start-title">Start with one command</h2>
           <p class="lead">
             Add one step to the pipeline you already have. It reads <code>stack.yaml</code> from your repository, fails
-            the job when the stack misses the goal, and leaves the results and the report with the build.
+            the job when the stack misses its recovery target, and leaves the results and the report with the build.
           </p>
           <div class="cli-install"><pre><code class="language-sh">npx loadbeam run</code></pre></div>
           <ul>
             <li class="ask">
               <h3><a href="/docs/command-line/quickstart-for-the-command-line/">Quickstart</a></h3>
-              <p>From a stack in the simulator to a run on your own machine in three steps. Node.js 22.13 or newer, nothing else.</p>
+              <p>From <code>loadbeam init</code> to a saved run on your own machine in a few minutes. Node.js 22.13 or newer, nothing else.</p>
             </li>
             <li class="ask">
               <h3><a href="/docs/command-line/ci-cd-pipelines/">CI/CD pipelines</a></h3>

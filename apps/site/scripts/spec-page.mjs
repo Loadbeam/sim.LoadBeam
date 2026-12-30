@@ -83,6 +83,9 @@ export const MOVED = new Map([
   ["about-testing-changes", "about-comparing-settings"],
   ["running-with-changed-values", "running-with-a-different-value"],
   ["comparing-several-values", "comparing-values"],
+  // The Quickstart now leaves comparing and saving to Comparing settings.
+  ["comparing-other-values", "comparing-values"],
+  ["saving-a-run", "saving-a-run-in-a-script-or-ci"],
 ]);
 
 /**

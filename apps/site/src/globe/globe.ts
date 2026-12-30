@@ -37,7 +37,9 @@ const STILL_AT = 3;
 /** Screen pixels the land may lag the view before it is drawn again. */
 const LAND_LAG = 1.2;
 
-const LAND = { dark: [0x56, 0x73, 0xd6], light: [0x3d, 0x5f, 0xc9] } as const;
+// Grey, so the land stays in the background and the traffic and cables
+// over it carry the colour.
+const LAND = { dark: [0x5a, 0x5e, 0x66], light: [0x86, 0x8a, 0x92] } as const;
 
 export interface Globe {
   setPaused(paused: boolean): void;

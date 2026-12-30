@@ -1,6 +1,7 @@
-// The hero's terminal: loadbeam installed, a stack that misses its goal, one
-// line changed, and a run that meets it. The runs are the command's own output
-// on tests/fixtures/cli-page.yaml, abridged, and a test checks every line.
+// The hero's terminal: loadbeam installed, a stack file made with init, a
+// run that misses its goal, the same stack with two values changed, and every
+// combination of two settings compared, the best one saved. Every line is the
+// command's own output, abridged, and a test checks them.
 
 /** Text, and the class that colours it ("" for the terminal's own ink). */
 export type Part = readonly [string, string];
@@ -12,9 +13,9 @@ export type Step =
   | { kind: "clear" };
 
 const PROMPT: Part[] = [
-  ["user", "dev@ci"],
+  ["user", "dev@terminal"],
   ["", ":"],
-  ["path", "~/payments-infra"],
+  ["path", "~/webapi-infra"],
   ["", "$ "],
 ];
 
@@ -27,127 +28,218 @@ const bad = (text: string): Part => ["bad", text];
 const good = (text: string): Part => ["good", text];
 const strong = (text: string): Part => ["strong", text];
 const plain = (text: string): Part => ["", text];
-const GOAL = quiet("Goal: recover within 60 s, and keep 99.9% availability.");
+const GOAL = quiet("Goal: recover within 90 s, and keep 99.9% availability.\n");
+const WARNING = quiet(
+  "Warning: 2 values in stack.yaml are defaults, not measurements: load.peak, stack.capacity (for m7g.large).\nUncomment each once you've measured it. Results may not match your service until then. See loadbeam explain load.peak.\n",
+);
+
+/** The commands the page shows, also checked against the command itself. */
+export const INIT = "npx loadbeam init --failures target,zone";
+/** init's questions as the page shows them, each with the answer typed. */
+export const ANSWERS: readonly (readonly [string, string])[] = [
+  ["Regions, the main one first [us-east-1]: ", "us-east-1, us-west-2"],
+  ["Zones in each region: one number, or one for each [2]: ", "3"],
+  ["Requests a second on a normal day [1000]: ", "2400"],
+  [
+    "Customers, load.shares: worldwide, or locations with shares [worldwide]: ",
+    "",
+  ],
+  ["Load balancer: ALB or NLB [ALB]: ", ""],
+  ["Entry point: failover, latency or accelerator [failover]: ", ""],
+  ["Recover within, in seconds [60]: ", "90"],
+  ["Availability: 0.99, 0.999, 0.9995 or 0.9999 [0.999]: ", ""],
+];
+export const SET =
+  "npx loadbeam run --set stack.interval=10 --set stack.targetsPerZone=9";
+export const VARY =
+  "npx loadbeam run --vary stack.interval=10,30 --vary stack.targetsPerZone=7..10";
 
 export const SCRIPT: Step[] = [
   {
     kind: "type",
     text: "npm install --save-dev loadbeam",
-    step: "1 of 3: install",
+    step: "1 of 5: install",
   },
   out(500, [
     quiet("added 1 package, and audited 2 packages in 1s\n"),
     quiet("found 0 vulnerabilities\n"),
   ]),
+  { kind: "type", text: INIT, step: "2 of 5: make a stack file" },
+  ...ANSWERS.flatMap(([question, answer]) => [
+    out(250, [plain(question)]),
+    out(answer ? 450 : 250, [strong(`${answer}\n`)]),
+  ]),
+  out(2400, [
+    plain(
+      "Wrote stack.yaml: 2 regions, 2,400 requests a second, recover within 90 s at 99.9%.\n",
+    ),
+    plain(
+      "It has 7 targets in each zone, so at peak the main region serves every customer with its targets at most 70% busy.\n",
+    ),
+    plain(
+      "2 values are defaults, commented out. Measure each and uncomment it before you rely on a result:\n",
+    ),
+    quiet(
+      "  load.peak       The busiest hour's traffic against a normal hour's\n",
+    ),
+    quiet("  stack.capacity  Requests a second one target handles\n"),
+    plain("Next: npx loadbeam run\n"),
+  ]),
+  { kind: "clear" },
   {
     kind: "type",
     text: "npx loadbeam run",
-    step: "2 of 3: run",
+    step: "3 of 5: run",
     state: "run",
   },
   out(700, [
+    WARNING,
     GOAL,
+    quiet("Cost: $5,727 a month.\n"),
     plain("\n"),
-    quiet("Cost: $2,639 a month."),
-    plain("\n\n"),
-    strong("6 targets crash\n"),
-  ]),
-  out(350, [quiet("   +0.0s  "), bad("6 targets crash begins\n")]),
-  out(450, [
-    quiet("  +30.3s  "),
-    plain("6 targets removed in us-east-1  "),
-    quiet("UnhealthyThresholdCount 2\n"),
+    strong("1 target crashes\n"),
+    quiet("   +0.0s  "),
+    bad("1 target crashes begins\n"),
   ]),
   out(450, [
-    quiet("  +59.3s  "),
-    plain("4 targets full in us-east-1, turning requests away  "),
-    quiet("queue 65\n"),
-  ]),
-  out(350, [
-    quiet(" +184.3s  "),
+    quiet("  +31.0s  "),
     plain("1 target removed in us-east-1  "),
     quiet("UnhealthyThresholdCount 2\n"),
   ]),
-  out(600, [
-    bad(
-      "  The stack does not recover. The month’s error budget is gone after 8 h. 94,921 failed requests: 71% target full, 29% connection refused. Misses the goal.\n\n",
+  out(500, [
+    good(
+      "  The stack recovers in 47 s, 43 s inside the goal. 5,508 failed requests: connection refused. Meets the goal.\n",
     ),
-  ]),
-  out(400, [
+    plain("\n"),
     strong("Lose 1 zone\n"),
     quiet("   +0.0s  "),
     bad("Lose 1 zone begins\n"),
   ]),
   out(400, [
     quiet("  +30.0s  "),
-    plain("The load balancer stops using us-east-1a  "),
+    plain("us-east-1a leaves DNS  "),
     quiet("nodeFailover 30\n"),
   ]),
+  out(400, [
+    quiet("  +82.5s  "),
+    plain("14 targets full in us-east-1, turning requests away  "),
+    quiet("queue 65\n"),
+  ]),
   out(
-    600,
+    3200,
     [
       bad(
-        "  The stack recovers in 61 s, 1 s over the goal. 34,280 failed requests: timed out. Misses the goal.\n\n",
+        "  The stack does not recover. The month’s error budget is gone after 25 h. 131,089 failed requests: 72% timed out, 28% target full. Misses the goal.\n",
       ),
-      bad("Misses the goal in 2 of 2: 6 targets crash, Lose 1 zone.\n"),
+      plain("\n"),
+      bad("Misses the goal in 1 of 2: Lose 1 zone.\n"),
     ],
     "missed",
   ),
-  { kind: "type", text: "echo $?" },
-  out(3500, [plain("1\n")]),
   { kind: "clear" },
   {
     kind: "type",
-    text: "sed -i 's/targetsPerZone: 5/targetsPerZone: 6/' stack.yaml",
-    step: "3 of 3: change one line, run again",
+    text: SET,
+    step: "4 of 5: try new values",
+    state: "run",
   },
-  out(300, []),
-  { kind: "type", text: "git diff -U0 stack.yaml" },
-  out(1200, [
-    quiet("@@ -18 +18 @@ stack:\n"),
-    bad("-  targetsPerZone: 5 # Targets per zone: 1 to 5000\n"),
-    good("+  targetsPerZone: 6 # Targets per zone: 1 to 5000\n"),
-  ]),
-  { kind: "type", text: "npx loadbeam run", state: "run" },
-  out(600, [
+  out(700, [
+    WARNING,
+    quiet(
+      "With stack.interval 10 (30 in the file) and stack.targetsPerZone 9 (7 in the file).\n",
+    ),
     GOAL,
+    quiet("Cost: $6,442 a month.\n"),
     plain("\n"),
-    quiet("Cost: $2,877 a month."),
-    plain("\n\n"),
-    strong("6 targets crash\n"),
+    strong("1 target crashes\n"),
     quiet("   +0.0s  "),
-    bad("6 targets crash begins\n"),
-  ]),
-  out(450, [
-    quiet("  +30.3s  "),
-    plain("6 targets removed in us-east-1  "),
+    bad("1 target crashes begins\n"),
+    quiet("  +11.0s  "),
+    plain("1 target removed in us-east-1  "),
     quiet("UnhealthyThresholdCount 2\n"),
   ]),
   out(500, [
     good(
-      "  The stack recovers in 58 s, 2 s inside the goal. 21,816 failed requests: connection refused. Meets the goal.\n\n",
+      "  The stack recovers in 17 s, 73 s inside the goal. 1,548 failed requests: connection refused. Meets the goal.\n",
     ),
+    plain("\n"),
     strong("Lose 1 zone\n"),
-  ]),
-  out(400, [
     quiet("   +0.0s  "),
     bad("Lose 1 zone begins\n"),
-    quiet("  +38.9s  "),
-    plain("6 targets removed in us-east-1  "),
+  ]),
+  out(450, [
+    quiet("  +15.3s  "),
+    plain("9 targets removed in us-east-1  "),
     quiet("UnhealthyThresholdCount 2\n"),
+    quiet("  +24.1s  "),
+    plain("us-east-1a leaves DNS  "),
+    quiet("dns_failover.minimum_healthy_targets.count 1\n"),
   ]),
   out(
-    500,
+    3200,
     [
       good(
-        "  The stack recovers in 60 s, right on the goal. 31,795 failed requests: timed out. Meets the goal.\n\n",
+        "  The stack recovers in 82 s, 8 s inside the goal. 63,955 failed requests: timed out. Meets the goal.\n",
       ),
+      plain("\n"),
       good("Meets the goal in both failures tested.\n"),
     ],
     "met",
   ),
-  { kind: "type", text: "echo $?" },
-  out(5000, [plain("0\n")]),
+  { kind: "clear" },
+  {
+    kind: "type",
+    text: VARY,
+    step: "5 of 5: compare, keep the best",
+    state: "run",
+  },
+  out(1200, [
+    WARNING,
+    plain("8 runs, each testing 2 failures.\n"),
+    strong("Best: #2, the cheapest that meets the goal in every failure.\n"),
+    plain("\n"),
+    quiet(
+      " #  interval  targetsPerZone  Goal        Recovers   Failed  Per month\n",
+    ),
+    bad(
+      " 1  10        7               misses 1/2     never  162,629     $5,727\n",
+    ),
+    strong(
+      " 2  10        8               meets           82 s   65,180     $6,085\n",
+    ),
+    plain(
+      " 3  10        9               meets           82 s   65,503     $6,442\n",
+    ),
+    plain(
+      " 4  10        10              meets           82 s   65,874     $6,800\n",
+    ),
+    bad(
+      " 5  30        7               misses 1/2     never  136,597     $5,727\n",
+    ),
+    plain(
+      " 6  30        8               meets           88 s   98,244     $6,085\n",
+    ),
+    plain(
+      " 7  30        9               meets           88 s   99,483     $6,442\n",
+    ),
+    plain(
+      " 8  30        10              meets           88 s  100,826     $6,800\n",
+    ),
+  ]),
+  out(1400, [
+    plain(
+      "\nSave a run to stack.yaml? Enter its number, Enter for #2 (best), or n to skip: \n",
+    ),
+  ]),
+  out(
+    5000,
+    [
+      good(
+        "Saved run #2 to stack.yaml: stack.targetsPerZone 7 → 8, stack.interval 30 → 10.\n",
+      ),
+    ],
+    "met",
+  ),
 ];
 
 const WORDS: Record<State, string> = {

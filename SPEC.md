@@ -778,9 +778,8 @@ Test a stack against outages from your terminal in a few minutes.
 failures you choose, with the same engine as the simulator, and tells you
 whether the stack recovers within your goal.
 
-In this guide, you'll create a stack file, run it, compare other values, and
-save the ones that meet your goal. You can then commit the file beside your
-Terraform and check it on every pull request.
+In this guide, you'll create a stack file, run it, and commit it beside your
+Terraform, ready to check on every pull request.
 
 #### Prerequisites
 
@@ -846,55 +845,17 @@ Each event names the setting behind it. Here, `UnhealthyThresholdCount` and the
 seconds. For a file that isn't `stack.yaml`, add `-f`, such as
 `npx loadbeam run -f checkout.yaml`.
 
-#### Comparing other values
+#### Committing the stack file
 
-1. Run the stack once for each value you want to compare. Nothing in the file
-   changes yet:
-
-   ```sh
-   npx loadbeam run \
-     --vary stack.interval=10,30 \
-     --vary stack.targetsPerZone=8..14:2
-   ```
-
-   `8..14:2` means from 8 to 14, 2 apart: 8, 10, 12 and 14.
-
-2. In the table, find the run marked **Best**: the cheapest that meets the goal
-   in every failure.
-
-   ```text
-   8 runs, each testing 3 failures.
-   Best: #3, the cheapest that meets the goal in every failure.
-
-    #  interval  targetsPerZone  Goal        Recovers     Failed  Per month
-    1  10        8               misses 2/3     never  2,157,362     $5,339
-    2  10        10              misses 2/3     never    182,081     $5,815
-    3  10        12              meets           30 s     45,960     $6,292
-    ...
-   ```
-
-For one value at a time, see 6.5 Overriding a setting. For everything
-`--vary` does, see 6.6 Comparing settings.
-
-#### Saving a run
-
-1. When asked, enter the number of the run to save, or press Enter to save the
-   best one:
-
-   ```text
-   Save a run to stack.yaml? Enter its number, Enter for #3 (best), or n to skip:
-   Saved run #3 to stack.yaml: stack.targetsPerZone 8 → 12, stack.interval 30 → 10.
-   ```
-
-2. Commit `stack.yaml`. The values in it are the requirements for your
-   Terraform change.
-
-To save without the question, in a script or CI, add `--save best` or a run's
-number. To keep the original file, add `--out` with a new name. For details,
-see 6.6 Comparing settings.
+Commit `stack.yaml` next to your Terraform. The values in it are the
+requirements for your infrastructure, and every run checks them against your
+goal.
 
 #### Next steps
 
+- To try another value for one run, see 6.5 Overriding a setting.
+- To compare combinations and save the cheapest that meets the goal, see 6.6
+  Comparing settings.
 - To check the stack on every pull request, see 6.9 CI/CD pipelines. Name the
   version, such as `npx loadbeam@0.13.0 run`, so a new release never changes a
   result in the middle of a pull request.
@@ -924,15 +885,15 @@ If a path doesn't exist, `loadbeam` stops and suggests the nearest ones. It also
 matches AWS names:
 
 ```sh
-npx loadbeam run --set healthcheck=10
+npx loadbeam explain healthcheck
 ```
 
 ```text
---set healthcheck: a stack file has no setting healthcheck. Did you mean stack.healthCheckType (HealthCheckType), stack.interval (HealthCheckIntervalSeconds) or stack.timeout (HealthCheckTimeoutSeconds)?
+A stack file has no setting healthcheck. Did you mean stack.healthCheckType (HealthCheckType), stack.interval (HealthCheckIntervalSeconds) or stack.timeout (HealthCheckTimeoutSeconds)?
 ```
 
-Lists, such as `stack.regions`, `load.shares` and `failures`, are changed in
-the file, not with `--set`.
+Lists, such as `stack.regions`, `load.shares` and `failures`, have a path too,
+and are edited in the file.
 
 #### Explaining one setting
 
