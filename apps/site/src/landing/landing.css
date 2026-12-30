@@ -100,6 +100,20 @@ p {
   background: var(--line);
 }
 
+/* A window's close, minimise and zoom buttons, in their usual colours.
+   They are decoration: the frame is a picture of a window. */
+.hero-dots > :nth-child(1) {
+  background: #ff5f57;
+}
+
+.hero-dots > :nth-child(2) {
+  background: #febc2e;
+}
+
+.hero-dots > :nth-child(3) {
+  background: #28c840;
+}
+
 .hero-state {
   display: flex;
   margin-left: auto;
@@ -1114,12 +1128,14 @@ footer .social img {
 }
 
 /* The globe reads the site's colours from these. */
+/* Traffic and cables are a little more vivid than the site's own colours,
+   so they stand out over the grey land. */
 .globe-blue {
-  color: var(--blue);
+  color: light-dark(#7f9dff, #5b7cff);
 }
 
 .globe-gold {
-  color: var(--gold);
+  color: light-dark(#ffc933, #f2b705);
 }
 
 .globe-teal {
@@ -1127,7 +1143,7 @@ footer .social img {
 }
 
 .globe-violet {
-  color: var(--violet);
+  color: light-dark(#b98ef5, #a36bff);
 }
 
 .globe-fail {

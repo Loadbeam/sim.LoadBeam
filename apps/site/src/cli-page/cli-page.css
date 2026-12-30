@@ -32,16 +32,25 @@
 }
 
 /* The hero: the words, and the terminal that shows them. */
+/* The terminal is the size of the landing page's cockpit, in the same place.
+   The words take the landing hero's width: its paragraph's 31rem, or its
+   headline's longest line, about 35.5vw until the headline stops growing. */
 .cli-hero {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: clamp(2rem, 4vw, 4.5rem);
+  grid-template-columns: max(31rem, min(35.5vw, 31.2rem)) minmax(0, 1fr);
+  gap: clamp(2rem, 3.5vw, 3.5rem);
   align-items: center;
   /* The first screen holds the hero alone. The header floats over it. */
   min-height: 100svh;
   padding: 6.5rem var(--gutter) 2.5rem;
+}
+
+/* A little smaller than the landing headline, so its longest line fits the
+   same width. */
+.cli-hero h1 {
+  font-size: clamp(2.3rem, 4.75vw, 4.2rem);
 }
 
 .cli-hero h1 span {
@@ -103,6 +112,9 @@
 }
 
 .cli-term {
+  /* The screen's text scales with the terminal, so the --vary table keeps
+     its columns in one line however narrow the terminal is. */
+  container-type: inline-size;
   margin: 0;
   border: 1px solid var(--term-line);
   background: var(--term);
@@ -124,6 +136,7 @@
 }
 
 .cli-term-foot {
+  min-height: 3.1rem;
   border-top: 1px solid var(--term-line);
   font-size: 0.75rem;
 }
@@ -137,7 +150,6 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #3a3c42;
 }
 
 .cli-term-title {
@@ -187,10 +199,13 @@
 }
 
 .cli-screen {
-  height: clamp(24rem, 40vw, 31rem);
+  /* The cockpit's recording is 1280 by 792. */
+  aspect-ratio: 1280 / 792;
   overflow: hidden;
   padding: 1rem 1.1rem;
   font: 600 0.8125rem / 1.6 var(--mono);
+  /* 75 characters, the table's widest line, fit inside the padding. */
+  font-size: min(0.8125rem, calc((100cqi - 2.2rem) / 46));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -247,6 +262,7 @@
 
 /* Without motion the whole session shows, so the screen grows to hold it. */
 .cli-term.still .cli-screen {
+  aspect-ratio: auto;
   height: auto;
 }
 
@@ -575,6 +591,26 @@
   color: var(--term-quiet);
 }
 
+.cli-drift-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+}
+
+/* Not in a release yet: the page says so plainly. */
+.cli-soon {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--line);
+  color: var(--quiet);
+  font: 600 0.75rem var(--mono);
+}
+
+.cli-drift-text {
+  margin-top: 0.35rem;
+  color: var(--quiet);
+}
+
 .cli-list {
   margin-top: 1rem;
 }
@@ -642,7 +678,9 @@ ul.cli-list span {
     border-left: 0;
   }
 
+  /* On a narrow screen the output needs the room more than the match. */
   .cli-screen {
+    aspect-ratio: auto;
     height: 26rem;
     font-size: 0.72rem;
   }
@@ -650,6 +688,11 @@ ul.cli-list span {
   .cli-install pre {
     font-size: 0.95rem;
   }
+}
+
+/* An option such as --save never breaks at its dashes. */
+.cli-steps code {
+  white-space: nowrap;
 }
 
 /* Code in a block keeps the block's size. */
@@ -660,4 +703,17 @@ ul.cli-list span {
 /* The closing band is one colour in both themes, so its command stays plain. */
 .cli-page .cli-join .language-sh span {
   color: inherit;
+}
+
+/* The terminal's window buttons, in the cockpit's colours. */
+.cli-dots > :nth-child(1) {
+  background: #ff5f57;
+}
+
+.cli-dots > :nth-child(2) {
+  background: #febc2e;
+}
+
+.cli-dots > :nth-child(3) {
+  background: #28c840;
 }

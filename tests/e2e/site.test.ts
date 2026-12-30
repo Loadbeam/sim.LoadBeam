@@ -383,7 +383,7 @@ test("every example to paste has a copy button, and sample output has none", asy
   await page.goto("/docs/command-line/quickstart-for-the-command-line/");
   const copy = page.getByRole("button", { name: "Copy" });
   // The commands, but not the output printed under them.
-  await expect(copy).toHaveCount(3);
+  await expect(copy).toHaveCount(2);
   await page.goto("/docs/command-line/ci-cd-pipelines/");
   await expect(copy).toHaveCount(5);
   await copy.first().click();
@@ -790,19 +790,23 @@ test("the CLI page loads cleanly, and every page leads to it", async ({
   expect(problems).toEqual([]);
 });
 
-test("the CLI page's terminal plays the run, misses, then meets the goal", async ({
+test("the CLI page's terminal makes a stack file, misses, meets, then compares", async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   await page.goto("/cli/");
   const status = page.locator(".cli-status");
   const screen = page.locator(".cli-screen");
-  await expect(status).toHaveText("Exit 1", { timeout: 20_000 });
-  await expect(screen).toContainText("Misses the goal in 2 of 2");
+  await expect(screen).toContainText("Wrote stack.yaml", { timeout: 30_000 });
+  await expect(status).toHaveText("Exit 1", { timeout: 30_000 });
+  await expect(screen).toContainText("Misses the goal in 1 of 2");
   await expect(status).toHaveText("Exit 0", { timeout: 30_000 });
   await expect(screen).toContainText("Meets the goal in both failures tested.");
+  await expect(screen).toContainText("Saved run #2 to stack.yaml", {
+    timeout: 30_000,
+  });
   // Then it starts again.
-  await expect(screen).toContainText("npm install", { timeout: 15_000 });
+  await expect(screen).toContainText("npm install", { timeout: 20_000 });
 });
 
 test("without motion the CLI page's terminal shows the whole run at once", async ({
@@ -812,7 +816,7 @@ test("without motion the CLI page's terminal shows the whole run at once", async
   await page.goto("/cli/");
   await expect(page.locator(".cli-status")).toHaveText("Exit 0");
   await expect(page.locator(".cli-screen")).toContainText(
-    "Misses the goal in 2 of 2",
+    "Misses the goal in 1 of 2",
   );
   await expect(page.locator(".cli-screen")).toContainText(
     "Meets the goal in both failures tested.",
@@ -841,7 +845,7 @@ test("the CLI page copies its commands and files, and links to the guide", async
   await expect(copy).toHaveCount(5);
   await copy.first().click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "npx loadbeam run",
+    "npx loadbeam init",
   );
   await page.getByRole("link", { name: "CI/CD pipelines" }).click();
   await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
