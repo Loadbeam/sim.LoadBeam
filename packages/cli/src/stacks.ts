@@ -1,6 +1,11 @@
 import { field, rangeOf } from "@loadbeam/cockpit/fields.ts";
 import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
-import type { Setup } from "@loadbeam/engine/scenarios/setup.ts";
+import { DEFAULT_LOAD } from "@loadbeam/engine/scenarios/examples.ts";
+import {
+  capacityOn,
+  DEFAULT_SETUP,
+  type Setup,
+} from "@loadbeam/engine/scenarios/setup.ts";
 import {
   API_VERSION,
   BadLink,
@@ -48,7 +53,7 @@ export function readStacks(text: string, file: string): StackFile {
     throw new BadStacks(`${file} is not valid: it uses an alias.`);
   }
   try {
-    return readStackFile(value);
+    return readStackFile(withDefaults(value));
   } catch (error) {
     if (!(error instanceof BadLink)) throw error;
     throw new BadStacks(
@@ -58,6 +63,72 @@ export function readStacks(text: string, file: string): StackFile {
       ),
     );
   }
+}
+
+/**
+ * Values a file may leave commented out until they're measured. Each one
+ * left out takes its default and counts as assumed, so every run warns.
+ * Boot time matters only with auto scaling, so only then is it assumed.
+ */
+export const MEASURED = [
+  "load.traffic",
+  "load.peak",
+  "stack.capacity",
+  "stack.boot",
+] as const;
+
+const isMeasured = (path: string): path is (typeof MEASURED)[number] =>
+  (MEASURED as readonly string[]).includes(path);
+
+/** What each measured value is, for the comment above it and the warning. */
+export function aboutMeasured(path: string): string {
+  const about: Record<(typeof MEASURED)[number], string> = {
+    "load.traffic": "Requests a second on a normal day",
+    "load.peak": "The busiest hour's traffic against a normal hour's",
+    "stack.capacity": "Requests a second one target handles",
+    "stack.boot":
+      "Seconds a new target takes to boot and pass its health check",
+  };
+  return isMeasured(path) ? about[path] : "";
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Fills in the measured values a file leaves out, and lists them as assumed. */
+function withDefaults(value: unknown): unknown {
+  if (!isRecord(value) || !isRecord(value.stack) || !isRecord(value.load)) {
+    return value;
+  }
+  const stack = { ...value.stack };
+  const load = { ...value.load };
+  const filled: string[] = [];
+  const fill = (
+    section: Record<string, unknown>,
+    path: (typeof MEASURED)[number],
+    key: string,
+    to: unknown,
+  ) => {
+    if (Object.hasOwn(section, key)) return;
+    section[key] = to;
+    if (path !== "stack.boot" || stack.scaling === true) filled.push(path);
+  };
+  fill(load, "load.traffic", "traffic", DEFAULT_LOAD.traffic);
+  fill(load, "load.peak", "peak", DEFAULT_LOAD.peak);
+  const type =
+    typeof stack.instanceType === "string"
+      ? stack.instanceType
+      : DEFAULT_SETUP.instanceType;
+  fill(stack, "stack.capacity", "capacity", capacityOn(type));
+  fill(stack, "stack.boot", "boot", DEFAULT_SETUP.boot);
+  if (filled.length === 0) return value;
+  // A 0.12 file lists them by hand: both mean the same, so both count once.
+  const listed = Array.isArray(value.assumed) ? value.assumed : [];
+  const assumed = [
+    ...listed,
+    ...filled.filter((path) => !listed.includes(path)),
+  ];
+  return { ...value, stack, load, assumed };
 }
 
 /** What a setting is, its unit and what it may be, beside its value. */
@@ -80,14 +151,22 @@ export function writeStacks(
   file: Omit<StackFile, "apiVersion" | "engine">,
   made: { version: string; day: string; by?: string },
 ): string {
-  // An empty or missing list of assumed values is left out of the file.
-  const { assumed, ...rest } = file;
+  // Measured values nobody has measured are written commented out, and
+  // anything else assumed is listed. An empty list is left out.
+  const commented = (file.assumed ?? []).filter(isMeasured);
+  const assumed = (file.assumed ?? []).filter((path) => !isMeasured(path));
+  const kept = { stack: { ...file.stack }, load: { ...file.load } };
+  for (const path of commented) {
+    const [section, key] = path.split(".") as ["stack" | "load", string];
+    Reflect.deleteProperty(kept[section], key);
+  }
   const document = new Document(
     {
       apiVersion: API_VERSION,
       engine: ENGINE_VERSION,
-      ...rest,
-      ...(assumed && assumed.length > 0 ? { assumed } : {}),
+      ...file,
+      ...kept,
+      assumed: assumed.length > 0 ? assumed : undefined,
     },
     { version: "1.2" },
   );
@@ -105,11 +184,11 @@ export function writeStacks(
     load: " The traffic: requests a second on a normal day, and where they come from.",
     goal: " Recover within this many seconds (1 to 270), at this availability\n (0.99, 0.999, 0.9995 or 0.9999).",
     failures:
-      " Any of target, slow, zone, region, surge, certificate, in that order.",
+      " Any of target, slow, zone, region, surge, certificate, each once.\n They run in the order listed.",
     counts:
       " How many targets, zones or regions each of those failures breaks.",
     assumed:
-      " Values nobody has measured yet. Until this list is empty, every run warns\n that its results may not match your service. Delete each one once you\n have measured it. loadbeam explain <setting> says how.",
+      " Other values nobody has measured yet. Until this list is empty, every run\n warns that its results may not match your service. Delete each one once\n you have measured it. loadbeam explain <setting> says how.",
   };
   const top = document.contents;
   if (isMap(top)) {
@@ -130,6 +209,34 @@ export function writeStacks(
       } else if (isScalar(pair.value)) {
         pair.value.comment = explain(key, file.stack);
       }
+    }
+  }
+  for (const path of commented) {
+    const [section, key] = path.split(".") as ["stack" | "load", keyof Setup];
+    const map = document.get(section);
+    if (!isMap(map)) continue;
+    const value =
+      section === "stack"
+        ? file.stack[key as keyof Setup]
+        : file.load[key as keyof typeof file.load];
+    const about =
+      path === "stack.capacity"
+        ? `Requests a second one target handles on ${file.stack.instanceType}`
+        : aboutMeasured(path);
+    const lines = ` ${about}. Uncomment once measured.\n ${key}: ${String(value)}`;
+    // In the file's own order: before the setting that follows it, or last.
+    const order = Object.keys(section === "stack" ? file.stack : file.load);
+    const next = map.items.find(
+      (pair) =>
+        isScalar(pair.key) &&
+        order.indexOf(String(pair.key.value)) > order.indexOf(key),
+    );
+    if (next && isScalar(next.key)) {
+      next.key.commentBefore = next.key.commentBefore
+        ? `${lines}\n${next.key.commentBefore}`
+        : lines;
+    } else {
+      map.comment = map.comment ? `${map.comment}\n${lines}` : lines;
     }
   }
   return document.toString({ lineWidth: 0 });

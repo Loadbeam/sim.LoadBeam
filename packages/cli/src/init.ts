@@ -49,7 +49,7 @@ const SPLIT: { names: string[]; parts: CountryId[] }[] = [
 
 const PLACE_IDS = Object.keys(COUNTRIES) as CountryId[];
 
-/** The places a name means: one, or a split country's parts. */
+/** The locations a name means: one, or a split country's parts. */
 function placesFor(name: string): CountryId[] {
   const wanted = plain(name);
   const whole = SPLIT.find(({ names }) => names.includes(wanted));
@@ -70,7 +70,7 @@ function placesFor(name: string): CountryId[] {
     .slice(0, 3)
     .map(({ id }) => id);
   throw new BadAnswer(
-    `${name} is not a place customers can be.${near.length > 0 ? ` Did you mean ${near.join(", ")}?` : ""} See loadbeam explain load.shares for every place.`,
+    `${name} is not a customer location.${near.length > 0 ? ` Did you mean ${near.join(", ")}?` : ""} See loadbeam explain load.shares for every location.`,
   );
 }
 
@@ -81,7 +81,7 @@ const tenth = (value: number) => Math.round(value * 10) / 10;
  * "us 60, germany 25" or "us=60,germany=25" as the file's shares. A split
  * country's share is divided between its parts by their internet users.
  */
-export function readCustomers(text: string): {
+export function readShares(text: string): {
   split: Load["split"];
   shares: Share[];
   notes: string[];
@@ -100,12 +100,12 @@ export function readCustomers(text: string): {
         : { name: each, share: null };
     });
   if (given.length === 0) {
-    throw new BadAnswer("Name at least one place, or worldwide.");
+    throw new BadAnswer("Name at least one location, or worldwide.");
   }
   const withShare = given.filter(({ share }) => share !== null).length;
   if (withShare > 0 && withShare < given.length) {
     throw new BadAnswer(
-      "Give every place a share, or none to split them evenly.",
+      "Give every location a share, or none to split them evenly.",
     );
   }
   const shares = new Map<CountryId, number>();
@@ -123,7 +123,7 @@ export function readCustomers(text: string): {
     }
     if (parts.length > 1) {
       notes.push(
-        `${name.trim()} is ${parts.length} places in a stack file. Split by population: ${parts.map((id) => `${id} ${shares.get(id)}`).join(", ")}.`,
+        `${name.trim()} is ${parts.length} locations in a stack file. Split by population: ${parts.map((id) => `${id} ${shares.get(id)}`).join(", ")}.`,
       );
     }
   }
@@ -156,6 +156,62 @@ export function readRegions(text: string): RegionId[] {
     throw new BadAnswer("A region is listed twice.");
   }
   return regions;
+}
+
+/** Two zones in a region, or all it has when that is fewer. */
+const defaultZones = (regions: readonly RegionId[]): number =>
+  Math.min(2, zonesIn(...regions));
+
+/** "a and b", "a, b and c". */
+const and = (items: readonly string[]) =>
+  items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+
+/**
+ * Zones as one number for every region, or one for each, such as 3,3,6.
+ * Regions have 3, 4 or 6 zones, so a refusal names the regions that limit it.
+ */
+export function readZones(
+  text: string,
+  regions: readonly RegionId[],
+): number[] {
+  const given = text
+    .split(/[\s,]+/)
+    .map((each) => each.trim())
+    .filter((each) => each !== "");
+  const each = regions.map((id) => ({ id, most: zonesIn(id) }));
+  if (given.length === 1) {
+    const most = Math.min(...each.map(({ most }) => most));
+    const value = /^\d+$/.test(given[0] ?? "") ? Number(given[0]) : Number.NaN;
+    if (value >= 1 && value <= most) return regions.map(() => value);
+    if (value > most && regions.length > 1) {
+      const fewest = each.filter((region) => region.most === most);
+      throw new BadAnswer(
+        `${and(fewest.map(({ id }) => id))} ${fewest.length === 1 ? "has" : "have"} ${most} zones, so one number for every region is 1 to ${most}. Give one for each region instead, such as ${each.map(({ most }) => Math.min(value, most)).join(",")}.`,
+      );
+    }
+    throw new BadAnswer(
+      regions.length === 1
+        ? `${regions[0]} has ${most} zones, so zones is a whole number from 1 to ${most}.`
+        : `Zones is a whole number from 1 to ${most}, or one for each region.`,
+    );
+  }
+  if (given.length !== regions.length) {
+    throw new BadAnswer(
+      `Give one number for every region, or one for each of the ${regions.length} regions, in their order.`,
+    );
+  }
+  return given.map((part, index) => {
+    const { id, most } = each[index] ?? { id: "", most: 0 };
+    const value = /^\d+$/.test(part) ? Number(part) : Number.NaN;
+    if (!(value >= 1 && value <= most)) {
+      throw new BadAnswer(
+        `${id} has ${most} zones, so it can have 1 to ${most}.`,
+      );
+    }
+    return value;
+  });
 }
 
 const whole = (text: string, min: number, max: number, what: string) => {
@@ -195,7 +251,7 @@ export interface Answers {
   regions?: string;
   zones?: string;
   traffic?: string;
-  customers?: string;
+  shares?: string;
   balancer?: string;
   entry?: string;
   recovery?: string;
@@ -212,9 +268,10 @@ export interface Question {
 
 interface Built {
   regions: RegionId[];
-  zones: number;
+  /** Zones in each region, in the regions' order. */
+  zones: number[];
   traffic: number;
-  customers: ReturnType<typeof readCustomers>;
+  shares: ReturnType<typeof readShares>;
   balancer: Setup["balancer"];
   entry: Setup["entry"];
   recovery: number;
@@ -231,9 +288,11 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: "zones",
-    ask: () => "Zones in each region",
-    fallback: (sofar) =>
-      String(Math.min(2, zonesIn(...(sofar.regions ?? ["us-east-1"])))),
+    ask: (sofar) =>
+      (sofar.regions?.length ?? 1) > 1
+        ? "Zones in each region: one number, or one for each"
+        : "Zones",
+    fallback: (sofar) => String(defaultZones(sofar.regions ?? ["us-east-1"])),
   },
   {
     key: "traffic",
@@ -241,8 +300,8 @@ export const QUESTIONS: Question[] = [
     fallback: () => String(DEFAULT_LOAD.traffic),
   },
   {
-    key: "customers",
-    ask: () => "Customers: worldwide, or places with shares",
+    key: "shares",
+    ask: () => "Customers, load.shares: worldwide, or locations with shares",
     fallback: () => "worldwide",
   },
   {
@@ -281,7 +340,7 @@ export function take(
     case "regions":
       return { ...sofar, regions: readRegions(text) };
     case "zones":
-      return { ...sofar, zones: whole(text, 1, zonesIn(...regions), "Zones") };
+      return { ...sofar, zones: readZones(text, regions) };
     case "traffic":
       return {
         ...sofar,
@@ -292,8 +351,8 @@ export function take(
           "Requests a second",
         ),
       };
-    case "customers":
-      return { ...sofar, customers: readCustomers(text) };
+    case "shares":
+      return { ...sofar, shares: readShares(text) };
     case "balancer":
       return {
         ...sofar,
@@ -334,26 +393,13 @@ export function take(
         }
       }
       if (named.length === 0) throw new BadAnswer("Name at least one failure.");
-      return {
-        ...sofar,
-        failures: FAILURE_IDS.filter((id) => named.includes(id)),
-      };
+      const twice = named.find((id, index) => named.indexOf(id) !== index);
+      if (twice) throw new BadAnswer(`${twice} is named twice.`);
+      // They run in the order given.
+      return { ...sofar, failures: named };
     }
   }
 }
-
-/** Values init sets that describe the service, which nobody gave if not asked. */
-const MEASURED: { path: string; about: string }[] = [
-  { path: "load.traffic", about: "requests a second on a normal day" },
-  {
-    path: "load.peak",
-    about: "the busiest hour's traffic against a normal hour's",
-  },
-  { path: "stack.capacity", about: "requests a second one target handles" },
-];
-
-export const aboutAssumed = (path: string): string =>
-  MEASURED.find((each) => each.path === path)?.about ?? "";
 
 /** How busy targets are at peak in the stack init writes: room to spare. */
 export const BUSY_AT_PEAK = 0.7;
@@ -404,13 +450,16 @@ export function build(
   given: ReadonlySet<keyof Answers>,
 ): StackFile {
   const regions = sofar.regions ?? ["us-east-1"];
-  const zones = sofar.zones ?? Math.min(2, zonesIn(...regions));
+  const zones = sofar.zones ?? regions.map(() => defaultZones(regions));
   const setup = change(DEFAULT_SETUP, {
-    regions: regions.map((id) => ({ id, zones })),
+    regions: regions.map((id, index) => ({
+      id,
+      zones: zones[index] ?? defaultZones(regions),
+    })),
     balancer: sofar.balancer ?? "ALB",
     entry: sofar.entry ?? entriesFor(regions.length)[0] ?? "alias",
   });
-  const customers = sofar.customers ?? readCustomers("worldwide");
+  const customers = sofar.shares ?? readShares("worldwide");
   const load: Load = {
     ...DEFAULT_LOAD,
     traffic: sofar.traffic ?? DEFAULT_LOAD.traffic,
@@ -418,7 +467,8 @@ export function build(
     shares: customers.shares,
   };
   const targetsPerZone = sized(setup, load).perZone;
-  const assumed = MEASURED.map(({ path }) => path).filter(
+  // Written commented out, with their defaults, until someone measures them.
+  const assumed = ["load.traffic", "load.peak", "stack.capacity"].filter(
     (path) => path !== "load.traffic" || !given.has("traffic"),
   );
   const file = {

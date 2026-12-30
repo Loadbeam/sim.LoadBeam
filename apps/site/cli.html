@@ -56,7 +56,7 @@
             Infrastructure changes already go through review. Now how they fail does too: every pull request runs outages in
             your pipeline, and a change that misses your recovery goal fails the check.
           </p>
-          <div class="cli-install"><pre><code class="language-sh">npx loadbeam stack.yaml</code></pre></div>
+          <div class="cli-install"><pre><code class="language-sh">npx loadbeam run</code></pre></div>
           <div class="actions">
             <a class="solid" href="/docs/command-line/quickstart-for-the-command-line/">Read the guide</a>
             <a class="outline" href="https://sim.loadbeam.io/app/">Make a stack.yaml</a>
@@ -184,7 +184,7 @@ jobs:
           <div>
             <h3>JSON for scripts and agents</h3>
             <p class="cli-note">Every result, and every event with the setting behind it.</p>
-            <div class="cli-code"><pre><code class="language-sh">npx loadbeam stack.yaml --json</code></pre></div>
+            <div class="cli-code"><pre><code class="language-sh">npx loadbeam run --json</code></pre></div>
             <div class="cli-code cli-sample"><pre><code class="language-json">{ "passed": false,
   "failures": [{
     "name": "6 targets crash",
@@ -196,7 +196,7 @@ jobs:
           <div>
             <h3>A report to send</h3>
             <p class="cli-note">One page that works offline, with a link back to the simulator.</p>
-            <div class="cli-code"><pre><code class="language-sh">npx loadbeam stack.yaml --report report.html</code></pre></div>
+            <div class="cli-code"><pre><code class="language-sh">npx loadbeam run --report report.html</code></pre></div>
             <div class="cli-report" aria-hidden="true">
               <div class="cli-report-top">
                 <p><span>Outage and cost report</span><span>stack.yaml</span></p>
@@ -217,7 +217,7 @@ jobs:
               A typo that's quietly ignored would test a different stack. So an unknown field, a value out of range or a
               repeated key stops the run and says exactly what's wrong.
             </p>
-            <pre class="cli-error"><span class="cli-prompt">$ npx loadbeam stack.yaml</span>
+            <pre class="cli-error"><span class="cli-prompt">$ npx loadbeam run</span>
 stack.yaml is not valid: stack.interval must be a number from 5 to 60.
 <span class="cli-prompt">exit 2</span></pre>
             <ul class="cli-list">
@@ -261,7 +261,7 @@ counts:
             Add one step to the pipeline you already have. It reads <code>stack.yaml</code> from your repository, fails
             the job when the stack misses the goal, and leaves the results and the report with the build.
           </p>
-          <div class="cli-install"><pre><code class="language-sh">npx loadbeam stack.yaml</code></pre></div>
+          <div class="cli-install"><pre><code class="language-sh">npx loadbeam run</code></pre></div>
           <ul>
             <li class="ask">
               <h3><a href="/docs/command-line/quickstart-for-the-command-line/">Quickstart</a></h3>

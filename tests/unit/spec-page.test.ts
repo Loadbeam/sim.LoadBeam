@@ -135,7 +135,10 @@ test("the sitemap lists the landing page, the CLI page and every docs page", () 
 
 test("every moved anchor still leads to a heading that exists", () => {
   const { pages } = splitSpec(readFileSync("SPEC.md", "utf8"));
-  const own = new Set(pages.map((page) => page.ids[0]));
+  // A page, or a heading on one.
+  const own = new Set(
+    pages.flatMap((page) => page.ids).filter((id) => !MOVED.has(id)),
+  );
   for (const [was, now] of MOVED) {
     expect(own.has(now), `${was} leads to ${now}`).toBe(true);
     expect(

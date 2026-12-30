@@ -1,9 +1,7 @@
-import { FIRST, LAST } from "@loadbeam/cockpit/draw-track.ts";
+import { FIRST, LAST, PACE } from "@loadbeam/cockpit/draw-track.ts";
 
 /** Where a run starts playing: a moment of normal traffic first. */
 export const LEAD_IN = -10;
-/** Simulated seconds per real second, at normal speed. */
-const PACE = 16;
 /** How far the dots move each real second. */
 const DRIFT = 46;
 

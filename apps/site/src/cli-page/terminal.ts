@@ -41,11 +41,17 @@ export const SCRIPT: Step[] = [
   ]),
   {
     kind: "type",
-    text: "npx loadbeam stack.yaml",
+    text: "npx loadbeam run",
     step: "2 of 3: run",
     state: "run",
   },
-  out(700, [GOAL, plain("\n\n"), strong("6 targets crash\n")]),
+  out(700, [
+    GOAL,
+    plain("\n"),
+    quiet("Cost: $2,639 a month."),
+    plain("\n\n"),
+    strong("6 targets crash\n"),
+  ]),
   out(350, [quiet("   +0.0s  "), bad("6 targets crash begins\n")]),
   out(450, [
     quiet("  +30.3s  "),
@@ -102,9 +108,11 @@ export const SCRIPT: Step[] = [
     bad("-  targetsPerZone: 5 # Targets per zone: 1 to 5000\n"),
     good("+  targetsPerZone: 6 # Targets per zone: 1 to 5000\n"),
   ]),
-  { kind: "type", text: "npx loadbeam stack.yaml", state: "run" },
+  { kind: "type", text: "npx loadbeam run", state: "run" },
   out(600, [
     GOAL,
+    plain("\n"),
+    quiet("Cost: $2,877 a month."),
     plain("\n\n"),
     strong("6 targets crash\n"),
     quiet("   +0.0s  "),

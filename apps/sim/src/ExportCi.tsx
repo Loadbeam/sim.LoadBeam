@@ -106,7 +106,8 @@ export function ExportCi({ shared, onBack }: Props) {
                 and exits with an error when the stack misses your goal.
               </p>
               <Snippet
-                text={`npx loadbeam ${FILE_NAME}`}
+                // run reads stack.yaml unless -f names another file.
+                text="npx loadbeam run"
                 label="Copy the command"
               />
               <p>

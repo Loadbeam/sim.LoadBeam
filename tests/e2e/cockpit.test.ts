@@ -969,7 +969,7 @@ test("Export for CI writes Proposed as a stack file, with commands to copy", asy
 
   await page.getByRole("button", { name: "Copy the command" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "npx loadbeam stack.yaml",
+    "npx loadbeam run",
   );
   await page.getByRole("button", { name: "Copy the workflow step" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(

@@ -25,6 +25,7 @@ import {
   change,
   DEFAULT_SETUP,
   DURATION,
+  inconsistency,
   type Load,
   RANGES,
   type RegionSetup,
@@ -261,10 +262,9 @@ const setup: Reader<Setup> = (raw, name) => {
   const old = !Object.hasOwn(value as object, "maxPerZone");
   const read = old ? change(given, {}) : given;
   // The form never makes a stack whose settings contradict each other.
-  if (JSON.stringify(change(read, {})) !== JSON.stringify(read)) {
-    throw new BadLink(
-      `This link is not valid: settings in ${name} contradict each other.`,
-    );
+  const why = inconsistency(read, name);
+  if (why !== null) {
+    throw new BadLink(`This link is not valid: ${why}`);
   }
   return read;
 };
@@ -526,12 +526,13 @@ const assumedList: Reader<string[] | undefined> = (value, name) => {
 };
 
 const failureList: Reader<string[]> = (value, name) => {
-  const given = Array.isArray(value) ? value : [];
-  const read = IDS.filter((id) => given.includes(id));
-  // Every one known, none twice, and in the order they play.
-  return read.length > 0 && JSON.stringify(read) === JSON.stringify(value)
-    ? read
-    : fail(name, `a list of failures from ${IDS.join(", ")}, in that order`);
+  const wants = `a list of different failures from ${IDS.join(", ")}`;
+  if (!Array.isArray(value) || value.length === 0) return fail(name, wants);
+  // Every one known and none twice. They run in the order the file gives.
+  const read = value.map(
+    (each) => IDS.find((id) => id === each) ?? fail(name, wants),
+  );
+  return new Set(read).size === read.length ? read : fail(name, wants);
 };
 
 /** A stack file's contents, checked as strictly as a link's. */

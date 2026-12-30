@@ -1,5 +1,6 @@
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { PACE } from "@loadbeam/cockpit/draw-track.ts";
 import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
 import type { StackFile } from "@loadbeam/engine/scenarios/share.ts";
 import {
@@ -14,7 +15,6 @@ import {
 import { explain } from "./explain.ts";
 import {
   type Answers,
-  aboutAssumed,
   BadAnswer,
   BUSY_AT_PEAK,
   build,
@@ -29,14 +29,19 @@ import {
   reportOf,
   runStacks,
   type Tested,
+  type Timed,
   toJson,
+  toLines,
   toMarkdown,
   toText,
 } from "./run.ts";
 import { listSaved, saveTo } from "./save.ts";
 import { didYouMean, findSetting } from "./settings.ts";
-import { BadStacks, readStacks, writeStacks } from "./stacks.ts";
+import { aboutMeasured, BadStacks, readStacks, writeStacks } from "./stacks.ts";
 import { bestOf, type Run, runAll, toTable, varyJson } from "./vary.ts";
+
+/** The file run and init read and write when -f names no other. */
+const DEFAULT_FILE = "stack.yaml";
 
 /** The stack meets the goal in every failure tested. */
 export const PASSED = 0;
@@ -60,6 +65,13 @@ export interface Io {
   interactive: boolean;
   /** Asks a question in the terminal. Null when input has ended. */
   ask(question: string): Promise<string | null>;
+  /** Standard output is a terminal someone watches, outside CI. */
+  watching: boolean;
+  /**
+   * Listens for a key while results play. `wait` ends early once one is
+   * pressed, and every wait after it ends at once.
+   */
+  keys(): { wait(ms: number): Promise<void>; stop(): void };
   paint: Paint;
   version: string;
 }
@@ -68,37 +80,45 @@ const HELP = `Usage: loadbeam <command> [options]
 
 Commands:
   init                 Write a stack file from a few facts about your service
-  run <stack.yaml>     Run the stack through its failures, against its goal
+  run                  Run the stack file through its failures, against its goal
   explain [setting]    Say what a setting means, its AWS name and its values
+  help [command]       Print this help, or a command's
 
-loadbeam <stack.yaml> is the same as loadbeam run <stack.yaml>.
-Run loadbeam <command> --help for its options.
+Both run and init use stack.yaml in this folder. -f names another file.
+loadbeam <file> is the same as loadbeam run -f <file>.
 
 Options:
   --version           Print the version
-  --help              Print this help
+  --help              Print this help, or with a command, its help
+
+Every setting in a stack file is named by its path, such as stack.interval.
+loadbeam explain <path> says what it means and the values it takes.
 
 Docs: https://loadbeam.io/docs/command-line/
 `;
 
-const RUN_HELP = `Usage: loadbeam run <stack.yaml> [options]
+const RUN_HELP = `Usage: loadbeam run [-f <file>] [options]
 
-Runs the stack in the file through every failure it lists, with the same
-engine as sim.loadbeam.io, and prints what happened against the goal.
+Runs the stack in stack.yaml, or the file -f names, through every failure it
+lists, with the same engine as sim.loadbeam.io, and prints what happened
+against the goal.
 
 Options:
-  -f <file>             The stack file, named with a flag
+  -f <file>             The stack file, when it isn't stack.yaml
   --set <path>=<value>  Use this value for the run, such as stack.interval=10
   --vary <path>=<values>
-                        Run once for each value: 3..6, 5..30:5 or 10,30.
+                        Run once for each value: 3..6, 10,30, or 5..30:5
+                        (5 to 30, 5 apart: the number after : is the step).
                         Repeat for every combination, up to 100 runs
   --save [run]          Save the values to the file when they meet the goal.
                         With --vary, the run's number or best
-  --out <file>          Save to this file instead. - prints it
+  --out <file>          Save to this file instead. - prints it, for a dry run
   --report <file>       Also write the report, one HTML page that works offline
   --json                Print the results as JSON, for scripts and agents
   --summary <file>      Also append a Markdown table, such as $GITHUB_STEP_SUMMARY
   --no-color            Print without colours (also when NO_COLOR is set)
+  --no-pace             Print the results at once. In a terminal they play
+                        at the simulator's speed, and any key skips ahead
   --help                Print this help
 
 Exits 0 when the stack meets the goal in every failure, 1 when it misses
@@ -106,28 +126,40 @@ in any, and 2 when the file or the command cannot be used. With --vary,
 0 when at least one run meets the goal.
 
 Make a stack.yaml with loadbeam init, or in the simulator: Finish, then
-Export for CI.
+Export for CI. loadbeam explain <path> says what a setting means.
 `;
 
 const INIT_HELP = `Usage: loadbeam init [options]
 
-Writes a stack file from a few facts about your service. In a terminal it
-asks for each one the options don't give. Anywhere else, the rest take their
-defaults.
+Writes stack.yaml, or the file -f names, from a few facts about your service.
+In a terminal it asks for each one the options don't give. Anywhere else,
+the rest take their defaults.
 
 Options:
-  --regions <list>      Regions, the main one first (us-east-1)
-  --zones <n>           Zones in each region (2)
-  --traffic <n>         Requests a second on a normal day (1000)
-  --customers <list>    worldwide, or shares by place: us=60,germany=40
+  --regions <list>      Regions, such as us-east-1,us-west-2 (us-east-1).
+                        The first is the main region: with failover it takes
+                        all traffic, and Lose 1 region takes it out
+  --zones <n>           Zones: one number for every region, or one for each,
+                        such as 3,3,6 (2)
+  --traffic <n>         Requests a second on a normal day, load.traffic
+                        (commented out with 1000 if not given)
+  --shares <list>       Customer locations, load.shares: worldwide, or
+                        locations with shares, such as us=60,germany=40
+                        (worldwide)
   --balancer <type>     ALB or NLB (ALB)
   --entry <type>        alias, failover, latency or accelerator
-  --recovery <s>        Recover within this many seconds (60)
-  --availability <n>    0.99, 0.999, 0.9995 or 0.9999 (0.999)
-  --failures <list>     The failures to test (target,zone,surge)
-  --out <file>          Where to write it (stack.yaml). - prints it
+  --recovery <s>        Recover within this many seconds, goal.recovery (60)
+  --availability <n>    0.99, 0.999, 0.9995 or 0.9999, goal.availability (0.999)
+  --failures <list>     The failures to test, in the order to run them
+                        (target,zone,surge)
+  -f <file>             The file to write, when it isn't stack.yaml
+  --out -               Print the file instead of writing it, for a dry run
   --force               Replace a file that is already there
   --help                Print this help
+
+Values nobody measured, such as stack.capacity, are written commented out
+with their defaults. Uncomment each once measured.
+loadbeam explain <path> says what a setting means, such as load.shares.
 `;
 
 const EXPLAIN_HELP = `Usage: loadbeam explain [setting] [--json]
@@ -137,13 +169,44 @@ the values it takes and its default. Name it by its path, such as
 stack.interval, or by its AWS name, such as HealthCheckIntervalSeconds.
 Name a section, such as stack, to list its settings, or nothing to list
 the sections.
+
+Options:
+  --json                Print it as JSON
+  --help                Print this help
+
+loadbeam help lists the commands.
 `;
+
+/** Each command's help, for --help anywhere on the line and loadbeam help. */
+const HELPS = new Map([
+  ["run", RUN_HELP],
+  ["init", INIT_HELP],
+  ["explain", EXPLAIN_HELP],
+  ["help", HELP],
+]);
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 export async function cli(args: readonly string[], io: Io): Promise<number> {
   const [first, ...rest] = args;
+  if (first === "help") {
+    const help = HELPS.get(rest[0] ?? "help");
+    if (help === undefined || rest.length > 1) {
+      io.err(`There's no command ${rest.join(" ")}.\n\n${HELP}`);
+      return UNUSABLE;
+    }
+    io.out(help);
+    return PASSED;
+  }
+  // --help anywhere prints the command's help, whatever else is on the line.
+  if (args.includes("--help") || args.includes("-h")) {
+    // A file first means run, as loadbeam <file> does.
+    const help =
+      HELPS.get(first ?? "") ?? (first?.startsWith("-") ? HELP : RUN_HELP);
+    io.out(help);
+    return PASSED;
+  }
   if (first === "init") return init(rest, io);
   if (first === "explain") return explainCommand(rest, io);
   if (first === "run") return run(rest, io);
@@ -214,14 +277,22 @@ async function init(args: readonly string[], io: Io): Promise<number> {
   }
   if (positionals.length > 0) {
     io.err(
-      `init takes options, not ${positionals[0]}. To name the file, use --out.\n`,
+      `init takes options, not ${positionals[0]}. To name the file, use -f.\n`,
     );
     return UNUSABLE;
   }
-  const out = values.out ?? "stack.yaml";
+  // -f names the stack file, as for run. --out writes elsewhere, or - prints.
+  const out = values.out ?? values.f ?? DEFAULT_FILE;
+  if (values.customers !== undefined) {
+    if (values.shares !== undefined) {
+      io.err("--customers is now --shares. Give only --shares.\n");
+      return UNUSABLE;
+    }
+    io.err("Warning: --customers is now --shares, named after load.shares.\n");
+  }
   if (out !== "-" && io.exists(out) && !values.force) {
     io.err(
-      `${out} already exists. Add --force to replace it, or --out to write another file.\n`,
+      `${out} already exists. Add --force to replace it, or -f to write another file.\n`,
     );
     return UNUSABLE;
   }
@@ -232,14 +303,15 @@ async function init(args: readonly string[], io: Io): Promise<number> {
     "regions",
     "zones",
     "traffic",
-    "customers",
+    "shares",
     "balancer",
     "entry",
     "recovery",
     "availability",
     "failures",
   ] as const) {
-    const given = values[key];
+    const given =
+      key === "shares" ? (values.shares ?? values.customers) : values[key];
     if (given !== undefined) options.set(key, given);
   }
   const answered = new Set<keyof Answers>(options.keys());
@@ -269,15 +341,14 @@ async function init(args: readonly string[], io: Io): Promise<number> {
           io.err(`  ${error.message}\n`);
         }
       }
-      if (key === "customers") {
-        const read = (sofar as { customers?: { notes: string[] } }).customers;
+      if (key === "shares") {
+        const read = (sofar as { shares?: { notes: string[] } }).shares;
         for (const note of read?.notes ?? []) io.err(`  ${note}\n`);
       }
     }
     const failures = options.get("failures");
     if (failures !== undefined) sofar = take("failures", failures, sofar);
-    notes =
-      (sofar as { customers?: { notes: string[] } }).customers?.notes ?? [];
+    notes = (sofar as { shares?: { notes: string[] } }).shares?.notes ?? [];
   } catch (error) {
     if (!(error instanceof BadAnswer)) throw error;
     io.err(`${error.message}\n`);
@@ -304,7 +375,7 @@ async function init(args: readonly string[], io: Io): Promise<number> {
   } catch {
     io.err(
       io.exists(out) && !values.force
-        ? `${out} already exists. Add --force to replace it, or --out to write another file.\n`
+        ? `${out} already exists. Add --force to replace it, or -f to write another file.\n`
         : `Cannot write ${out}.\n`,
     );
     return UNUSABLE;
@@ -329,13 +400,17 @@ async function init(args: readonly string[], io: Io): Promise<number> {
   if (assumed.length > 0) {
     const width = Math.max(...assumed.map((path) => path.length));
     lines.push(
-      `${assumed.length} ${assumed.length === 1 ? "value is" : "values are"} assumed. Measure ${assumed.length === 1 ? "it" : "them"} before you rely on a result:`,
+      `${assumed.length} ${assumed.length === 1 ? "value is a default" : "values are defaults"}, commented out. Measure ${assumed.length === 1 ? "it" : "each"} and uncomment it before you rely on a result:`,
       ...assumed.map(
-        (path) => `  ${path.padEnd(width)}  ${aboutAssumed(path)}`,
+        (path) => `  ${path.padEnd(width)}  ${aboutMeasured(path)}`,
       ),
     );
   }
-  if (out !== "-") lines.push(`Next: npx loadbeam run ${out}`);
+  if (out !== "-") {
+    lines.push(
+      `Next: npx loadbeam run${out === DEFAULT_FILE ? "" : ` -f ${out}`}`,
+    );
+  }
   say(`${lines.join("\n")}\n`);
   return PASSED;
 }
@@ -349,12 +424,14 @@ const parseInit = (args: readonly string[]) =>
       regions: { type: "string" },
       zones: { type: "string" },
       traffic: { type: "string" },
+      shares: { type: "string" },
       customers: { type: "string" },
       balancer: { type: "string" },
       entry: { type: "string" },
       recovery: { type: "string" },
       availability: { type: "string" },
       failures: { type: "string" },
+      f: { type: "string", short: "f" },
       out: { type: "string" },
       force: { type: "boolean" },
       help: { type: "boolean", short: "h" },
@@ -395,6 +472,7 @@ const parseRun = (args: readonly string[]) =>
       summary: { type: "string" },
       report: { type: "string" },
       "no-color": { type: "boolean" },
+      "no-pace": { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -416,9 +494,10 @@ async function run(args: readonly string[], io: Io): Promise<number> {
     io.out(RUN_HELP);
     return PASSED;
   }
+  // Like a Dockerfile: stack.yaml unless -f names another.
   const files = [...(values.f === undefined ? [] : [values.f]), ...positionals];
-  const [file, extra] = files;
-  if (file === undefined || extra !== undefined) {
+  const [file = DEFAULT_FILE, extra] = files;
+  if (extra !== undefined) {
     io.err(`Give one stack file to run.\n\n${RUN_HELP}`);
     return UNUSABLE;
   }
@@ -470,7 +549,13 @@ async function run(args: readonly string[], io: Io): Promise<number> {
   try {
     text = io.read(file);
   } catch {
-    io.err(`Cannot read ${file}.\n`);
+    io.err(
+      io.exists(file)
+        ? `Cannot read ${file}.\n`
+        : files.length === 0
+          ? `There's no ${DEFAULT_FILE} here. Run loadbeam init to make one, or name another file with -f.\n`
+          : `There's no ${file} here.\n`,
+    );
     return UNUSABLE;
   }
   let stack: StackFile;
@@ -505,9 +590,11 @@ async function run(args: readonly string[], io: Io): Promise<number> {
     );
   }
   const assumed = stack.assumed ?? [];
+  // A 0.12 file lists them by hand rather than commenting them out.
+  const listed = /^assumed:/m.test(text);
   if (assumed.length > 0) {
     io.err(
-      `Warning: ${assumed.length} ${assumed.length === 1 ? "value" : "values"} in ${file} ${assumed.length === 1 ? "is" : "are"} assumed, not measured:\n  ${assumed.join(", ")}\nResults may not match your service. See loadbeam explain ${assumed[0]}.\n`,
+      `Warning: ${assumed.length} ${assumed.length === 1 ? "value" : "values"} in ${file} ${assumed.length === 1 ? "is a default, not a measurement" : "are defaults, not measurements"}: ${assumed.map((path) => (path === "stack.capacity" ? `${path} (for ${stack.stack.instanceType})` : path)).join(", ")}.\n${listed ? `Measure each, set it in ${file} and take it out of assumed.` : `Uncomment each once you've measured it.`} Results may not match your service until then. See loadbeam explain ${assumed[0]}.\n`,
     );
   }
 
@@ -585,6 +672,13 @@ async function run(args: readonly string[], io: Io): Promise<number> {
     tested = runStacks(base);
     if (values.json) {
       print(`${JSON.stringify(toJson(base, tested, io.version), null, 2)}\n`);
+    } else if (
+      io.watching &&
+      !values["no-pace"] &&
+      values.out !== "-" &&
+      values.summary === undefined
+    ) {
+      await play(io, toLines(base, tested, paint), paint);
     } else {
       print(toText(base, tested, paint));
     }
@@ -629,6 +723,34 @@ async function run(args: readonly string[], io: Io): Promise<number> {
     });
   }
   return met ? PASSED : MISSED;
+}
+
+/**
+ * The results at the simulator's speed, so a person sees a failure unfold
+ * as in the simulator: each event after the one before it, PACE simulated
+ * seconds to a real second. Any key skips to the end.
+ */
+async function play(io: Io, lines: readonly Timed[], paint: Paint) {
+  io.err(
+    `${paint.quiet("Playing at the simulator's speed. Press any key to skip.")}\n`,
+  );
+  const keys = io.keys();
+  try {
+    let last: number | undefined;
+    for (const { text, at } of lines) {
+      if (at === undefined) {
+        last = undefined;
+      } else {
+        if (last !== undefined && at > last) {
+          await keys.wait(((at - last) / PACE) * 1000);
+        }
+        last = at;
+      }
+      io.out(`${text}\n`);
+    }
+  } finally {
+    keys.stop();
+  }
 }
 
 interface Varied {

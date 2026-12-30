@@ -97,8 +97,21 @@ const CHOICES: Partial<Record<keyof Setup, readonly Value[]>> = {
   recordInterval: [30, 10],
 };
 
-const ENTRY_NOTE =
-  " With one region, alias. With two, failover or latency. With more, latency. Any number can use accelerator.";
+/**
+ * What the simulator's form does for you, a stack file leaves to you. These
+ * say so, after the form's own help.
+ */
+const FILE_NOTES: Partial<Record<keyof Setup, string>> = {
+  entry:
+    " With one region, alias. With two, failover or latency. With more, latency. Any number can use accelerator.",
+  capacity:
+    " It is per target on stack.instanceType, and it doesn't change when you edit the type by hand. Change both together, or run loadbeam run --set stack.instanceType=<type> --save, which scales it by the vCPUs.",
+  instanceType:
+    " Editing it by hand leaves stack.capacity as it is: see loadbeam explain stack.capacity.",
+};
+
+/** 1000000 as 1,000,000. */
+const big = (value: number) => value.toLocaleString("en");
 
 function stackSetting(key: keyof Setup): Setting {
   const about = field(key);
@@ -106,7 +119,8 @@ function stackSetting(key: keyof Setup): Setting {
   const common = {
     path,
     label: about.label,
-    help: key === "entry" ? `${about.help}${ENTRY_NOTE}` : about.help,
+    // The form rescales capacity with the type; a file leaves that to you.
+    help: `${key === "capacity" ? about.help.replace(" Another instance type scales it.", "") : about.help}${FILE_NOTES[key] ?? ""}`,
     aws: about.vendor,
     terraform: TERRAFORM[key],
     related: RELATED[key]?.map((other) => `stack.${other}`),
@@ -135,8 +149,8 @@ function stackSetting(key: keyof Setup): Setting {
     const { min, max } = about.range;
     return {
       ...common,
-      values: `${min} to ${max}${about.unit ? `, ${about.unit === "%" ? "%" : `in ${about.unit === "s" ? "seconds" : about.unit}`}` : ""}`,
-      default: String(fallback),
+      values: `${big(min)} to ${big(max)}${about.unit ? `, ${about.unit === "%" ? "%" : `in ${about.unit === "s" ? "seconds" : about.unit}`}` : ""}`,
+      default: typeof fallback === "number" ? big(fallback) : String(fallback),
       kind: "number",
       min,
       max,
@@ -169,8 +183,8 @@ const ranged = (
   path,
   label,
   help,
-  values: `${min} to ${max}${unit}`,
-  default: String(fallback),
+  values: `${big(min)} to ${big(max)}${unit}`,
+  default: big(fallback),
   kind: "number",
   min,
   max,
@@ -184,7 +198,7 @@ const OTHERS: Setting[] = [
   ranged(
     "load.traffic",
     "Traffic",
-    "Requests a second on a normal day. Find it in CloudWatch: the load balancer's RequestCount on a normal weekday, divided by the seconds in the period.",
+    "Requests a second on a normal day. Find it in CloudWatch: the load balancer's RequestCount on a normal weekday, divided by the seconds in the period. Each failure simulates up to 600,000 requests one by one. With more over the run, traffic and capacity are scaled down together, so targets stay as busy and the results hold, and failed requests are scaled back up.",
     1,
     1_000_000,
     DEFAULT_LOAD.traffic,
@@ -192,7 +206,7 @@ const OTHERS: Setting[] = [
   {
     path: "load.split",
     label: "Where customers are",
-    help: "worldwide spreads customers by internet users in each place. own uses the places and shares in load.shares.",
+    help: "worldwide spreads customers by internet users in each location. own uses the locations and shares in load.shares.",
     values: "worldwide, own",
     default: "worldwide",
     kind: "choice",
@@ -200,9 +214,10 @@ const OTHERS: Setting[] = [
   },
   {
     path: "load.shares",
-    label: "Customer places",
-    help: "With split: own, the places customers are, each with a share. Shares are proportions, so they need not add up to 100. Each country is one of the places listed below, also in Customer places in section 6.3 of the docs.",
-    values: "a list of places, each with a country and a share from 0 to 100",
+    label: "Customer locations",
+    help: "With split: own, the locations customers are in, each with a share. Shares are proportions, so they need not add up to 100. Each country is one of the locations listed below, also in Customer locations in section 6.4 of the docs.",
+    values:
+      "a list of locations, each with a country and a share from 0 to 100",
     kind: "file",
     related: ["load.split"],
   },
@@ -218,7 +233,7 @@ const OTHERS: Setting[] = [
   ranged(
     "load.responseKb",
     "Response size",
-    "The average response, in kilobytes. It sets the data transfer in the cost.",
+    "The average response, in kilobytes. It changes only the cost, through data transfer: the simulator doesn't slow targets or links for bigger responses.",
     1,
     10_000,
     DEFAULT_LOAD.responseKb,
@@ -248,7 +263,7 @@ const OTHERS: Setting[] = [
     path: "failures",
     label: "Failures",
     help: "The failures to test, each run on its own against the goal.",
-    values: `any of ${FAILURES.map(({ id }) => id).join(", ")}, in that order`,
+    values: `any of ${FAILURES.map(({ id }) => id).join(", ")}, each once, run in the order listed`,
     kind: "file",
     related: ["counts.target", "counts.zone", "counts.region"],
   },
@@ -273,7 +288,7 @@ const OTHERS: Setting[] = [
   {
     path: "assumed",
     label: "Assumed values",
-    help: "Settings nobody has measured yet. While any are listed, every run warns that its results may not match your service. Delete each one once you have measured it.",
+    help: "From 0.12 files: settings nobody had measured. Files now leave such values commented out with their defaults instead, as load.traffic, load.peak, stack.capacity and stack.boot may be. Either way, every run warns that its results may not match your service until each is measured and set.",
     values: "a list of setting paths, such as stack.capacity",
     kind: "file",
   },

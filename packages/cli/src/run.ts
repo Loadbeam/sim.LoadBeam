@@ -75,6 +75,7 @@ export function toJson(
       availability: file.goal.availability,
     },
     passed: passed(tested),
+    monthlyCost: Math.round(monthlyCost(file) * 100) / 100,
     failures: tested.map(({ id, name, result, verdict, log }) => ({
       id,
       name,
@@ -131,43 +132,73 @@ const every = (count: number) =>
       ? "both failures tested"
       : `all ${count} failures tested`;
 
-/** For people: each failure's events as the Events log shows them, then a verdict. */
-export function toText(
+/** "$1,234". */
+export const money = (dollars: number): string =>
+  `$${Math.round(dollars).toLocaleString("en")}`;
+
+/** A line of the results, and for an event, its time in the failure. */
+export interface Timed {
+  text: string;
+  at?: number;
+}
+
+/**
+ * For people: the goal and cost, each failure's events as the Events log
+ * shows them, then a verdict. Events carry their time, so a terminal can
+ * play them at the simulator's speed.
+ */
+export function toLines(
   file: StackFile,
   tested: readonly Tested[],
   paint: Paint = PLAIN,
-): string {
+): Timed[] {
   const goal = file.goal.recovery;
-  const out: string[] = [
-    paint.quiet(
-      `Goal: recover within ${goal} s, and keep ${file.goal.availability * 100}% availability.`,
-    ),
+  const out: Timed[] = [
+    {
+      text: paint.quiet(
+        `Goal: recover within ${goal} s, and keep ${file.goal.availability * 100}% availability.`,
+      ),
+    },
+    { text: paint.quiet(`Cost: ${money(monthlyCost(file))} a month.`) },
   ];
   for (const { name, result, verdict, log } of tested) {
-    out.push("", paint.strong(name));
+    out.push({ text: "" }, { text: paint.strong(name) });
     for (const { at, text, because, begins } of log) {
       const what = begins ? paint.bad(text) : text;
       const why = because ? paint.quiet(`  ${because}`) : "";
-      out.push(`${paint.quiet(stamp(at))}  ${what}${why}`);
+      out.push({ text: `${paint.quiet(stamp(at))}  ${what}${why}`, at });
     }
     const lost =
       result.failed > 0
         ? ` ${failedRequests(result).toLocaleString("en")} failed requests: ${causesInShort(result)}.`
         : "";
     const line = `${finding("The stack", result, verdict, goal)}${lost} ${verdict.met ? "Meets the goal." : "Misses the goal."}`;
-    out.push(`  ${verdict.met ? line : paint.bad(line)}`);
+    out.push({ text: `  ${verdict.met ? line : paint.bad(line)}` });
   }
   const missed = tested.filter(({ verdict }) => !verdict.met);
   out.push(
-    "",
-    missed.length === 0
-      ? paint.strong(`Meets the goal in ${every(tested.length)}.`)
-      : paint.bad(
-          `Misses the goal in ${missed.length} of ${tested.length}: ${missed.map(({ name }) => name).join(", ")}.`,
-        ),
+    { text: "" },
+    {
+      text:
+        missed.length === 0
+          ? paint.strong(`Meets the goal in ${every(tested.length)}.`)
+          : paint.bad(
+              `Misses the goal in ${missed.length} of ${tested.length}: ${missed.map(({ name }) => name).join(", ")}.`,
+            ),
+    },
   );
-  return `${out.join("\n")}\n`;
+  return out;
 }
+
+/** The results all at once, for a file, a pipe or a test. */
+export const toText = (
+  file: StackFile,
+  tested: readonly Tested[],
+  paint: Paint = PLAIN,
+): string =>
+  `${toLines(file, tested, paint)
+    .map(({ text }) => text)
+    .join("\n")}\n`;
 
 /** A table for a GitHub job summary or a pull request comment. */
 export function toMarkdown(file: StackFile, tested: readonly Tested[]): string {
