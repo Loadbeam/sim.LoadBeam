@@ -9,12 +9,16 @@ import {
 } from "@loadbeam/engine/scenarios/setup.ts";
 import { readStackFile } from "@loadbeam/engine/scenarios/share.ts";
 import { exportStack } from "@loadbeam/engine/scenarios/terraform.ts";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { cli, MISSED, PASSED, UNUSABLE } from "../../packages/cli/src/cli.ts";
 import { PLACES } from "../../packages/cli/src/explain.ts";
 import { readCustomers, sized } from "../../packages/cli/src/init.ts";
 import { SETTINGS } from "../../packages/cli/src/settings.ts";
 import { readStacks, writeStacks } from "../../packages/cli/src/stacks.ts";
+
+// Many tests here run the stack several times, which takes a few seconds on
+// a CI runner.
+vi.setConfig({ testTimeout: 30_000 });
 
 const example = EXAMPLES[0];
 if (!example) throw new Error("missing example");
