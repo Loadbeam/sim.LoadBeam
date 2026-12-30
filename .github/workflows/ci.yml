@@ -438,6 +438,8 @@ jobs:
             exit 0
           fi
           cp ../../LICENSE .
+          # The Socket badge names a version; point it at this one.
+          sed -i -E "s#(badge\.socket\.dev/npm/package/loadbeam/)[0-9][0-9.]*#\1$VERSION#g" README.md
           npm version "$VERSION" --no-git-tag-version
           npm publish --provenance --access public
 

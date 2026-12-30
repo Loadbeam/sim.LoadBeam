@@ -1,6 +1,22 @@
-# loadbeam
+<h1 align="center">
+  <a href="https://loadbeam.io/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://loadbeam.io/brand/loadbeam-dark.svg">
+      <img src="https://loadbeam.io/brand/loadbeam-light.svg" width="280" alt="Loadbeam">
+    </picture>
+  </a>
+</h1>
 
-Test a cloud stack against an outage before you build it.
+<p align="center"><strong>Test a cloud stack against an outage before you build it.</strong></p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/loadbeam"><img src="https://img.shields.io/npm/v/loadbeam" alt="npm version"></a>
+  <a href="https://badge.socket.dev/npm/package/loadbeam/0.11.1"><img src="https://badge.socket.dev/npm/package/loadbeam/0.11.1" alt="Socket Badge"></a>
+  <a href="https://github.com/Loadbeam/sim.LoadBeam/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/Loadbeam/sim.LoadBeam/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+  <img src="https://img.shields.io/node/v/loadbeam" alt="Node.js 22.13 or newer">
+  <a href="https://github.com/Loadbeam/sim.LoadBeam/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-FSL--1.1--ALv2-4c66c9" alt="Licence: FSL-1.1-ALv2"></a>
+  <a href="https://sim.loadbeam.io/app/"><img src="https://img.shields.io/badge/try_it-sim.loadbeam.io-e0284f" alt="Try it at sim.loadbeam.io"></a>
+</p>
 
 `loadbeam` is the command line for [Loadbeam](https://loadbeam.io), an
 outage simulator for cloud infrastructure. You give it a stack, a recovery goal

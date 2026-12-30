@@ -53,10 +53,12 @@ p {
   font-size: 1.9rem;
   margin-right: auto;
 }
+/* Centred on the L, as in the site's header (packages/ui/src/base.css). */
 .logo svg {
-  width: 0.7em;
-  height: 0.7em;
+  width: 0.8em;
+  height: 0.8em;
   margin-right: 0.22em;
+  vertical-align: -0.05em;
 }
 h1 {
   font-size: clamp(3rem, 8.4vw, 7rem);

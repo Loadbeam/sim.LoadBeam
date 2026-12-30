@@ -126,8 +126,9 @@ a:hover {
   font: 700 1.6rem var(--display);
 }
 
-/* The symbol is as tall as the capital L, 0.7em in this font, and shares its
-   baseline. */
+/* The symbol is centred on the capital L, which is 0.7em tall in this font.
+   A circle as tall as a letter looks smaller than it, so the symbol is 0.8em
+   and reaches 0.05em past the L at the top and the baseline at the bottom. */
 .top .logo {
   display: inline;
   line-height: 1;
@@ -144,9 +145,10 @@ a:hover {
 
 .logo img,
 .logo .ring {
-  width: 0.7em;
-  height: 0.7em;
+  width: 0.8em;
+  height: 0.8em;
   margin-right: 0.22em;
+  vertical-align: -0.05em;
 }
 
 .top nav {

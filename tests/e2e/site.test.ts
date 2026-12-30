@@ -25,6 +25,18 @@ test("loads without errors, policy violations or third-party requests", async ({
   expect(problems).toEqual([]);
 });
 
+// The READMEs on npm and GitHub show these from loadbeam.io.
+test("loadbeam.io serves the logo for READMEs, light and dark", async ({
+  request,
+}) => {
+  for (const theme of ["light", "dark"]) {
+    const logo = await request.get(`/brand/loadbeam-${theme}.svg`);
+    expect(logo.ok()).toBe(true);
+    expect(logo.headers()["content-type"]).toContain("image/svg+xml");
+    expect(await logo.text()).toContain("<title>Loadbeam</title>");
+  }
+});
+
 test("robots.txt points search engines at a sitemap of every page", async ({
   request,
 }) => {
@@ -520,13 +532,14 @@ for (const path of ["/", "/docs/", "/cli/"]) {
           : mark.querySelectorAll("path").length,
       ),
     ).toBeGreaterThan(0);
-    // The symbol must not outgrow the name beside it.
+    // A little taller than the L (0.7em), so the circle looks its size,
+    // and never so tall that it outgrows the name beside it.
     const share = await logo.evaluate(
       (img) =>
         img.getBoundingClientRect().height /
         Number.parseFloat(getComputedStyle(img).fontSize),
     );
-    expect(share).toBeCloseTo(0.7);
+    expect(share).toBeCloseTo(0.8);
   });
 }
 
