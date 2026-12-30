@@ -1,10 +1,11 @@
-<p align="center">
+<h1 align="center">
   <a href="https://loadbeam.io/">
-    <img src="apps/sim/public/favicon.svg" width="96" height="96" alt="Loadbeam logo: a ring in blue, gold and red">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="apps/site/public/brand/loadbeam-dark.svg">
+      <img src="apps/site/public/brand/loadbeam-light.svg" width="320" alt="Loadbeam">
+    </picture>
   </a>
-</p>
-
-<h1 align="center">Loadbeam</h1>
+</h1>
 
 <p align="center"><strong>Break it here, not in production.</strong></p>
 
