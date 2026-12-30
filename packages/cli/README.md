@@ -215,7 +215,7 @@ to the result.
 | `--json` | Prints the results as JSON instead of text |
 | `--summary <file>` | Also appends a Markdown table of results to the file, such as `$GITHUB_STEP_SUMMARY` |
 | `--no-color` | Prints without colours. Colour is also off when output isn't a terminal, or when `NO_COLOR` is set |
-| `--no-pace` | Prints the results at once instead of at the simulator's speed. They never play outside a terminal, with `--json`, or when `CI` is set |
+| `--no-pace` | Prints the results at once instead of at the simulator's speed. They never play outside a terminal, with `--json`, `--out -`, `--summary` or `--vary`, or when `CI` is set |
 | `--version` | Prints the command's version and its engine |
 | `--help` | Prints the options. `loadbeam help run` prints the same |
 
@@ -237,7 +237,7 @@ A setting that depends on it changes too, as in the simulator, and the output
 says so. A value the stack can't have is refused with the rule it breaks:
 
 ```text
-stack.timeout=30: stack.timeout is 30, but it must be less than stack.interval, which is 30.
+stack.timeout=30: stack.timeout is 30, but it must be less than stack.interval, which is 30, so a check ends before the next one starts.
 ```
 
 Add `--save` to write the values to the file when the run meets the goal.

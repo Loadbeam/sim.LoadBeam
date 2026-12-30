@@ -747,8 +747,9 @@ already expect. A change that breaks one needs a reason written here first.
   another, for every command that reads or writes one.
 - **`--out -` is the dry run** for any command that writes a file: the file
   goes to standard output and nothing is written.
-- **Standard output holds one thing:** the results, the JSON, or the file.
-  Questions, warnings and messages go to standard error.
+- **Standard output holds one thing a script reads:** the results, the JSON,
+  or the file. Questions and warnings always go to standard error, and with
+  `--json` or `--out -` so does every other message.
 - **Questions are asked only in a terminal, never when `CI` is set,** and
   every question has an option, so a script or agent can give the answer.
 - **A renamed option keeps working** for at least one minor release, with a
@@ -1362,7 +1363,7 @@ go to standard error.
 
 Some settings depend on others. When you change one, `loadbeam` changes the
 others as the simulator would, and says so. For example, an NLB uses its own
-algorithm:
+algorithm and AWS's NLB defaults:
 
 ```sh
 npx loadbeam run --set stack.balancer=NLB
@@ -1370,7 +1371,7 @@ npx loadbeam run --set stack.balancer=NLB
 
 ```text
 With stack.balancer NLB (ALB in the file).
-To keep the stack consistent, as the simulator does, also stack.algorithm flow_hash.
+To keep the stack consistent, as the simulator does, also stack.algorithm flow_hash, stack.crossZone false, stack.timeout 10.
 ```
 
 `--set stack.instanceType` also scales `stack.capacity` by the vCPUs, as the
@@ -1382,7 +1383,7 @@ npx loadbeam run --set stack.timeout=30
 ```
 
 ```text
-stack.timeout=30: stack.timeout is 30, but it must be less than stack.interval, which is 30.
+stack.timeout=30: stack.timeout is 30, but it must be less than stack.interval, which is 30, so a check ends before the next one starts.
 ```
 
 #### Saving the value

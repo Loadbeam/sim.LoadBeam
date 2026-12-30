@@ -37,12 +37,12 @@ test("each rule names the setting, its value, the limit and the reason", () => {
   expect(
     inconsistency({ ...three, targetsPerZone: 20, maxPerZone: 10 }, "stack"),
   ).toBe(
-    "stack.maxPerZone is 10, but it can't be below stack.targetsPerZone, which is 20.",
+    "stack.maxPerZone is 10, but it can't be below stack.targetsPerZone, which is 20, because auto scaling starts from the targets each zone has.",
   );
   expect(
     inconsistency({ ...DEFAULT_SETUP, interval: 10, timeout: 10 }, "stack"),
   ).toBe(
-    "stack.timeout is 10, but it must be less than stack.interval, which is 10.",
+    "stack.timeout is 10, but it must be less than stack.interval, which is 10, so a check ends before the next one starts.",
   );
   expect(inconsistency({ ...DEFAULT_SETUP, entry: "failover" }, "stack")).toBe(
     "stack.entry is failover, but with 1 region it can be alias or accelerator.",
@@ -61,7 +61,7 @@ test("each rule names the setting, its value, the limit and the reason", () => {
       "stack",
     ),
   ).toBe(
-    "stack.dnsPercent is 25, but it can't be below stack.routingPercent, which is 50.",
+    "stack.dnsPercent is 25, but it can't be below stack.routingPercent, which is 50, as AWS requires when both are set.",
   );
   expect(
     inconsistency({ ...three, entry: "accelerator", dnsPercent: 50 }, "stack"),

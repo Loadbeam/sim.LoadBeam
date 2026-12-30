@@ -108,14 +108,16 @@ export function readShares(text: string): {
       "Give every location a share, or none to split them evenly.",
     );
   }
+  const total = given.reduce((sum, { share }) => sum + (share ?? 1), 0);
+  if (!(total > 0)) {
+    throw new BadAnswer("Give at least one location a share above 0.");
+  }
   const shares = new Map<CountryId, number>();
   const notes: string[] = [];
   for (const { name, share } of given) {
     const parts = placesFor(name);
-    const weight = share ?? 1;
-    if (weight > 100) {
-      throw new BadAnswer(`${name}: a share is from 0 to 100.`);
-    }
+    // Shares are proportions, so counts from analytics work as they are.
+    const weight = ((share ?? 1) / total) * 100;
     const users = parts.reduce((sum, id) => sum + COUNTRIES[id].users, 0);
     for (const id of parts) {
       if (shares.has(id)) throw new BadAnswer(`${id} is named twice.`);
@@ -185,7 +187,7 @@ export function readZones(
     const most = Math.min(...each.map(({ most }) => most));
     const value = /^\d+$/.test(given[0] ?? "") ? Number(given[0]) : Number.NaN;
     if (value >= 1 && value <= most) return regions.map(() => value);
-    if (value > most && regions.length > 1) {
+    if (value > most && each.some((region) => region.most > most)) {
       const fewest = each.filter((region) => region.most === most);
       throw new BadAnswer(
         `${and(fewest.map(({ id }) => id))} ${fewest.length === 1 ? "has" : "have"} ${most} zones, so one number for every region is 1 to ${most}. Give one for each region instead, such as ${each.map(({ most }) => Math.min(value, most)).join(",")}.`,
@@ -194,7 +196,7 @@ export function readZones(
     throw new BadAnswer(
       regions.length === 1
         ? `${regions[0]} has ${most} zones, so zones is a whole number from 1 to ${most}.`
-        : `Zones is a whole number from 1 to ${most}, or one for each region.`,
+        : `Zones ${given[0]}: these regions have ${most} zones each, so zones is a whole number from 1 to ${most}.`,
     );
   }
   if (given.length !== regions.length) {
@@ -207,7 +209,7 @@ export function readZones(
     const value = /^\d+$/.test(part) ? Number(part) : Number.NaN;
     if (!(value >= 1 && value <= most)) {
       throw new BadAnswer(
-        `${id} has ${most} zones, so it can have 1 to ${most}.`,
+        `Zones ${part} for ${id}: it has ${most} zones, so it can have 1 to ${most}.`,
       );
     }
     return value;

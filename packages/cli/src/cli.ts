@@ -317,6 +317,8 @@ async function init(args: readonly string[], io: Io): Promise<number> {
   const answered = new Set<keyof Answers>(options.keys());
   let sofar = {};
   let notes: string[] = [];
+  // Said under the question when it was asked; otherwise in the summary.
+  let notesShown = false;
   try {
     for (const { key, ask, fallback } of QUESTIONS) {
       const option = options.get(key);
@@ -344,6 +346,7 @@ async function init(args: readonly string[], io: Io): Promise<number> {
       if (key === "shares") {
         const read = (sofar as { shares?: { notes: string[] } }).shares;
         for (const note of read?.notes ?? []) io.err(`  ${note}\n`);
+        notesShown = true;
       }
     }
     const failures = options.get("failures");
@@ -367,6 +370,7 @@ async function init(args: readonly string[], io: Io): Promise<number> {
     version: io.version,
     day: io.now().toISOString().slice(0, 10),
     by: "loadbeam init",
+    file: out,
   });
   try {
     if (out === "-") io.out(text);
@@ -384,7 +388,7 @@ async function init(args: readonly string[], io: Io): Promise<number> {
   const lines = [
     `${out === "-" ? "Printed the stack file" : `Wrote ${out}`}: ${regions} ${regions === 1 ? "region" : "regions"}, ${file.load.traffic.toLocaleString("en")} requests a second, recover within ${file.goal.recovery} s at ${file.goal.availability * 100}%.`,
   ];
-  if (!io.interactive) lines.push(...notes);
+  if (!notesShown) lines.push(...notes);
   const { perZone, busy } = sized(file.stack, file.load);
   const each = `It has ${perZone} ${perZone === 1 ? "target" : "targets"} in each zone`;
   const nearest =
@@ -589,15 +593,6 @@ async function run(args: readonly string[], io: Io): Promise<number> {
       `${file} was checked on engine ${stack.engine}. This is engine ${ENGINE_VERSION}, so results may differ. When they look right, set engine: ${ENGINE_VERSION} in ${file}.\n`,
     );
   }
-  const assumed = stack.assumed ?? [];
-  // A 0.12 file lists them by hand rather than commenting them out.
-  const listed = /^assumed:/m.test(text);
-  if (assumed.length > 0) {
-    io.err(
-      `Warning: ${assumed.length} ${assumed.length === 1 ? "value" : "values"} in ${file} ${assumed.length === 1 ? "is a default, not a measurement" : "are defaults, not measurements"}: ${assumed.map((path) => (path === "stack.capacity" ? `${path} (for ${stack.stack.instanceType})` : path)).join(", ")}.\n${listed ? `Measure each, set it in ${file} and take it out of assumed.` : `Uncomment each once you've measured it.`} Results may not match your service until then. See loadbeam explain ${assumed[0]}.\n`,
-    );
-  }
-
   let sets: Assignment[];
   let combos: Assignment[][];
   let base: StackFile;
@@ -624,6 +619,18 @@ async function run(args: readonly string[], io: Io): Promise<number> {
     }
     // Every combination is checked before anything runs or is said.
     for (const values of combos) apply(base, values);
+    // After --set, so a value given there isn't warned about, and the type and
+    // auto scaling are the run's.
+    const assumed = (base.assumed ?? []).filter(
+      (path) => path !== "stack.boot" || base.stack.scaling,
+    );
+    // A 0.12 file lists them by hand rather than commenting them out.
+    const listed = /^assumed:/m.test(text);
+    if (assumed.length > 0) {
+      io.err(
+        `Warning: ${assumed.length} ${assumed.length === 1 ? "value" : "values"} in ${file} ${assumed.length === 1 ? "is a default, not a measurement" : "are defaults, not measurements"}: ${assumed.map((path) => (path === "stack.capacity" ? `${path} (for ${base.stack.instanceType})` : path)).join(", ")}.\n${listed ? `Measure each, set it in ${file} and take it out of assumed.` : `Uncomment each once you've measured it.`} Results may not match your service until then. See loadbeam explain ${assumed[0]}.\n`,
+      );
+    }
     if (sets.length > 0) {
       say(
         `${paint.quiet(

@@ -12,6 +12,7 @@ import {
   readStackFile,
   type StackFile,
 } from "@loadbeam/engine/scenarios/share.ts";
+import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
 import { Document, isMap, isScalar, parseDocument } from "yaml";
 
 /** A stack file that will not be run. The message names the file and field. */
@@ -68,7 +69,7 @@ export function readStacks(text: string, file: string): StackFile {
 /**
  * Values a file may leave commented out until they're measured. Each one
  * left out takes its default and counts as assumed, so every run warns.
- * Boot time matters only with auto scaling, so only then is it assumed.
+ * Boot time matters only with auto scaling, so only then does it warn.
  */
 export const MEASURED = [
   "load.traffic",
@@ -92,6 +93,10 @@ export function aboutMeasured(path: string): string {
   return isMeasured(path) ? about[path] : "";
 }
 
+const KNOWN_TYPES = Object.keys(
+  AWS_PRICES.regions["us-east-1"]?.instances ?? {},
+);
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -111,15 +116,21 @@ function withDefaults(value: unknown): unknown {
   ) => {
     if (Object.hasOwn(section, key)) return;
     section[key] = to;
-    if (path !== "stack.boot" || stack.scaling === true) filled.push(path);
+    // Boot is listed even without auto scaling, so a run that turns it on
+    // still warns. The warning leaves it out while scaling is off.
+    filled.push(path);
   };
   fill(load, "load.traffic", "traffic", DEFAULT_LOAD.traffic);
   fill(load, "load.peak", "peak", DEFAULT_LOAD.peak);
-  const type =
-    typeof stack.instanceType === "string"
-      ? stack.instanceType
-      : DEFAULT_SETUP.instanceType;
-  fill(stack, "stack.capacity", "capacity", capacityOn(type));
+  // Scaled only for a type the simulator has. Any other is refused below, by
+  // its own name, so the default here is never run.
+  const type = KNOWN_TYPES.find((known) => known === stack.instanceType);
+  fill(
+    stack,
+    "stack.capacity",
+    "capacity",
+    type === undefined ? DEFAULT_SETUP.capacity : capacityOn(type),
+  );
   fill(stack, "stack.boot", "boot", DEFAULT_SETUP.boot);
   if (filled.length === 0) return value;
   // A 0.12 file lists them by hand: both mean the same, so both count once.
@@ -149,7 +160,7 @@ function explain(key: keyof Setup, stack: Setup): string {
 /** One stack, the goal and the failures, as a file people edit and CI runs. */
 export function writeStacks(
   file: Omit<StackFile, "apiVersion" | "engine">,
-  made: { version: string; day: string; by?: string },
+  made: { version: string; day: string; by?: string; file?: string },
 ): string {
   // Measured values nobody has measured are written commented out, and
   // anything else assumed is listed. An empty list is left out.
@@ -171,7 +182,7 @@ export function writeStacks(
     { version: "1.2" },
   );
   document.commentBefore = [
-    " Loadbeam stack. Run it with: npx loadbeam run stack.yaml",
+    ` Loadbeam stack. Run it with: npx loadbeam run${made.file && made.file !== "stack.yaml" && made.file !== "-" ? ` -f ${made.file}` : ""}`,
     ` Made by ${made.by ?? "sim.loadbeam.io"} ${made.version} on ${made.day}, engine ${ENGINE_VERSION}.`,
     " Change any value and run it again. Every value is checked, as a share link is.",
   ].join("\n");

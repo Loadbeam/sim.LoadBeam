@@ -267,12 +267,12 @@ export function inconsistency(given: Setup, name: string): string | null {
       : `${path("algorithm")} is ${given.algorithm}, but an ALB uses round_robin or least_outstanding_requests.`;
   }
   if (fixed.timeout !== given.timeout) {
-    return `${path("timeout")} is ${given.timeout}, but it must be less than ${path("interval")}, which is ${given.interval}.`;
+    return `${path("timeout")} is ${given.timeout}, but it must be less than ${path("interval")}, which is ${given.interval}, so a check ends before the next one starts.`;
   }
   if (fixed.dnsPercent !== given.dnsPercent) {
     return given.entry === "accelerator"
       ? `${path("dnsPercent")} is ${given.dnsPercent}, but behind Global Accelerator it must be off.`
-      : `${path("dnsPercent")} is ${given.dnsPercent}, but it can't be below ${path("routingPercent")}, which is ${given.routingPercent}.`;
+      : `${path("dnsPercent")} is ${given.dnsPercent}, but it can't be below ${path("routingPercent")}, which is ${given.routingPercent}, as AWS requires when both are set.`;
   }
   const most = Math.floor(MOST_TARGETS / zones);
   const across = `a stack has at most ${MOST_TARGETS.toLocaleString("en")} targets, so with ${zones} ${zones === 1 ? "zone" : "zones"} it can be at most ${most}`;
@@ -283,7 +283,7 @@ export function inconsistency(given: Setup, name: string): string | null {
     return `${path("maxPerZone")} is ${given.maxPerZone}, but ${across}.`;
   }
   if (given.maxPerZone < given.targetsPerZone) {
-    return `${path("maxPerZone")} is ${given.maxPerZone}, but it can't be below ${path("targetsPerZone")}, which is ${given.targetsPerZone}.`;
+    return `${path("maxPerZone")} is ${given.maxPerZone}, but it can't be below ${path("targetsPerZone")}, which is ${given.targetsPerZone}, because auto scaling starts from the targets each zone has.`;
   }
   // Anything else the form would change: say what it would be.
   const before = new Map(Object.entries(given));

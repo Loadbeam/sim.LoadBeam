@@ -15,6 +15,7 @@ import { LOCATIONS } from "../../packages/cli/src/explain.ts";
 import { readShares, sized } from "../../packages/cli/src/init.ts";
 import { SETTINGS } from "../../packages/cli/src/settings.ts";
 import { readStacks, writeStacks } from "../../packages/cli/src/stacks.ts";
+import { decodeLink } from "../../packages/engine/src/scenarios/share.ts";
 
 // Many tests here run the stack several times, which takes a few seconds on
 // a CI runner.
@@ -539,8 +540,13 @@ test("shares: by location, countries split by population, or evenly", () => {
     { country: "united-kingdom", share: 40 },
   ]);
   expect(readShares("germany, japan").shares).toEqual([
-    { country: "germany", share: 1 },
-    { country: "japan", share: 1 },
+    { country: "germany", share: 50 },
+    { country: "japan", share: 50 },
+  ]);
+  // Counts from analytics are proportions too.
+  expect(readShares("germany=4500,japan=1500").shares).toEqual([
+    { country: "germany", share: 75 },
+    { country: "japan", share: 25 },
   ]);
   expect(readShares("Worldwide")).toEqual({
     split: "worldwide",
@@ -947,7 +953,9 @@ test("init takes zones as one number for every region, or one for each", async (
     "--zones",
     "3,4,6",
   ]);
-  expect(wrong.err).toMatch(/^ca-west-1 has 3 zones, so it can have 1 to 3\./);
+  expect(wrong.err).toMatch(
+    /^Zones 4 for ca-west-1: it has 3 zones, so it can have 1 to 3\./,
+  );
   expect(
     (await run(["init", "--out", "-", ...regions, "--zones", "3,3"])).err,
   ).toMatch(/one for each of the 3 regions/);
@@ -1034,4 +1042,99 @@ test("the docs, README and help never name Kubernetes or kubectl", async () => {
   for (const file of ["SPEC.md", "packages/cli/README.md"]) {
     expect(readFileSync(file, "utf8")).not.toMatch(/kubernetes|kubectl/i);
   }
+});
+
+test("a file's failures in any order still give a report whose link opens", async () => {
+  const swapped = quick.replace(
+    /^ {2}- target\n {2}- surge$/m,
+    "  - surge\n  - target",
+  );
+  const { code, disk } = await run(["run", "--report", "r.html"], {
+    "stack.yaml": swapped,
+  });
+  expect(code).not.toBe(UNUSABLE);
+  const link = /href="(https:\/\/sim\.loadbeam\.io\/app\/[^"]*#[^"]+)"/.exec(
+    disk.get("r.html") ?? "",
+  )?.[1];
+  expect(link).toBeDefined();
+  expect(() =>
+    decodeLink(new URL((link ?? "").replaceAll("&amp;", "&")).hash),
+  ).not.toThrow();
+});
+
+test("an unknown instance type is refused by name, even with capacity commented out", async () => {
+  const odd = quick
+    .replace(/^ {2}instanceType: \S+/m, "  instanceType: constructor")
+    .replace(/^ {2}capacity: (\d+).*$/m, "  # capacity: $1");
+  expect((await run(["run"], { "stack.yaml": odd })).err).toMatch(
+    /stack\.instanceType must be/,
+  );
+});
+
+test("init in a terminal says how a country splits, given as an option too", async () => {
+  const { err } = await run(
+    ["init", "--out", "-", "--shares", "us=60,germany=40"],
+    {},
+    ["", "", "", "", "", "", "", ""],
+  );
+  expect(err).toMatch(/us is 3 locations in a stack file/);
+});
+
+test("--save takes a saved value out of a 0.12 assumed list", async () => {
+  const old = `${quick}assumed:\n  - stack.capacity\n  - load.peak\n`;
+  const one = await run(
+    ["run", "--set", "stack.capacity=300", "--save", "--out", "s.yaml"],
+    {
+      "stack.yaml": old,
+    },
+  );
+  const saved = one.disk.get("s.yaml") ?? "";
+  expect(saved).toMatch(/^assumed:\n {2}- load\.peak\n/m);
+  expect(saved).not.toMatch(/- stack\.capacity/);
+  const both = await run(
+    [
+      "run",
+      "-f",
+      "s.yaml",
+      "--set",
+      "load.peak=1.5",
+      "--save",
+      "--out",
+      "t.yaml",
+    ],
+    { "s.yaml": saved },
+  );
+  expect(both.disk.get("t.yaml")).not.toMatch(/^assumed:/m);
+  expect(
+    (
+      await run(["run", "-f", "t.yaml"], {
+        "t.yaml": both.disk.get("t.yaml") ?? "",
+      })
+    ).err,
+  ).toBe("");
+});
+
+test("a new instance type keeps an unmeasured capacity commented out, for the new type", async () => {
+  const commented = quick.replace(
+    /^ {2}capacity: (\d+).*$/m,
+    "  # capacity: $1",
+  );
+  const type = /^ {2}instanceType: (\S+)/m.exec(quick)?.[1] ?? "";
+  const other = type === "c7g.xlarge" ? "c7g.2xlarge" : "c7g.xlarge";
+  const { disk, err } = await run(
+    [
+      "run",
+      "--set",
+      `stack.instanceType=${other}`,
+      "--save",
+      "--out",
+      "s.yaml",
+      "--no-pace",
+    ],
+    { "stack.yaml": commented },
+  );
+  expect(err).toContain(`stack.capacity (for ${other})`);
+  const saved = disk.get("s.yaml") ?? "";
+  expect(saved).toMatch(/^ {2}# capacity: \d+$/m);
+  expect(saved).not.toMatch(/^ {2}capacity:/m);
 });

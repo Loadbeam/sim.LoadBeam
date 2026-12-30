@@ -2,7 +2,11 @@ import type { Bill, BillLine } from "@loadbeam/engine/cost/bill.ts";
 import { MONTH, type Verdict } from "@loadbeam/engine/engine/goal.ts";
 import type { Result } from "@loadbeam/engine/engine/types.ts";
 import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
-import { capNote, FAILS_AT } from "@loadbeam/engine/scenarios/failures.ts";
+import {
+  capNote,
+  FAILS_AT,
+  FAILURES,
+} from "@loadbeam/engine/scenarios/failures.ts";
 import { playsAs, targetsOf } from "@loadbeam/engine/scenarios/own.ts";
 import {
   buildStack,
@@ -91,7 +95,11 @@ export function buildStackReport(input: StackReportInput): string {
     goal,
     own: null,
     failure: (missed[0] ?? tests[0])?.id ?? file.failures[0] ?? "target",
-    tests: tests.map(({ id }) => id),
+    // A file may list failures in any order; a link lists them as the
+    // simulator plays them.
+    tests: FAILURES.map(({ id }) => id).filter((id) =>
+      tests.some((each) => each.id === id),
+    ),
     counts,
   };
   const link = SIMULATOR + encodeLink(shared);
