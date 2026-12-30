@@ -1,4 +1,10 @@
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { createInterface, type Interface } from "node:readline";
 import { styleText } from "node:util";
 import { cli } from "./cli.ts";
 import type { Paint } from "./run.ts";
@@ -24,14 +30,45 @@ process.stdout.on("error", (error: NodeJS.ErrnoException) => {
   if (error.code !== "EPIPE") process.exitCode = 2;
 });
 
+// Questions go to standard error, so a redirected file never holds them.
+// Nobody answers in CI, even when it gives the job a terminal.
+const interactive =
+  Boolean(process.stdin.isTTY && process.stderr.isTTY) && !process.env.CI;
+let lines: Interface | undefined;
+let ended = false;
+// The question waiting for an answer, told null if input ends first.
+let waiting: ((answer: string | null) => void) | undefined;
+const ask = (question: string): Promise<string | null> => {
+  if (ended) return Promise.resolve(null);
+  if (!lines) {
+    lines = createInterface({ input: process.stdin, output: process.stderr });
+    lines.on("close", () => {
+      ended = true;
+      waiting?.(null);
+    });
+  }
+  const asking = lines;
+  return new Promise((done) => {
+    waiting = done;
+    asking.question(question, (answer) => {
+      waiting = undefined;
+      done(answer);
+    });
+  });
+};
+
 try {
-  process.exitCode = cli(process.argv.slice(2), {
+  process.exitCode = await cli(process.argv.slice(2), {
     read: (path) => readFileSync(path, "utf8"),
     append: (path, text) => appendFileSync(path, text),
-    write: (path, text) => writeFileSync(path, text),
+    write: (path, text, fresh) =>
+      writeFileSync(path, text, { flag: fresh ? "wx" : "w" }),
+    exists: (path) => existsSync(path),
     now: () => new Date(),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
+    interactive,
+    ask,
     paint,
     version: __LOADBEAM_VERSION__,
   });
@@ -39,4 +76,6 @@ try {
   // Exit 1 means a missed goal, so nothing else may end with it.
   process.stderr.write(`loadbeam stopped: ${String(error)}\n`);
   process.exitCode = 2;
+} finally {
+  lines?.close();
 }

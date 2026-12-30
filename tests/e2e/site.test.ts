@@ -26,10 +26,10 @@ test("loads without errors, policy violations or third-party requests", async ({
 });
 
 // The READMEs on npm and GitHub show these from loadbeam.io.
-test("loadbeam.io serves the logo for READMEs, light and dark", async ({
+test("loadbeam.io serves the logo for READMEs, light, dark and grey", async ({
   request,
 }) => {
-  for (const theme of ["light", "dark"]) {
+  for (const theme of ["light", "dark", "grey"]) {
     const logo = await request.get(`/brand/loadbeam-${theme}.svg`);
     expect(logo.ok()).toBe(true);
     expect(logo.headers()["content-type"]).toContain("image/svg+xml");
@@ -330,7 +330,7 @@ test("the command line has its own section, and its old address leads there", as
   await expect(
     page.getByRole("heading", { level: 1, name: "6. Command line" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "6.5 CI/CD pipelines" }).click();
+  await page.getByRole("link", { name: "6.8 CI/CD pipelines" }).click();
   await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
   // The two pages it replaced lead to it.
   await page.goto("/docs/command-line/github-actions/");
@@ -341,15 +341,32 @@ test("the command line has its own section, and its old address leads there", as
   await expect(page).toHaveURL("/docs/command-line/#5-5-command-line");
 });
 
+test("the quickstart's old address and the old section anchors find their pages", async ({
+  page,
+}) => {
+  await page.goto("/docs/command-line/quick-start/");
+  await expect(page).toHaveURL(
+    "/docs/command-line/quickstart-for-the-command-line/",
+  );
+  // A note in SPEC.md, written as GitHub writes one, is a note here too.
+  await expect(page.locator("aside.note .note-title")).toHaveText("Note");
+  await page.goto("/docs/#6-2-stack-file");
+  await expect(page).toHaveURL("/docs/command-line/stack-file/#6-2-stack-file");
+  await page.goto("/docs/#6-5-ci-cd-pipelines");
+  await expect(page).toHaveURL(
+    "/docs/command-line/ci-cd-pipelines/#6-5-ci-cd-pipelines",
+  );
+});
+
 test("every example to paste has a copy button, and sample output has none", async ({
   page,
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/docs/command-line/quick-start/");
+  await page.goto("/docs/command-line/quickstart-for-the-command-line/");
   const copy = page.getByRole("button", { name: "Copy" });
-  // The command, but not the output printed under it.
-  await expect(copy).toHaveCount(1);
+  // The commands, but not the output printed under them.
+  await expect(copy).toHaveCount(3);
   await page.goto("/docs/command-line/ci-cd-pipelines/");
   await expect(copy).toHaveCount(5);
   await copy.first().click();

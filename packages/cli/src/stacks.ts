@@ -78,15 +78,22 @@ function explain(key: keyof Setup, stack: Setup): string {
 /** One stack, the goal and the failures, as a file people edit and CI runs. */
 export function writeStacks(
   file: Omit<StackFile, "apiVersion" | "engine">,
-  made: { version: string; day: string },
+  made: { version: string; day: string; by?: string },
 ): string {
+  // An empty or missing list of assumed values is left out of the file.
+  const { assumed, ...rest } = file;
   const document = new Document(
-    { apiVersion: API_VERSION, engine: ENGINE_VERSION, ...file },
+    {
+      apiVersion: API_VERSION,
+      engine: ENGINE_VERSION,
+      ...rest,
+      ...(assumed && assumed.length > 0 ? { assumed } : {}),
+    },
     { version: "1.2" },
   );
   document.commentBefore = [
-    " Loadbeam stack. Run it with: npx loadbeam stack.yaml",
-    ` Made by sim.loadbeam.io ${made.version} on ${made.day}, engine ${ENGINE_VERSION}.`,
+    " Loadbeam stack. Run it with: npx loadbeam run stack.yaml",
+    ` Made by ${made.by ?? "sim.loadbeam.io"} ${made.version} on ${made.day}, engine ${ENGINE_VERSION}.`,
     " Change any value and run it again. Every value is checked, as a share link is.",
   ].join("\n");
   const before: Record<string, string> = {
@@ -101,6 +108,8 @@ export function writeStacks(
       " Any of target, slow, zone, region, surge, certificate, in that order.",
     counts:
       " How many targets, zones or regions each of those failures breaks.",
+    assumed:
+      " Values nobody has measured yet. Until this list is empty, every run warns\n that its results may not match your service. Delete each one once you\n have measured it. loadbeam explain <setting> says how.",
   };
   const top = document.contents;
   if (isMap(top)) {

@@ -1,6 +1,27 @@
 import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { ENGINE_VERSION } from "@loadbeam/engine/engine/version.ts";
+import type { StackFile } from "@loadbeam/engine/scenarios/share.ts";
+import {
+  type Assignment,
+  apply,
+  BadChange,
+  combinations,
+  readSet,
+  readVary,
+  valueIn,
+} from "./change.ts";
+import { explain } from "./explain.ts";
+import {
+  type Answers,
+  aboutAssumed,
+  BadAnswer,
+  BUSY_AT_PEAK,
+  build,
+  QUESTIONS,
+  sized,
+  take,
+} from "./init.ts";
 import {
   type Paint,
   PLAIN,
@@ -12,7 +33,10 @@ import {
   toMarkdown,
   toText,
 } from "./run.ts";
-import { BadStacks, readStacks } from "./stacks.ts";
+import { listSaved, saveTo } from "./save.ts";
+import { didYouMean, findSetting } from "./settings.ts";
+import { BadStacks, readStacks, writeStacks } from "./stacks.ts";
+import { bestOf, type Run, runAll, toTable, varyJson } from "./vary.ts";
 
 /** The stack meets the goal in every failure tested. */
 export const PASSED = 0;
@@ -25,62 +49,422 @@ export const UNUSABLE = 2;
 export interface Io {
   read(path: string): string;
   append(path: string, text: string): void;
-  write(path: string, text: string): void;
+  /** With `fresh`, fails rather than replace a file that is there. */
+  write(path: string, text: string, fresh?: boolean): void;
+  exists(path: string): boolean;
   /** The day the report says it was made. */
   now(): Date;
   out(text: string): void;
   err(text: string): void;
+  /** Both ends are a terminal, so a person can answer a question. */
+  interactive: boolean;
+  /** Asks a question in the terminal. Null when input has ended. */
+  ask(question: string): Promise<string | null>;
   paint: Paint;
   version: string;
 }
 
-const HELP = `Usage: loadbeam <stack.yaml> [options]
+const HELP = `Usage: loadbeam <command> [options]
+
+Commands:
+  init                 Write a stack file from a few facts about your service
+  run <stack.yaml>     Run the stack through its failures, against its goal
+  explain [setting]    Say what a setting means, its AWS name and its values
+
+loadbeam <stack.yaml> is the same as loadbeam run <stack.yaml>.
+Run loadbeam <command> --help for its options.
+
+Options:
+  --version           Print the version
+  --help              Print this help
+
+Docs: https://loadbeam.io/docs/command-line/
+`;
+
+const RUN_HELP = `Usage: loadbeam run <stack.yaml> [options]
 
 Runs the stack in the file through every failure it lists, with the same
 engine as sim.loadbeam.io, and prints what happened against the goal.
 
 Options:
-  --report <file>     Also write the report, one HTML page that works offline
-  --json              Print the results as JSON, for scripts and agents
-  --summary <file>    Also append a Markdown table, such as $GITHUB_STEP_SUMMARY
-  --no-color          Print without colours (also when NO_COLOR is set)
-  --version           Print the version
-  --help              Print this help
+  -f <file>             The stack file, named with a flag
+  --set <path>=<value>  Use this value for the run, such as stack.interval=10
+  --vary <path>=<values>
+                        Run once for each value: 3..6, 5..30:5 or 10,30.
+                        Repeat for every combination, up to 100 runs
+  --save [run]          Save the values to the file when they meet the goal.
+                        With --vary, the run's number or best
+  --out <file>          Save to this file instead. - prints it
+  --report <file>       Also write the report, one HTML page that works offline
+  --json                Print the results as JSON, for scripts and agents
+  --summary <file>      Also append a Markdown table, such as $GITHUB_STEP_SUMMARY
+  --no-color            Print without colours (also when NO_COLOR is set)
+  --help                Print this help
 
 Exits 0 when the stack meets the goal in every failure, 1 when it misses
-in any, and 2 when the file or the command cannot be used.
+in any, and 2 when the file or the command cannot be used. With --vary,
+0 when at least one run meets the goal.
 
-Make a stack.yaml in the simulator: Finish, then Export for CI.
+Make a stack.yaml with loadbeam init, or in the simulator: Finish, then
+Export for CI.
 `;
 
-export function cli(args: readonly string[], io: Io): number {
-  let parsed: ReturnType<typeof parse>;
+const INIT_HELP = `Usage: loadbeam init [options]
+
+Writes a stack file from a few facts about your service. In a terminal it
+asks for each one the options don't give. Anywhere else, the rest take their
+defaults.
+
+Options:
+  --regions <list>      Regions, the main one first (us-east-1)
+  --zones <n>           Zones in each region (2)
+  --traffic <n>         Requests a second on a normal day (1000)
+  --customers <list>    worldwide, or shares by place: us=60,germany=40
+  --balancer <type>     ALB or NLB (ALB)
+  --entry <type>        alias, failover, latency or accelerator
+  --recovery <s>        Recover within this many seconds (60)
+  --availability <n>    0.99, 0.999, 0.9995 or 0.9999 (0.999)
+  --failures <list>     The failures to test (target,zone,surge)
+  --out <file>          Where to write it (stack.yaml). - prints it
+  --force               Replace a file that is already there
+  --help                Print this help
+`;
+
+const EXPLAIN_HELP = `Usage: loadbeam explain [setting] [--json]
+
+Says what a setting in a stack file means, its AWS and Terraform names,
+the values it takes and its default. Name it by its path, such as
+stack.interval, or by its AWS name, such as HealthCheckIntervalSeconds.
+Name a section, such as stack, to list its settings, or nothing to list
+the sections.
+`;
+
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
+export async function cli(args: readonly string[], io: Io): Promise<number> {
+  const [first, ...rest] = args;
+  if (first === "init") return init(rest, io);
+  if (first === "explain") return explainCommand(rest, io);
+  if (first === "run") return run(rest, io);
+  if (first === "--version") {
+    io.out(`loadbeam ${io.version} (engine ${ENGINE_VERSION})\n`);
+    return PASSED;
+  }
+  if (first === undefined || first === "--help" || first === "-h") {
+    if (first === undefined) {
+      io.err(`Give a command, or a stack file to run.\n\n${HELP}`);
+      return UNUSABLE;
+    }
+    io.out(HELP);
+    return PASSED;
+  }
+  return run(args, io);
+}
+
+function explainCommand(args: readonly string[], io: Io): number {
+  let parsed: ReturnType<typeof parseExplain>;
   try {
-    parsed = parse(args);
+    parsed = parseExplain(args);
   } catch (error) {
-    io.err(
-      `${error instanceof Error ? error.message : String(error)}\n\n${HELP}`,
-    );
+    io.err(`${message(error)}\n\n${EXPLAIN_HELP}`);
     return UNUSABLE;
   }
   const { values, positionals } = parsed;
   if (values.help) {
-    io.out(HELP);
+    io.out(EXPLAIN_HELP);
     return PASSED;
   }
-  if (values.version) {
-    io.out(`loadbeam ${io.version} (engine ${ENGINE_VERSION})\n`);
+  if (positionals.length > 1) {
+    io.err(`Name one setting.\n\n${EXPLAIN_HELP}`);
+    return UNUSABLE;
+  }
+  const said = explain(positionals[0], values.json ?? false);
+  if ("problem" in said) {
+    io.err(`${said.problem}\n`);
+    return UNUSABLE;
+  }
+  io.out(said.text);
+  return PASSED;
+}
+
+const parseExplain = (args: readonly string[]) =>
+  parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      json: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+
+async function init(args: readonly string[], io: Io): Promise<number> {
+  let parsed: ReturnType<typeof parseInit>;
+  try {
+    parsed = parseInit(args);
+  } catch (error) {
+    io.err(`${message(error)}\n\n${INIT_HELP}`);
+    return UNUSABLE;
+  }
+  const { values, positionals } = parsed;
+  if (values.help) {
+    io.out(INIT_HELP);
     return PASSED;
   }
-  const [file, extra] = positionals;
+  if (positionals.length > 0) {
+    io.err(
+      `init takes options, not ${positionals[0]}. To name the file, use --out.\n`,
+    );
+    return UNUSABLE;
+  }
+  const out = values.out ?? "stack.yaml";
+  if (out !== "-" && io.exists(out) && !values.force) {
+    io.err(
+      `${out} already exists. Add --force to replace it, or --out to write another file.\n`,
+    );
+    return UNUSABLE;
+  }
+  // The summary goes where it can't end up inside the file.
+  const say = (text: string) => (out === "-" ? io.err(text) : io.out(text));
+  const options = new Map<keyof Answers, string>();
+  for (const key of [
+    "regions",
+    "zones",
+    "traffic",
+    "customers",
+    "balancer",
+    "entry",
+    "recovery",
+    "availability",
+    "failures",
+  ] as const) {
+    const given = values[key];
+    if (given !== undefined) options.set(key, given);
+  }
+  const answered = new Set<keyof Answers>(options.keys());
+  let sofar = {};
+  let notes: string[] = [];
+  try {
+    for (const { key, ask, fallback } of QUESTIONS) {
+      const option = options.get(key);
+      if (option !== undefined) {
+        sofar = take(key, option, sofar);
+        continue;
+      }
+      if (!io.interactive) {
+        sofar = take(key, fallback(sofar), sofar);
+        continue;
+      }
+      for (;;) {
+        const reply = await io.ask(`${ask(sofar)} [${fallback(sofar)}]: `);
+        const text =
+          reply === null || reply.trim() === "" ? fallback(sofar) : reply;
+        if (reply !== null && reply.trim() !== "") answered.add(key);
+        try {
+          sofar = take(key, text, sofar);
+          break;
+        } catch (error) {
+          if (!(error instanceof BadAnswer) || reply === null) throw error;
+          io.err(`  ${error.message}\n`);
+        }
+      }
+      if (key === "customers") {
+        const read = (sofar as { customers?: { notes: string[] } }).customers;
+        for (const note of read?.notes ?? []) io.err(`  ${note}\n`);
+      }
+    }
+    const failures = options.get("failures");
+    if (failures !== undefined) sofar = take("failures", failures, sofar);
+    notes =
+      (sofar as { customers?: { notes: string[] } }).customers?.notes ?? [];
+  } catch (error) {
+    if (!(error instanceof BadAnswer)) throw error;
+    io.err(`${error.message}\n`);
+    return UNUSABLE;
+  }
+  let file: StackFile;
+  try {
+    file = build(sofar, answered);
+  } catch (error) {
+    if (!(error instanceof BadAnswer)) throw error;
+    io.err(`${error.message}\n`);
+    return UNUSABLE;
+  }
+  const { apiVersion: _api, engine: _engine, ...contents } = file;
+  const text = writeStacks(contents, {
+    version: io.version,
+    day: io.now().toISOString().slice(0, 10),
+    by: "loadbeam init",
+  });
+  try {
+    if (out === "-") io.out(text);
+    // A file made while the questions were asked is never replaced either.
+    else io.write(out, text, !values.force);
+  } catch {
+    io.err(
+      io.exists(out) && !values.force
+        ? `${out} already exists. Add --force to replace it, or --out to write another file.\n`
+        : `Cannot write ${out}.\n`,
+    );
+    return UNUSABLE;
+  }
+  const regions = file.stack.regions.length;
+  const lines = [
+    `${out === "-" ? "Printed the stack file" : `Wrote ${out}`}: ${regions} ${regions === 1 ? "region" : "regions"}, ${file.load.traffic.toLocaleString("en")} requests a second, recover within ${file.goal.recovery} s at ${file.goal.availability * 100}%.`,
+  ];
+  if (!io.interactive) lines.push(...notes);
+  const { perZone, busy } = sized(file.stack, file.load);
+  const each = `It has ${perZone} ${perZone === 1 ? "target" : "targets"} in each zone`;
+  const nearest =
+    file.stack.entry === "latency" || file.stack.entry === "accelerator";
+  lines.push(
+    busy > BUSY_AT_PEAK + 1e-9
+      ? `${each}, the most it can have, so at peak its busiest targets are ${Math.round(busy * 100)}% busy. Add zones or regions, or raise stack.capacity if a target serves more.`
+      : nearest
+        ? `${each}, so at peak each region serves the customers nearest it with its targets at most ${BUSY_AT_PEAK * 100}% busy.`
+        : `${each}, so at peak the main region serves every customer with its targets at most ${BUSY_AT_PEAK * 100}% busy.`,
+  );
+  const assumed = file.assumed ?? [];
+  if (assumed.length > 0) {
+    const width = Math.max(...assumed.map((path) => path.length));
+    lines.push(
+      `${assumed.length} ${assumed.length === 1 ? "value is" : "values are"} assumed. Measure ${assumed.length === 1 ? "it" : "them"} before you rely on a result:`,
+      ...assumed.map(
+        (path) => `  ${path.padEnd(width)}  ${aboutAssumed(path)}`,
+      ),
+    );
+  }
+  if (out !== "-") lines.push(`Next: npx loadbeam run ${out}`);
+  say(`${lines.join("\n")}\n`);
+  return PASSED;
+}
+
+const parseInit = (args: readonly string[]) =>
+  parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      regions: { type: "string" },
+      zones: { type: "string" },
+      traffic: { type: "string" },
+      customers: { type: "string" },
+      balancer: { type: "string" },
+      entry: { type: "string" },
+      recovery: { type: "string" },
+      availability: { type: "string" },
+      failures: { type: "string" },
+      out: { type: "string" },
+      force: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+
+/**
+ * --save takes a run's number or best only after --vary, so a bare --save
+ * stays a flag. Rewrites "--save 3" as "--save=3" before parsing.
+ */
+function joinSave(args: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] ?? "";
+    const next = args[i + 1];
+    if (arg === "--save" && next !== undefined && /^(?:best|\d+)$/.test(next)) {
+      out.push(`--save=${next}`);
+      i++;
+    } else {
+      out.push(arg);
+    }
+  }
+  return out;
+}
+
+const parseRun = (args: readonly string[]) =>
+  parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      f: { type: "string", short: "f" },
+      set: { type: "string", multiple: true },
+      vary: { type: "string", multiple: true },
+      save: { type: "string" },
+      out: { type: "string" },
+      json: { type: "boolean" },
+      summary: { type: "string" },
+      report: { type: "string" },
+      "no-color": { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+
+/** --save on its own has no value; parseArgs needs one, so it gets "". */
+const withBareSave = (args: readonly string[]) =>
+  args.map((arg) => (arg === "--save" ? "--save=" : arg));
+
+async function run(args: readonly string[], io: Io): Promise<number> {
+  let parsed: ReturnType<typeof parseRun>;
+  try {
+    parsed = parseRun(withBareSave(joinSave(args)));
+  } catch (error) {
+    io.err(`${message(error)}\n\n${RUN_HELP}`);
+    return UNUSABLE;
+  }
+  const { values, positionals } = parsed;
+  if (values.help) {
+    io.out(RUN_HELP);
+    return PASSED;
+  }
+  const files = [...(values.f === undefined ? [] : [values.f]), ...positionals];
+  const [file, extra] = files;
   if (file === undefined || extra !== undefined) {
-    io.err(`Give one stack file to run.\n\n${HELP}`);
+    io.err(`Give one stack file to run.\n\n${RUN_HELP}`);
     return UNUSABLE;
   }
-  if (values.report !== undefined && resolve(values.report) === resolve(file)) {
-    io.err(`The report would replace ${file}. Give the report another name.\n`);
+  const varying = (values.vary ?? []).length > 0;
+  const save = values.save;
+  // Each check in turn, the first that fails being the one reported.
+  const checks: [boolean, string][] = [
+    [
+      values.report !== undefined && resolve(values.report) === resolve(file),
+      `The report would replace ${file}. Give the report another name.`,
+    ],
+    [
+      varying && (values.report !== undefined || values.summary !== undefined),
+      "--report and --summary describe one run. Save a run from --vary, then run it with them.",
+    ],
+    [
+      save !== undefined && save !== "" && !varying,
+      `--save ${save} chooses a run from --vary. To save the --set values, use --save on its own.`,
+    ],
+    [
+      save === "" && varying,
+      "With --vary, give --save the run to keep: its number, or best.",
+    ],
+    [
+      values.out !== undefined &&
+        save === undefined &&
+        !(varying && io.interactive && !values.json),
+      "--out names where --save writes. Add --save.",
+    ],
+    [
+      values.out === "-" && values.json === true,
+      "--out - prints the stack file, so it can't go with --json.",
+    ],
+  ];
+  const problem = checks.find(([fails]) => fails)?.[1];
+  if (problem) {
+    io.err(`${problem}\n`);
     return UNUSABLE;
   }
+  // Standard output holds one thing: the results, the JSON, or with --out -
+  // the stack file. Everything else said along the way goes to standard error.
+  const print = (text: string) =>
+    values.out === "-" ? io.err(text) : io.out(text);
+  const say = (text: string) =>
+    values.out === "-" || values.json ? io.err(text) : io.out(text);
+  const paint = values["no-color"] || values.out === "-" ? PLAIN : io.paint;
 
   let text: string;
   try {
@@ -89,7 +473,7 @@ export function cli(args: readonly string[], io: Io): number {
     io.err(`Cannot read ${file}.\n`);
     return UNUSABLE;
   }
-  let stack: ReturnType<typeof readStacks>;
+  let stack: StackFile;
   try {
     stack = readStacks(text, file);
   } catch (error) {
@@ -100,42 +484,127 @@ export function cli(args: readonly string[], io: Io): number {
     );
     return UNUSABLE;
   }
+  for (const path of stack.assumed ?? []) {
+    const setting = findSetting(path);
+    if (!setting || setting.path !== path) {
+      io.err(
+        `${file} is not valid: assumed lists ${path}, which is not a setting.${didYouMean(path)}\n`,
+      );
+      return UNUSABLE;
+    }
+    if (setting.kind === "file") {
+      io.err(
+        `${file} is not valid: assumed lists ${path}, a list. Only single values, such as stack.capacity, can be assumed.\n`,
+      );
+      return UNUSABLE;
+    }
+  }
   if (stack.engine !== ENGINE_VERSION) {
     io.err(
       `${file} was checked on engine ${stack.engine}. This is engine ${ENGINE_VERSION}, so results may differ. When they look right, set engine: ${ENGINE_VERSION} in ${file}.\n`,
     );
   }
+  const assumed = stack.assumed ?? [];
+  if (assumed.length > 0) {
+    io.err(
+      `Warning: ${assumed.length} ${assumed.length === 1 ? "value" : "values"} in ${file} ${assumed.length === 1 ? "is" : "are"} assumed, not measured:\n  ${assumed.join(", ")}\nResults may not match your service. See loadbeam explain ${assumed[0]}.\n`,
+    );
+  }
+
+  let sets: Assignment[];
+  let combos: Assignment[][];
+  let base: StackFile;
+  try {
+    sets = (values.set ?? []).map(readSet);
+    const ranges = (values.vary ?? []).map(readVary);
+    const paths = sets.map(({ setting }) => setting.path);
+    const twice =
+      paths.find((path, index) => paths.indexOf(path) !== index) ??
+      ranges.find(({ setting }) => paths.includes(setting.path))?.setting.path;
+    if (twice) {
+      throw new BadChange(
+        `${twice} is given more than once. Give each setting one value with --set, or its values with --vary.`,
+      );
+    }
+    const applied = apply(stack, sets);
+    base = applied.file;
+    combos = combinations(ranges);
+    const number = save !== undefined && /^\d+$/.test(save) ? Number(save) : 0;
+    if (number > combos.length || (save !== undefined && /^0+$/.test(save))) {
+      throw new BadChange(
+        `--save ${save}: there is no run ${save}. The runs are 1 to ${combos.length}.`,
+      );
+    }
+    // Every combination is checked before anything runs or is said.
+    for (const values of combos) apply(base, values);
+    if (sets.length > 0) {
+      say(
+        `${paint.quiet(
+          `With ${sets
+            .map(
+              ({ setting, value }) =>
+                `${setting.path} ${String(value)} (${String(valueIn(stack, setting.path))} in the file)`,
+            )
+            .join(" and ")}.`,
+        )}\n`,
+      );
+    }
+    if (applied.alongside.length > 0) {
+      say(
+        `${paint.quiet(
+          `To keep the stack consistent, as the simulator does, also ${applied.alongside
+            .map(({ path, value }) => `${path} ${String(value)}`)
+            .join(", ")}.`,
+        )}\n`,
+      );
+    }
+  } catch (error) {
+    if (!(error instanceof BadChange)) throw error;
+    io.err(`${error.message}\n`);
+    return UNUSABLE;
+  }
+
+  if (varying) {
+    return vary({
+      io,
+      file,
+      text,
+      stack,
+      base,
+      combos,
+      values,
+      say,
+      print,
+      paint,
+    });
+  }
 
   // Anything that stops the run is exit 2, so 1 always means a missed goal.
   let tested: Tested[];
   try {
-    tested = runStacks(stack);
+    tested = runStacks(base);
     if (values.json) {
-      io.out(`${JSON.stringify(toJson(stack, tested, io.version), null, 2)}\n`);
+      print(`${JSON.stringify(toJson(base, tested, io.version), null, 2)}\n`);
     } else {
-      io.out(toText(stack, tested, values["no-color"] ? PLAIN : io.paint));
+      print(toText(base, tested, paint));
     }
     if (values.summary !== undefined) {
-      io.append(values.summary, toMarkdown(stack, tested));
+      io.append(values.summary, toMarkdown(base, tested));
     }
   } catch (error) {
-    io.err(
-      `The run stopped: ${error instanceof Error ? error.message : String(error)}\n`,
-    );
+    io.err(`The run stopped: ${message(error)}\n`);
     return UNUSABLE;
   }
   if (values.report !== undefined) {
     let page: string;
     try {
-      page = reportOf(stack, tested, {
+      page = reportOf(base, tested, {
         name: basename(file),
         date: io.now(),
         version: io.version,
       });
     } catch (error) {
-      io.err(
-        `The run stopped: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
+      io.err(`The run stopped: ${message(error)}\n`);
       return UNUSABLE;
     }
     try {
@@ -145,21 +614,175 @@ export function cli(args: readonly string[], io: Io): number {
       return UNUSABLE;
     }
   }
-  return passed(tested) ? PASSED : MISSED;
+  const met = passed(tested);
+  if (save !== undefined) {
+    return keep({
+      io,
+      file,
+      text,
+      stack,
+      now: base,
+      met,
+      out: values.out,
+      say,
+      label: "",
+    });
+  }
+  return met ? PASSED : MISSED;
 }
 
-function parse(args: readonly string[]) {
-  return parseArgs({
-    args: [...args],
-    allowPositionals: true,
-    strict: true,
-    options: {
-      json: { type: "boolean" },
-      summary: { type: "string" },
-      report: { type: "string" },
-      "no-color": { type: "boolean" },
-      version: { type: "boolean" },
-      help: { type: "boolean", short: "h" },
-    },
+interface Varied {
+  io: Io;
+  file: string;
+  text: string;
+  stack: StackFile;
+  base: StackFile;
+  combos: Assignment[][];
+  values: { json?: boolean; save?: string; out?: string };
+  say: (text: string) => void;
+  print: (text: string) => void;
+  paint: Paint;
+}
+
+async function vary({
+  io,
+  file,
+  text,
+  stack,
+  base,
+  combos,
+  values,
+  say,
+  print,
+  paint,
+}: Varied): Promise<number> {
+  const show = io.interactive && !values.json;
+  let runs: Run[];
+  try {
+    runs = runAll(base, combos, (done) => {
+      if (show) io.err(`\rRunning ${done} of ${combos.length}…`);
+    });
+    if (show) io.err("\r\x1b[K");
+  } catch (error) {
+    io.err(`The run stopped: ${message(error)}\n`);
+    return UNUSABLE;
+  }
+  if (values.json) {
+    print(`${JSON.stringify(varyJson(runs, io.version), null, 2)}\n`);
+  } else {
+    print(toTable(runs, paint));
+  }
+  const best = bestOf(runs);
+  const anyMet = best?.met ?? false;
+  let choice = values.save;
+  // A person at a terminal picks a run; scripts and agents use --save.
+  if (choice === undefined && show && anyMet && best) {
+    const target = values.out ?? file;
+    for (let tries = 0; tries < 3 && choice === undefined; tries++) {
+      const reply = await io.ask(
+        `\nSave a run to ${target}? Enter its number, Enter for #${best.run.number} (best), or n to skip: `,
+      );
+      const answer = (reply ?? "n").trim().toLowerCase();
+      if (answer === "") choice = "best";
+      else if (answer === "n" || answer === "no") break;
+      else if (
+        /^\d+$/.test(answer) &&
+        runs.some(({ number }) => String(number) === answer)
+      ) {
+        choice = answer;
+      } else {
+        io.err(`  Enter a run's number from 1 to ${runs.length}, or n.\n`);
+      }
+    }
+  } else if (choice === undefined && anyMet && !values.json && best) {
+    say(
+      `\nTo save run #${best.run.number}, add --save best, or --save and another run's number.\n`,
+    );
+  }
+  if (choice === undefined) {
+    if (values.out !== undefined) {
+      io.err(
+        `Nothing was saved, so ${values.out === "-" ? "no stack file was printed" : `${values.out} was not written`}.\n`,
+      );
+    }
+    return anyMet ? PASSED : MISSED;
+  }
+  const chosen =
+    choice === "best"
+      ? best?.met
+        ? best.run
+        : undefined
+      : runs.find(({ number }) => String(number) === choice);
+  if (!chosen) {
+    io.err(
+      choice === "best"
+        ? "Not saved: no run meets the goal in every failure.\n"
+        : `--save ${choice}: there is no run ${choice}. The runs are 1 to ${runs.length}.\n`,
+    );
+    return choice === "best" ? MISSED : UNUSABLE;
+  }
+  return keep({
+    io,
+    file,
+    text,
+    stack,
+    now: chosen.file,
+    met: chosen.met,
+    out: values.out,
+    say,
+    label: `run #${chosen.number} `,
+    missed: chosen.met
+      ? undefined
+      : `Run #${chosen.number} misses the goal in ${chosen.missed} of ${chosen.tested.length} failures.`,
   });
+}
+
+interface Keep {
+  io: Io;
+  file: string;
+  text: string;
+  stack: StackFile;
+  now: StackFile;
+  met: boolean;
+  out: string | undefined;
+  say: (text: string) => void;
+  label: string;
+  missed?: string | undefined;
+}
+
+/** Writes the values when they meet the goal, and never when they don't. */
+function keep({
+  io,
+  file,
+  text,
+  stack,
+  now,
+  met,
+  out,
+  say,
+  label,
+  missed,
+}: Keep): number {
+  const target = out ?? file;
+  if (!met) {
+    io.err(
+      `${missed ? `${missed}\n` : ""}Not saved: ${out === undefined || out === "-" ? `${file} keeps its values` : `${target} was not written`}. Change them, or run without --save.\n`,
+    );
+    return MISSED;
+  }
+  const { text: saved, saved: changes } = saveTo(text, stack, now);
+  try {
+    if (target === "-") io.out(saved);
+    else io.write(target, saved);
+  } catch {
+    io.err(`Cannot write ${target}.\n`);
+    return UNUSABLE;
+  }
+  const where = target === "-" ? "the stack file to standard output" : target;
+  say(
+    changes.length === 0
+      ? `Saved ${label}to ${where}. No value differs from ${file}.\n`
+      : `Saved ${label}to ${where}: ${listSaved(changes)}.\n`,
+  );
+  return PASSED;
 }

@@ -6,3 +6,6 @@
 /docs/command-line/github-actions /docs/command-line/ci-cd-pipelines/ 301
 /docs/command-line/other-ci/ /docs/command-line/ci-cd-pipelines/ 301
 /docs/command-line/other-ci /docs/command-line/ci-cd-pipelines/ 301
+# Quick start became Quickstart for the command line.
+/docs/command-line/quick-start/ /docs/command-line/quickstart-for-the-command-line/ 301
+/docs/command-line/quick-start /docs/command-line/quickstart-for-the-command-line/ 301
