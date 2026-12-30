@@ -34,16 +34,13 @@ test("a change to several places needs each place's checks", () => {
   ).toEqual({ ...none, site: true, cli: true });
 });
 
-test("CI reads key=value lines, and --all runs every check", () => {
-  const run = (args: string[]) =>
-    execFileSync("node", ["scripts/changes.mjs", ...args], {
-      input: "README.md\napps/site/cli.html\n",
-      encoding: "utf8",
-    });
-  expect(run([])).toBe(
-    "site=true\nsim=false\ncli=false\nterraform=false\ndeploy_site=true\ndeploy_sim=false\n",
+test("CI reads key=value lines", () => {
+  const run = (input: string) =>
+    execFileSync("node", ["scripts/changes.mjs"], { input, encoding: "utf8" });
+  expect(run("README.md\napps/site/cli.html\n")).toBe(
+    "site=true\nsim=false\ncli=false\nterraform=false\nsite_only=true\n",
   );
-  expect(run(["--all"])).toBe(
-    "site=true\nsim=true\ncli=true\nterraform=true\ndeploy_site=true\ndeploy_sim=false\n",
+  expect(run("apps/site/index.html\npackages/ui/src/theme.ts\n")).toBe(
+    "site=true\nsim=true\ncli=true\nterraform=false\nsite_only=false\n",
   );
 });
