@@ -1,10 +1,9 @@
 // Says which checks a change needs, from the files it touches. CI pipes
 // `git diff --name-only` into it and reads key=value lines back.
 //
-//   git diff --name-only BASE...HEAD | node scripts/changes.mjs [--all]
+//   git diff --name-only BASE...HEAD | node scripts/changes.mjs
 //
-// --all runs every check, as a push to main does, and still says from the
-// files which site needs deploying.
+// A push to main is judged the same way, from the commits it adds.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -77,13 +76,20 @@ export function affected(files) {
   return needs;
 }
 
+/**
+ * True when a change reaches only loadbeam.io: nothing that is versioned
+ * (the simulator, the command line or the engine) needs checking.
+ * @param {Checks} needs
+ */
+export function siteOnly(needs) {
+  return needs.site && !needs.sim && !needs.cli && !needs.terraform;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const files = readFileSync(0, "utf8").split("\n").filter(Boolean);
   const needs = affected(files);
-  const all = process.argv.includes("--all");
   for (const [check, needed] of Object.entries(needs)) {
-    process.stdout.write(`${check}=${all || needed}\n`);
+    process.stdout.write(`${check}=${needed}\n`);
   }
-  process.stdout.write(`deploy_site=${needs.site}\n`);
-  process.stdout.write(`deploy_sim=${needs.sim}\n`);
+  process.stdout.write(`site_only=${siteOnly(needs)}\n`);
 }

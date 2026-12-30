@@ -24,6 +24,8 @@ before starting work. If the code needs to differ from it, ask first.
 - A new runtime dependency needs the user's approval and a written reason.
 - Conventional Commits. `feat` bumps the minor version and `fix` the patch, so
   use `build`, `ci`, `docs`, `refactor` or `test` when users see no change.
+  A change to loadbeam.io alone takes the `site` scope (`fix(site): ...`) and
+  releases nothing; CI fails a title that gets this wrong.
 - Work on a branch and open a pull request with a Conventional Commit title.
   Never push to `main`. The user reviews locally and merges, and merging deploys
   to production.

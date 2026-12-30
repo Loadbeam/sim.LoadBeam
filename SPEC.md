@@ -1106,7 +1106,8 @@ simulator's for `apps/sim`; the command line's build and run for
 `packages/cli` or `action.yml`; and Terraform export for the engine. A change to
 a package checks everything that uses it, and a change to CI, scripts, fixtures
 or shared configuration checks everything. Lighthouse runs whenever browser
-tests do. A push to `main` runs every check. Each check is a job of its own,
+tests do. A push to `main` is judged the same way, by the commits it adds.
+Each check is a job of its own,
 so a failure names what broke, and the browser tests and Lighthouse use the one
 build that deploys rather than building again. A last job, Checks, passes when
 every other job passed or was skipped, and is the one check `main` requires.
@@ -1122,15 +1123,16 @@ stays under 50 KB.
 1. Work happens on a branch, in Conventional Commits.
 2. The repository owner reviews locally with `pnpm install` and `pnpm preview`.
 3. The owner approves by merging the pull request, which starts the release.
-4. GitHub Actions re-runs every check, then semantic-release tags the version
+4. GitHub Actions runs the checks the change needs, then semantic-release tags the version
    and the same workflow deploys that exact build, adding only the version
    number. Each site deploys only when its files, or the code it is built from,
    changed.
 
 A version is released for changes to the engine, the simulator or the command
 line. A commit scoped `site`, such as `feat(site): add a page`, changes only
-`loadbeam.io` and releases nothing; a check fails a pull request whose files
-are all in the site unless its commits use that scope.
+`loadbeam.io` and releases nothing. The merged commit takes the pull request's
+title, so a check fails a pull request that changes only the site and would
+release without that scope, and one that uses the scope for more than the site.
 
 Addresses that moved answer with a permanent redirect: `sim.loadbeam.io/docs/`
 and `/cli/` go to the same paths on `loadbeam.io`, and `sim.loadbeam.io/` goes

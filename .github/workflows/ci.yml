@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   # Which checks this change needs, from the files it touches
-  # (scripts/changes.mjs). A push to main runs every check.
+  # (scripts/changes.mjs). A push to main is judged by the commits it adds,
+  # so a change to the site alone skips the simulator's checks there too.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -29,8 +30,7 @@ jobs:
       sim: ${{ steps.paths.outputs.sim }}
       cli: ${{ steps.paths.outputs.cli }}
       terraform: ${{ steps.paths.outputs.terraform }}
-      deploy_site: ${{ steps.paths.outputs.deploy_site }}
-      deploy_sim: ${{ steps.paths.outputs.deploy_sim }}
+      site_only: ${{ steps.paths.outputs.site_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,10 +48,8 @@ jobs:
         run: |
           if [ "$EVENT" = "pull_request" ]; then
             range="$BASE...$HEAD"
-            all=""
           else
             range="$BASE..$HEAD"
-            all="--all"
           fi
           # A push with no earlier commit to compare against checks and
           # deploys everything.
@@ -59,10 +57,11 @@ jobs:
             files=".github/workflows/ci.yml"
           fi
           printf '%s\n' "$files"
-          printf '%s\n' "$files" | node scripts/changes.mjs $all >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$files" | node scripts/changes.mjs >> "$GITHUB_OUTPUT"
 
   lint:
     name: Lint, types and audit
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -88,6 +87,14 @@ jobs:
         run: |
           pnpm exec commitlint --from "$BASE" --to "$HEAD" --verbose
           printf '%s\n' "$TITLE" | pnpm exec commitlint --verbose
+      # The merged commit takes the title, and its scope decides whether a
+      # change to loadbeam.io alone releases a version (release.config.mjs).
+      - name: Site scope
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          SITE_ONLY: ${{ needs.changes.outputs.site_only }}
+        run: node scripts/check-scope.mjs
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm audit --prod
@@ -443,7 +450,7 @@ jobs:
     if: >-
       !cancelled() && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
-      needs.changes.outputs.deploy_sim == 'true' &&
+      needs.changes.outputs.sim == 'true' &&
       needs.checks.result == 'success' &&
       needs.release.result != 'failure'
     runs-on: ubuntu-latest
@@ -487,7 +494,7 @@ jobs:
     if: >-
       !cancelled() && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
-      needs.changes.outputs.deploy_site == 'true' &&
+      needs.changes.outputs.site == 'true' &&
       needs.checks.result == 'success' &&
       needs.release.result != 'failure'
     runs-on: ubuntu-latest

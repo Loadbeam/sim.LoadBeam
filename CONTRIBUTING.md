@@ -55,7 +55,9 @@ A few rules the checks can't catch:
 - Title the pull request as a [Conventional Commit](https://www.conventionalcommits.org),
   such as `fix: keep the region count after a reset`. `feat` and `fix` cut a
   release, so use `docs`, `test`, `refactor`, `build` or `ci` when users see no
-  change.
+  change. A change to loadbeam.io alone (`apps/site`, `SPEC.md`, its diagrams
+  or its browser tests) takes the `site` scope, such as `fix(site): ...`, and
+  releases nothing. CI checks the title gets this right.
 - Keep commit subjects lowercase and body lines under 100 characters.
 - Say which part of `SPEC.md` the change meets, and list any change to the
   spec itself.

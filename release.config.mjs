@@ -6,7 +6,12 @@ export default {
   branches: ["main"],
   tagFormat: "v$" + "{version}",
   plugins: [
-    ["@semantic-release/commit-analyzer", { preset }],
+    [
+      "@semantic-release/commit-analyzer",
+      // A change scoped "site" only touches loadbeam.io, which has no
+      // version. scripts/check-scope.mjs keeps the scope to such changes.
+      { preset, releaseRules: [{ scope: "site", release: false }] },
+    ],
     ["@semantic-release/release-notes-generator", { preset }],
     [
       "@semantic-release/github",
