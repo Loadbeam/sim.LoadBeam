@@ -330,7 +330,7 @@ test("the command line has its own section, and its old address leads there", as
   await expect(
     page.getByRole("heading", { level: 1, name: "6. Command line" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "6.8 CI/CD pipelines" }).click();
+  await page.getByRole("link", { name: "6.9 CI/CD pipelines" }).click();
   await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
   // The two pages it replaced lead to it.
   await page.goto("/docs/command-line/github-actions/");
@@ -356,6 +356,23 @@ test("the quickstart's old address and the old section anchors find their pages"
   await expect(page).toHaveURL(
     "/docs/command-line/ci-cd-pipelines/#6-5-ci-cd-pipelines",
   );
+  // Testing changes split in two; its address and anchors lead to Comparing.
+  await page.goto("/docs/command-line/testing-changes-to-a-stack/");
+  await expect(page).toHaveURL("/docs/command-line/comparing-settings/");
+  await page.goto("/docs/#6-5-testing-changes-to-a-stack");
+  await expect(page).toHaveURL(
+    "/docs/command-line/comparing-settings/#6-5-testing-changes-to-a-stack",
+  );
+  // Explaining moved up, as the helper every other page points to.
+  await page.goto("/docs/#6-4-explaining-a-setting");
+  await expect(page).toHaveURL(
+    "/docs/command-line/explaining-a-setting/#6-4-explaining-a-setting",
+  );
+  await page.goto("/docs/#customer-places");
+  await expect(page).toHaveURL(
+    "/docs/command-line/stack-file/#customer-places",
+  );
+  await expect(page.locator("main")).not.toContainText(/kubernetes|kubectl/i);
 });
 
 test("every example to paste has a copy button, and sample output has none", async ({
@@ -824,7 +841,7 @@ test("the CLI page copies its commands and files, and links to the guide", async
   await expect(copy).toHaveCount(5);
   await copy.first().click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "npx loadbeam stack.yaml",
+    "npx loadbeam run",
   );
   await page.getByRole("link", { name: "CI/CD pipelines" }).click();
   await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");

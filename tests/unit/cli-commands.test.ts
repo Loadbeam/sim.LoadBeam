@@ -11,10 +11,11 @@ import { readStackFile } from "@loadbeam/engine/scenarios/share.ts";
 import { exportStack } from "@loadbeam/engine/scenarios/terraform.ts";
 import { expect, test, vi } from "vitest";
 import { cli, MISSED, PASSED, UNUSABLE } from "../../packages/cli/src/cli.ts";
-import { PLACES } from "../../packages/cli/src/explain.ts";
-import { readCustomers, sized } from "../../packages/cli/src/init.ts";
+import { LOCATIONS } from "../../packages/cli/src/explain.ts";
+import { readShares, sized } from "../../packages/cli/src/init.ts";
 import { SETTINGS } from "../../packages/cli/src/settings.ts";
 import { readStacks, writeStacks } from "../../packages/cli/src/stacks.ts";
+import { decodeLink } from "../../packages/engine/src/scenarios/share.ts";
 
 // Many tests here run the stack several times, which takes a few seconds on
 // a CI runner.
@@ -35,13 +36,25 @@ const quick = writeStacks(
   made,
 );
 
+/** Turned on by a test that watches the results play. */
+const terminal = {
+  watching: false,
+  waits: [] as number[],
+  skipAfter: Infinity,
+};
+
 /** Runs the command against files in memory; `answers` makes it a terminal. */
 async function run(
   args: string[],
   files: Record<string, string> = {},
   answers?: string[],
 ) {
-  const disk = new Map(Object.entries({ "stack.yaml": quick, ...files }));
+  // A file given as undefined is one that isn't there.
+  const disk = new Map(
+    Object.entries({ "stack.yaml": quick, ...files }).filter(
+      ([, text]) => text !== undefined,
+    ),
+  );
   const out: string[] = [];
   const err: string[] = [];
   const asked: string[] = [];
@@ -64,6 +77,13 @@ async function run(
     },
     paint: { quiet: (t) => t, bad: (t) => t, strong: (t) => t },
     version: "0.7.0",
+    watching: terminal.watching,
+    keys: () => ({
+      wait: async (ms) => {
+        if (terminal.waits.length < terminal.skipAfter) terminal.waits.push(ms);
+      },
+      stop: () => {},
+    }),
   });
   return { code, out: out.join(""), err: err.join(""), disk, asked };
 }
@@ -131,7 +151,7 @@ test("explain says what a setting is, found by its path or its AWS name", async 
   );
 });
 
-test("explain lists a section, the sections, and every customer place", async () => {
+test("explain lists a section, the sections, and every customer location", async () => {
   expect((await run(["explain", "stack"])).out).toMatch(
     /^stack: The stack to test\n\n {2}regions .*\n[\s\S]* {2}interval +Check interval: 5 to 60/,
   );
@@ -139,8 +159,9 @@ test("explain lists a section, the sections, and every customer place", async ()
     /^A stack file has these sections:/,
   );
   const places = (await run(["explain", "load.shares"])).out;
-  expect(PLACES).toHaveLength(59);
-  for (const { id } of PLACES) expect(places).toContain(`    ${id} `);
+  expect(LOCATIONS).toHaveLength(59);
+  expect(places).toMatch(/59 customer locations/);
+  for (const { id } of LOCATIONS) expect(places).toContain(`    ${id} `);
 });
 
 test("explain suggests the setting a wrong name meant, and --json gives data", async () => {
@@ -374,12 +395,12 @@ test("-f names the file, and loadbeam <file> still runs it", async () => {
   );
 });
 
-test("assumed values are listed in the file, and every run warns about them", async () => {
+test("a 0.12 file's list of assumed values still warns", async () => {
   const assumed = `${quick}assumed:\n  - stack.capacity\n  - load.peak\n`;
   const { code, err } = await run(["stack.yaml"], { "stack.yaml": assumed });
   expect(code).toBe(PASSED);
   expect(err).toMatch(
-    /^Warning: 2 values in stack\.yaml are assumed, not measured:\n {2}stack\.capacity, load\.peak\n/,
+    /^Warning: 2 values in stack\.yaml are defaults, not measurements: stack\.capacity \(for [\w.]+\), load\.peak\.\nMeasure each, set it in stack\.yaml and take it out of assumed\./,
   );
   const wrong = await run(["stack.yaml"], {
     "stack.yaml": `${quick}assumed:\n  - stack.capacty\n`,
@@ -412,7 +433,7 @@ test("init writes a stack file from options, without asking anywhere but a termi
   expect(out).toMatch(
     /^Wrote s\.yaml: 2 regions, 2,400 requests a second, recover within 45 s at 99\.9%\./,
   );
-  expect(out).toMatch(/2 values are assumed\. Measure them/);
+  expect(out).toMatch(/2 values are defaults, commented out\. Measure each/);
   const file = readStacks(disk.get("s.yaml") ?? "", "s.yaml");
   expect(file.stack.regions.map(({ id }) => id)).toEqual([
     "us-east-1",
@@ -423,6 +444,9 @@ test("init writes a stack file from options, without asking anywhere but a termi
   expect(file.goal.recovery).toBe(45);
   expect(file.failures).toEqual(["target", "zone", "surge"]);
   expect(file.assumed).toEqual(["load.peak", "stack.capacity"]);
+  expect(disk.get("s.yaml")).toMatch(/^ {2}# peak: 1\.3$/m);
+  expect(disk.get("s.yaml")).toMatch(/^ {2}# capacity: \d+$/m);
+  expect(disk.get("s.yaml")).not.toMatch(/^assumed:/m);
   expect(disk.get("s.yaml")).toMatch(
     /^# Made by loadbeam init 0\.7\.0 on 2026-12-27/m,
   );
@@ -459,9 +483,9 @@ test("init asks in a terminal, and Enter keeps each default", async () => {
   expect(code).toBe(PASSED);
   expect(asked).toEqual([
     "Regions, the main one first [us-east-1]: ",
-    "Zones in each region [2]: ",
+    "Zones in each region: one number, or one for each [2]: ",
     "Requests a second on a normal day [1000]: ",
-    "Customers: worldwide, or places with shares [worldwide]: ",
+    "Customers, load.shares: worldwide, or locations with shares [worldwide]: ",
     "Load balancer: ALB or NLB [ALB]: ",
     "Entry point: failover, latency or accelerator [failover]: ",
     "Recover within, in seconds [60]: ",
@@ -500,8 +524,8 @@ test("init takes traffic nobody gave as assumed, and refuses a bad option", asyn
   );
 });
 
-test("customers: shares by place, countries split by population, or evenly", () => {
-  const split = readCustomers("us 60, germany 25, japan 15");
+test("shares: by location, countries split by population, or evenly", () => {
+  const split = readShares("us 60, germany 25, japan 15");
   expect(split.split).toBe("own");
   expect(split.shares).toEqual([
     { country: "us-east", share: 22.8 },
@@ -510,27 +534,32 @@ test("customers: shares by place, countries split by population, or evenly", () 
     { country: "germany", share: 25 },
     { country: "japan", share: 15 },
   ]);
-  expect(split.notes[0]).toMatch(/^us is 3 places in a stack file/);
-  expect(readCustomers("us-east=60,United Kingdom=40").shares).toEqual([
+  expect(split.notes[0]).toMatch(/^us is 3 locations in a stack file/);
+  expect(readShares("us-east=60,United Kingdom=40").shares).toEqual([
     { country: "us-east", share: 60 },
     { country: "united-kingdom", share: 40 },
   ]);
-  expect(readCustomers("germany, japan").shares).toEqual([
-    { country: "germany", share: 1 },
-    { country: "japan", share: 1 },
+  expect(readShares("germany, japan").shares).toEqual([
+    { country: "germany", share: 50 },
+    { country: "japan", share: 50 },
   ]);
-  expect(readCustomers("Worldwide")).toEqual({
+  // Counts from analytics are proportions too.
+  expect(readShares("germany=4500,japan=1500").shares).toEqual([
+    { country: "germany", share: 75 },
+    { country: "japan", share: 25 },
+  ]);
+  expect(readShares("Worldwide")).toEqual({
     split: "worldwide",
     shares: [],
     notes: [],
   });
-  expect(() => readCustomers("germany 50, japan")).toThrow(
-    /Give every place a share/,
+  expect(() => readShares("germany 50, japan")).toThrow(
+    /Give every location a share/,
   );
-  expect(() => readCustomers("germanyy 50")).toThrow(
-    /not a place customers can be\. Did you mean germany/,
+  expect(() => readShares("germanyy 50")).toThrow(
+    /not a customer location\. Did you mean germany/,
   );
-  expect(() => readCustomers("us-east 10, us 20")).toThrow(
+  expect(() => readShares("us-east 10, us 20")).toThrow(
     /us-east is named twice/,
   );
 });
@@ -565,16 +594,38 @@ test("the top-level help lists the commands", async () => {
   const { out, code } = await run(["--help"]);
   expect(code).toBe(PASSED);
   expect(out).toMatch(/init +Write a stack file/);
-  expect(out).toMatch(/run <stack\.yaml> +Run the stack/);
+  expect(out).toMatch(/run +Run the stack file/);
+  expect(out).toMatch(/help \[command\] +Print this help/);
   expect(out).toMatch(/explain \[setting\] +Say what a setting means/);
   expect((await run(["run", "--help"])).out).toMatch(/--vary <path>=<values>/);
-  expect((await run(["init", "--help"])).out).toMatch(/--customers <list>/);
+  expect((await run(["init", "--help"])).out).toMatch(/--shares <list>/);
+  expect((await run(["init", "--help"])).out).not.toMatch(/--customers/);
+  // --help anywhere on the line, and loadbeam help, print the same.
+  expect((await run(["init", "--shares", "--help"])).out).toBe(
+    (await run(["help", "init"])).out,
+  );
+  expect((await run(["stack.yaml", "--set", "x", "-h"])).out).toBe(
+    (await run(["help", "run"])).out,
+  );
+  expect((await run(["help"])).out).toBe(out);
+  expect((await run(["help", "nope"])).code).toBe(UNUSABLE);
+  // Every help screen points at explain, and explain back at help.
+  for (const command of ["run", "init", "explain"]) {
+    expect((await run(["help", command])).out).toMatch(
+      /loadbeam (?:explain|help)/,
+    );
+  }
+  for (const command of ["", "run", "init", "explain"]) {
+    expect((await run(["help", command].filter(Boolean))).out).not.toMatch(
+      /kube/i,
+    );
+  }
 });
 
-test("the docs list exactly the engine's customer places, with their worldwide shares", () => {
+test("the docs list exactly the engine's customer locations, with their worldwide shares", () => {
   const spec = readFileSync("SPEC.md", "utf8");
   const table = spec
-    .split("#### Customer places")[1]
+    .split("#### Customer locations")[1]
     ?.split("\n\n")
     .find((part) => part.startsWith("| In the file |"));
   const rows = (table ?? "").split("\n").slice(2);
@@ -588,9 +639,9 @@ test("the docs list exactly the engine's customer places, with their worldwide s
       return `| \`${id}\` | ${name} | ${share < 0.05 ? "under 0.1%" : `${share.toFixed(1)}%`} |`;
     }),
   );
-  // Every place in the docs is one a stack file accepts.
+  // Every location in the docs is one a stack file accepts.
   for (const [id] of Object.entries(COUNTRIES)) {
-    expect(() => readCustomers(`${id} 1`)).not.toThrow();
+    expect(() => readShares(`${id} 1`)).not.toThrow();
   }
 });
 
@@ -632,7 +683,7 @@ test("a value the simulator would change is refused, not run as something else",
   ]);
   expect(code).toBe(UNUSABLE);
   expect(err).toMatch(
-    /stack\.dnsPercent=25: this stack can't have it\. The simulator would make it \w+\. Check stack\.routingPercent/,
+    /^stack\.dnsPercent=25: stack\.dnsPercent is 25, but behind Global Accelerator it must be off\./,
   );
   // Every combination is checked before any runs.
   const varied = await run([
@@ -788,5 +839,302 @@ test("init says how busy targets are when it reaches the most a stack can have",
 });
 
 test("a mistyped place is matched by spelling", () => {
-  expect(() => readCustomers("Jpan 10")).toThrow(/Did you mean japan/);
+  expect(() => readShares("Jpan 10")).toThrow(/Did you mean japan/);
+});
+
+test("a commented-out value is a default, and uncommenting it makes it measured", async () => {
+  const commented = quick
+    .replace(/^ {2}capacity: (\d+).*$/m, "  # capacity: $1")
+    .replace(/^ {2}peak: (.+)$/m, "  # peak: $1");
+  const { code, err } = await run(["stack.yaml"], { "stack.yaml": commented });
+  expect(code).not.toBe(UNUSABLE);
+  expect(err).toMatch(
+    /^Warning: 2 values in stack\.yaml are defaults, not measurements: load\.peak, stack\.capacity \(for [\w.]+\)\.\nUncomment each once you've measured it\./,
+  );
+  // The same value, uncommented, is a measurement.
+  const same = commented.replace("  # peak: ", "  peak: ");
+  expect((await run(["stack.yaml"], { "stack.yaml": same })).err).toMatch(
+    /1 value in stack\.yaml is a default, not a measurement: stack\.capacity \(for [\w.]+\)\./,
+  );
+  // Boot time is assumed only with auto scaling.
+  const noBoot = quick.replace(/^ {2}boot: .*\n/m, "");
+  expect((await run(["stack.yaml"], { "stack.yaml": noBoot })).err).toBe("");
+  const scaling = noBoot.replace(/^ {2}scaling: false/m, "  scaling: true");
+  expect((await run(["stack.yaml"], { "stack.yaml": scaling })).err).toMatch(
+    /defaults?, not (?:a )?measurements?: stack\.boot\./,
+  );
+});
+
+test("--save writes a value over its commented-out line, even the default", async () => {
+  const commented = quick.replace(
+    /^ {2}capacity: (\d+).*$/m,
+    "  # capacity: $1",
+  );
+  const capacity = /^ {2}capacity: (\d+)/m.exec(quick)?.[1] ?? "";
+  const { disk } = await run(
+    [
+      "run",
+      "-f",
+      "stack.yaml",
+      "--set",
+      `stack.capacity=${capacity}`,
+      "--save",
+      "--out",
+      "s.yaml",
+    ],
+    { "stack.yaml": commented },
+  );
+  const saved = disk.get("s.yaml") ?? "";
+  expect(saved).toMatch(new RegExp(`^ {2}capacity: ${capacity}$`, "m"));
+  expect(saved).not.toMatch(/# capacity:/);
+  expect((await run(["s.yaml"], { "s.yaml": saved })).err).toBe("");
+});
+
+test("in a terminal the results play at the simulator's speed, and only there", async () => {
+  terminal.watching = true;
+  terminal.waits = [];
+  try {
+    const played = await run(["run"]);
+    expect(played.err).toMatch(/Press any key to skip/);
+    expect(terminal.waits.length).toBeGreaterThan(0);
+    // 16 simulated seconds to a real second.
+    const stamps = [...played.out.matchAll(/^ +[+−](\d+\.\d)s/gm)].map((m) =>
+      Number(m[1]),
+    );
+    expect(Math.max(...terminal.waits)).toBeLessThanOrEqual(
+      ((Math.max(...stamps) + 10) / 16) * 1000 + 1,
+    );
+    expect(played.out).toBe((await run(["run", "--no-pace"])).out);
+    for (const quiet of [
+      ["run", "--no-pace"],
+      ["run", "--json"],
+      ["run", "--vary", "goal.recovery=60,90"],
+    ]) {
+      terminal.waits = [];
+      await run(quiet);
+      expect(terminal.waits).toEqual([]);
+    }
+  } finally {
+    terminal.watching = false;
+  }
+});
+
+test("every run says what the stack costs a month", async () => {
+  const { out } = await run(["run"]);
+  expect(out).toMatch(/^Goal: .*\nCost: \$[\d,]+ a month\.\n/);
+  const json = JSON.parse((await run(["run", "--json"])).out);
+  expect(json.monthlyCost).toBeGreaterThan(0);
+});
+
+test("init takes zones as one number for every region, or one for each", async () => {
+  const regions = ["--regions", "ca-central-1,ca-west-1,us-east-1"];
+  const each = await run([
+    "init",
+    "--out",
+    "-",
+    ...regions,
+    "--zones",
+    "3,3,6",
+  ]);
+  expect(each.code).toBe(PASSED);
+  expect(
+    readStacks(each.out, "s").stack.regions.map(({ zones }) => zones),
+  ).toEqual([3, 3, 6]);
+  const one = await run(["init", "--out", "-", ...regions, "--zones", "6"]);
+  expect(one.code).toBe(UNUSABLE);
+  expect(one.err).toMatch(
+    /^ca-central-1 and ca-west-1 have 3 zones, so one number for every region is 1 to 3\. Give one for each region instead, such as 3,3,6\./,
+  );
+  const wrong = await run([
+    "init",
+    "--out",
+    "-",
+    ...regions,
+    "--zones",
+    "3,4,6",
+  ]);
+  expect(wrong.err).toMatch(
+    /^Zones 4 for ca-west-1: it has 3 zones, so it can have 1 to 3\./,
+  );
+  expect(
+    (await run(["init", "--out", "-", ...regions, "--zones", "3,3"])).err,
+  ).toMatch(/one for each of the 3 regions/);
+});
+
+test("init --shares sets load.shares, and --customers still works with a warning", async () => {
+  const shares = await run([
+    "init",
+    "--out",
+    "-",
+    "--shares",
+    "us=60,germany=40",
+  ]);
+  expect(shares.code).toBe(PASSED);
+  expect(readStacks(shares.out, "s").load.split).toBe("own");
+  const old = await run([
+    "init",
+    "--out",
+    "-",
+    "--customers",
+    "us=60,germany=40",
+  ]);
+  expect(old.out).toBe(shares.out);
+  expect(old.err).toMatch(/^Warning: --customers is now --shares/);
+  expect(
+    (
+      await run([
+        "init",
+        "--out",
+        "-",
+        "--shares",
+        "germany",
+        "--customers",
+        "japan",
+      ])
+    ).code,
+  ).toBe(UNUSABLE);
+  expect(
+    (await run(["init", "--out", "-", "--shares", "atlantis"])).err,
+  ).toMatch(/^atlantis is not a customer location\./);
+});
+
+test("init keeps failures in the order given, and refuses one twice", async () => {
+  const given = await run(["init", "--out", "-", "--failures", "surge,target"]);
+  expect(readStacks(given.out, "s").failures).toEqual(["surge", "target"]);
+  expect(
+    (await run(["init", "--out", "-", "--failures", "zone,zone"])).err,
+  ).toMatch(/^zone is named twice\./);
+});
+
+test("-f names the file for init and run; stack.yaml is the default", async () => {
+  const made = await run(["init", "-f", "other.yaml"], { "stack.yaml": "" });
+  expect(made.disk.has("other.yaml")).toBe(true);
+  const none = await run(["run"], {
+    "stack.yaml": undefined as unknown as string,
+  });
+  expect(none.err).toBe(
+    "There's no stack.yaml here. Run loadbeam init to make one, or name another file with -f.\n",
+  );
+  expect((await run(["run"])).code).not.toBe(UNUSABLE);
+  expect((await run(["run", "-f", "stack.yaml"])).out).toBe(
+    (await run(["run"])).out,
+  );
+});
+
+test("explain says how capacity follows the instance type, and formats big numbers", async () => {
+  const capacity = (await run(["explain", "stack.capacity"])).out.replace(
+    /\s+/g,
+    " ",
+  );
+  expect(capacity).toMatch(/per target on stack\.instanceType/);
+  expect(capacity).toMatch(/--set stack\.instanceType=<type> --save/);
+  const type = (await run(["explain", "stack.instanceType"])).out;
+  expect(type.replace(/\s+/g, " ")).toMatch(/explain stack\.capacity/);
+  const traffic = (await run(["explain", "load.traffic"])).out;
+  expect(traffic).toMatch(/1 to 1,000,000/);
+  expect(traffic).toMatch(/600,000 requests/);
+  expect((await run(["explain", "load.responseKb"])).out).toMatch(
+    /only the cost/,
+  );
+});
+
+test("the docs, README and help never name Kubernetes or kubectl", async () => {
+  for (const file of ["SPEC.md", "packages/cli/README.md"]) {
+    expect(readFileSync(file, "utf8")).not.toMatch(/kubernetes|kubectl/i);
+  }
+});
+
+test("a file's failures in any order still give a report whose link opens", async () => {
+  const swapped = quick.replace(
+    /^ {2}- target\n {2}- surge$/m,
+    "  - surge\n  - target",
+  );
+  const { code, disk } = await run(["run", "--report", "r.html"], {
+    "stack.yaml": swapped,
+  });
+  expect(code).not.toBe(UNUSABLE);
+  const link = /href="(https:\/\/sim\.loadbeam\.io\/app\/[^"]*#[^"]+)"/.exec(
+    disk.get("r.html") ?? "",
+  )?.[1];
+  expect(link).toBeDefined();
+  expect(() =>
+    decodeLink(new URL((link ?? "").replaceAll("&amp;", "&")).hash),
+  ).not.toThrow();
+});
+
+test("an unknown instance type is refused by name, even with capacity commented out", async () => {
+  const odd = quick
+    .replace(/^ {2}instanceType: \S+/m, "  instanceType: constructor")
+    .replace(/^ {2}capacity: (\d+).*$/m, "  # capacity: $1");
+  expect((await run(["run"], { "stack.yaml": odd })).err).toMatch(
+    /stack\.instanceType must be/,
+  );
+});
+
+test("init in a terminal says how a country splits, given as an option too", async () => {
+  const { err } = await run(
+    ["init", "--out", "-", "--shares", "us=60,germany=40"],
+    {},
+    ["", "", "", "", "", "", "", ""],
+  );
+  expect(err).toMatch(/us is 3 locations in a stack file/);
+});
+
+test("--save takes a saved value out of a 0.12 assumed list", async () => {
+  const old = `${quick}assumed:\n  - stack.capacity\n  - load.peak\n`;
+  const one = await run(
+    ["run", "--set", "stack.capacity=300", "--save", "--out", "s.yaml"],
+    {
+      "stack.yaml": old,
+    },
+  );
+  const saved = one.disk.get("s.yaml") ?? "";
+  expect(saved).toMatch(/^assumed:\n {2}- load\.peak\n/m);
+  expect(saved).not.toMatch(/- stack\.capacity/);
+  const both = await run(
+    [
+      "run",
+      "-f",
+      "s.yaml",
+      "--set",
+      "load.peak=1.5",
+      "--save",
+      "--out",
+      "t.yaml",
+    ],
+    { "s.yaml": saved },
+  );
+  expect(both.disk.get("t.yaml")).not.toMatch(/^assumed:/m);
+  expect(
+    (
+      await run(["run", "-f", "t.yaml"], {
+        "t.yaml": both.disk.get("t.yaml") ?? "",
+      })
+    ).err,
+  ).toBe("");
+});
+
+test("a new instance type keeps an unmeasured capacity commented out, for the new type", async () => {
+  const commented = quick.replace(
+    /^ {2}capacity: (\d+).*$/m,
+    "  # capacity: $1",
+  );
+  const type = /^ {2}instanceType: (\S+)/m.exec(quick)?.[1] ?? "";
+  const other = type === "c7g.xlarge" ? "c7g.2xlarge" : "c7g.xlarge";
+  const { disk, err } = await run(
+    [
+      "run",
+      "--set",
+      `stack.instanceType=${other}`,
+      "--save",
+      "--out",
+      "s.yaml",
+      "--no-pace",
+    ],
+    { "stack.yaml": commented },
+  );
+  expect(err).toContain(`stack.capacity (for ${other})`);
+  const saved = disk.get("s.yaml") ?? "";
+  expect(saved).toMatch(/^ {2}# capacity: \d+$/m);
+  expect(saved).not.toMatch(/^ {2}capacity:/m);
 });

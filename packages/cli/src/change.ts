@@ -1,6 +1,10 @@
 // --set and --vary: values for a run, checked against the setting they name
 // and applied as the simulator's form applies them.
-import { change, type Setup } from "@loadbeam/engine/scenarios/setup.ts";
+import {
+  change,
+  inconsistency,
+  type Setup,
+} from "@loadbeam/engine/scenarios/setup.ts";
 import {
   BadLink,
   readStackFile,
@@ -212,6 +216,10 @@ export function apply(
       };
     }
   }
+  // A value given on the command line is chosen, not assumed.
+  const { assumed: was, ...rest } = next;
+  const assumed = was?.filter((path) => !changed.has(path)) ?? [];
+  next = assumed.length > 0 ? { ...rest, assumed } : rest;
   try {
     next = readStackFile(JSON.parse(JSON.stringify(next)));
   } catch (error) {
@@ -228,6 +236,18 @@ export function apply(
   // something other than what was asked, so it is refused.
   for (const { setting, value } of assignments) {
     const ran = valueIn(next, setting.path);
+    const [part, key = ""] = setting.path.split(".");
+    // The rule it breaks, named, such as a timeout as long as the interval.
+    const why =
+      ran !== value && part === "stack" && SETUP_KEYS.has(key)
+        ? inconsistency(
+            { ...next.stack, ...Object.fromEntries([[key, value]]) },
+            "stack",
+          )
+        : null;
+    if (why !== null) {
+      throw new BadChange(`${setting.path}=${String(value)}: ${why}`);
+    }
     if (ran !== value) {
       const others = setting.related?.length
         ? ` Check ${setting.related.join(", ")}.`

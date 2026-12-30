@@ -4,6 +4,7 @@ import type { StackFile } from "@loadbeam/engine/scenarios/share.ts";
 import { type Assignment, apply } from "./change.ts";
 import {
   failedInAll,
+  money,
   monthlyCost,
   type Paint,
   passed,
@@ -69,9 +70,6 @@ export function bestOf(
   );
   return first ? { run: first, met: met.length > 0 } : null;
 }
-
-const money = (dollars: number) =>
-  `$${Math.round(dollars).toLocaleString("en")}`;
 
 const recovery = (seconds: number) =>
   seconds === Number.POSITIVE_INFINITY

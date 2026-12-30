@@ -56,6 +56,8 @@ async function run(
       strong: (text) => `<s>${text}`,
     },
     version: "0.7.0",
+    watching: false,
+    keys: () => ({ wait: async () => {}, stop: () => {} }),
     interactive: answers !== undefined,
     ask: async (question) => {
       asked.push(question);
@@ -138,7 +140,7 @@ test("repeated keys, aliases, merges, tags and old YAML are refused", async () =
   expect((await refused(" ".repeat(LARGEST + 1))).err).toMatch(/too large/);
 });
 
-test("Custom cannot be a failure in a file, and failures keep their order", async () => {
+test("Custom cannot be a failure in a file, and failures run in the file's order", async () => {
   expect(
     (await refused(file.replace(/^ {2}- target$/m, "  - custom"))).code,
   ).toBe(UNUSABLE);
@@ -146,8 +148,15 @@ test("Custom cannot be a failure in a file, and failures keep their order", asyn
     /^ {2}- target\n {2}- slow$/m,
     "  - slow\n  - target",
   );
-  expect((await refused(swapped)).err).toMatch(
-    /failures must be a list of failures/,
+  const json = JSON.parse(
+    (await run(["stack.yaml", "--json"], { "stack.yaml": swapped })).out,
+  );
+  expect(json.failures.slice(0, 2).map(({ id }: { id: string }) => id)).toEqual(
+    ["slow", "target"],
+  );
+  const twice = file.replace(/^ {2}- slow$/m, "  - target");
+  expect((await refused(twice)).err).toMatch(
+    /failures must be a list of different failures/,
   );
 });
 
@@ -310,6 +319,8 @@ test("help, version and mistakes in the command", async () => {
   );
   expect((await run([])).code).toBe(UNUSABLE);
   expect((await run(["a.yaml", "b.yaml"])).code).toBe(UNUSABLE);
-  expect((await run(["missing.yaml"])).err).toBe("Cannot read missing.yaml.\n");
+  expect((await run(["missing.yaml"])).err).toBe(
+    "There's no missing.yaml here.\n",
+  );
   expect(PLAIN.bad("x")).toBe("x");
 });

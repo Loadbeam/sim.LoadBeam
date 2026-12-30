@@ -1,6 +1,5 @@
-// loadbeam explain: what a setting means, in the terminal, as kubectl explain
-// does for Kubernetes. Everything comes from SETTINGS, so it matches what the
-// stack file accepts.
+// loadbeam explain: what a setting means, in the terminal. Everything comes
+// from SETTINGS, so it matches what the stack file accepts.
 import { COUNTRIES } from "@loadbeam/engine/scenarios/countries.ts";
 import {
   didYouMean,
@@ -26,8 +25,8 @@ function wrap(text: string, indent: string, width = 76): string[] {
   return lines;
 }
 
-/** The places customers can be, by the name a stack file uses. */
-export const PLACES = Object.entries(COUNTRIES).map(([id, { name }]) => ({
+/** The locations customers can be in, by the name a stack file uses. */
+export const LOCATIONS = Object.entries(COUNTRIES).map(([id, { name }]) => ({
   id,
   name,
 }));
@@ -48,8 +47,11 @@ function one(setting: Setting): string {
       .map(([name, value]) => `  ${name.padEnd(10)} ${value}`),
   ];
   if (setting.path === "load.shares") {
-    out.push("", "  Places, by the name to write for country:");
-    for (const { id, name } of PLACES) {
+    out.push(
+      "",
+      `  ${LOCATIONS.length} customer locations, by the name to write for country:`,
+    );
+    for (const { id, name } of LOCATIONS) {
       out.push(`    ${id.padEnd(22)} ${name}`);
     }
   }
@@ -71,7 +73,7 @@ function section(name: string, label: string): string {
         `  ${path.slice(name.length + 1).padEnd(width)}  ${what}: ${values}`,
     ),
     "",
-    `Run loadbeam explain ${name}.<setting> for more.`,
+    `Run loadbeam explain ${name}.<setting> for more, or loadbeam help for the commands.`,
   ];
   return `${out.join("\n")}\n`;
 }
@@ -84,7 +86,8 @@ function sections(): string {
     ...SECTIONS.map(({ name, label }) => `  ${name.padEnd(width)}  ${label}`),
     "",
     "Run loadbeam explain <section> to list its settings, or",
-    "loadbeam explain <section>.<setting> for one.",
+    "loadbeam explain <section>.<setting> for one. loadbeam help lists",
+    "the commands.",
   ].join("\n")}\n`;
 }
 
@@ -102,7 +105,13 @@ function asJson(setting: Setting): object {
       ? { min: setting.min, max: setting.max, whole: setting.whole }
       : {}),
     ...(setting.kind === "choice" ? { choices: setting.choices } : {}),
-    ...(setting.path === "load.shares" ? { places: PLACES } : {}),
+    ...(setting.path === "load.shares"
+      ? {
+          locations: LOCATIONS,
+          // Its 0.12 name, kept for one minor release as renames are.
+          places: LOCATIONS,
+        }
+      : {}),
     related: setting.related ?? [],
   };
 }

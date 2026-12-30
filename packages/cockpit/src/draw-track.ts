@@ -9,6 +9,9 @@ import { type Palette, startDrawing } from "@loadbeam/ui/canvas.ts";
 
 export const FIRST = -30;
 export const LAST = DURATION - FAILS_AT;
+/** Simulated seconds per real second, at the simulator's normal speed. The
+ * command line plays its results at the same speed. */
+export const PACE = 16;
 /** Seconds after the failure that the timeline names. */
 export const TICKS = [180, 300, 420, 540];
 /** Labels closer than this many seconds would overlap. */

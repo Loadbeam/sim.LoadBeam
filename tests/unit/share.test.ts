@@ -366,7 +366,7 @@ test.each<[string, string, string]>([
   [
     "settings that contradict each other",
     linkOf(full({ today: { ...today, algorithm: "flow_hash" } })),
-    "settings in the link.today contradict each other",
+    "the link.today.algorithm is flow_hash, but an ALB uses round_robin or least_outstanding_requests",
   ],
   [
     "the same location twice",

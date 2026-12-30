@@ -52,22 +52,37 @@ export const MOVED = new Map([
   ["9-phases", "10-phases"],
   ["10-decisions", "11-decisions"],
   ["11-roadmap", "12-roadmap"],
-  // Then GitHub Actions and Other CI became one page, CI/CD pipelines.
-  ["6-5-github-actions", "6-8-ci-cd-pipelines"],
-  ["6-6-other-ci", "6-8-ci-cd-pipelines"],
-  ["6-7-coding-agents", "6-9-coding-agents"],
-  ["6-8-upgrades", "6-10-upgrades"],
-  ["6-9-when-a-file-is-refused", "6-11-when-a-file-is-refused"],
-  // Then Creating a stack file, Explaining a setting and Testing changes to a
-  // stack came in, and the pages after them moved down.
+  // Every anchor section 6 has had, pointing at where that page is now. The
+  // list is read once, so each points at a final anchor, never another old one.
   ["6-1-quick-start", "6-1-quickstart-for-the-command-line"],
-  ["6-2-stack-file", "6-3-stack-file"],
-  ["6-3-options-and-reports", "6-6-options-and-reports"],
-  ["6-4-exit-codes", "6-7-exit-codes"],
-  ["6-5-ci-cd-pipelines", "6-8-ci-cd-pipelines"],
-  ["6-6-coding-agents", "6-9-coding-agents"],
-  ["6-7-upgrades", "6-10-upgrades"],
-  ["6-8-when-a-file-is-refused", "6-11-when-a-file-is-refused"],
+  ["6-2-stack-file", "6-4-stack-file"],
+  ["6-2-creating-a-stack-file", "6-3-creating-a-stack-file"],
+  ["6-3-stack-file", "6-4-stack-file"],
+  ["6-3-options-and-reports", "6-7-options-and-reports"],
+  ["6-4-explaining-a-setting", "6-2-explaining-a-setting"],
+  ["6-4-exit-codes", "6-8-exit-codes"],
+  ["6-5-github-actions", "6-9-ci-cd-pipelines"],
+  ["6-5-ci-cd-pipelines", "6-9-ci-cd-pipelines"],
+  ["6-5-testing-changes-to-a-stack", "6-6-comparing-settings"],
+  ["6-6-other-ci", "6-9-ci-cd-pipelines"],
+  ["6-6-coding-agents", "6-10-coding-agents"],
+  ["6-6-options-and-reports", "6-7-options-and-reports"],
+  ["6-7-coding-agents", "6-10-coding-agents"],
+  ["6-7-upgrades", "6-11-upgrades"],
+  ["6-7-exit-codes", "6-8-exit-codes"],
+  ["6-8-upgrades", "6-11-upgrades"],
+  ["6-8-when-a-file-is-refused", "6-12-when-a-file-is-refused"],
+  ["6-8-ci-cd-pipelines", "6-9-ci-cd-pipelines"],
+  ["6-9-when-a-file-is-refused", "6-12-when-a-file-is-refused"],
+  ["6-9-coding-agents", "6-10-coding-agents"],
+  ["6-10-upgrades", "6-11-upgrades"],
+  ["6-11-when-a-file-is-refused", "6-12-when-a-file-is-refused"],
+  // Places became customer locations, an infrastructure term.
+  ["customer-places", "customer-locations"],
+  // Testing changes split into Overriding a setting and Comparing settings.
+  ["about-testing-changes", "about-comparing-settings"],
+  ["running-with-changed-values", "running-with-a-different-value"],
+  ["comparing-several-values", "comparing-values"],
 ]);
 
 /**
@@ -181,7 +196,13 @@ function renderBody(page, before) {
         const id = slug(text);
         const level = Math.max(2, depth - lift);
         if (level === 2) headings.push({ id, html });
-        return `<h${level} id="${id}">${html}</h${level}>\n`;
+        // A renamed heading keeps its old anchor, so old links still scroll
+        // to it.
+        const was = [...MOVED]
+          .filter(([old, now]) => now === id && !/^\d/.test(old))
+          .map(([old]) => `<span id="${old}"></span>`)
+          .join("");
+        return `<h${level} id="${id}">${was}${html}</h${level}>\n`;
       },
     },
   });

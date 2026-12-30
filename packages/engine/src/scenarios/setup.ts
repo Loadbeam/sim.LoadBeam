@@ -229,6 +229,72 @@ function resized({ capacity, instanceType }: Setup, to: string): number {
   return Math.max(min, Math.min(max, Math.round((capacity * after) / before)));
 }
 
+/** A target's requests a second as another instance type, from the default. */
+export const capacityOn = (instanceType: string): number =>
+  resized(DEFAULT_SETUP, instanceType);
+
+/**
+ * Why a stack can't be as given, naming the setting, its value, the limit and
+ * the reason; or null when nothing would change. `name` is where it sits, such
+ * as "stack". The form never makes such a stack, so this explains a file or
+ * link that has one.
+ */
+export function inconsistency(given: Setup, name: string): string | null {
+  const fixed = settle(given);
+  const path = (key: keyof Setup) => `${name}.${key}`;
+  const count = given.regions.length;
+  const zones = zoneCount(given);
+  const regionWord = count === 1 ? "1 region" : `${count} regions`;
+  if (fixed.instanceType !== given.instanceType) {
+    const missing = regionsOf(given).filter(
+      (id) =>
+        !(given.instanceType in (AWS_PRICES.regions[id]?.instances ?? {})),
+    );
+    return `${path("instanceType")} is ${given.instanceType}, but ${missing.join(" and ")} ${missing.length === 1 ? "doesn't" : "don't"} offer it. The closest type every region offers is ${fixed.instanceType}.`;
+  }
+  if (fixed.entry !== given.entry) {
+    const allowed =
+      count === 1
+        ? "alias or accelerator"
+        : count === 2
+          ? "failover, latency or accelerator"
+          : "latency or accelerator";
+    return `${path("entry")} is ${given.entry}, but with ${regionWord} it can be ${allowed}.`;
+  }
+  if (fixed.algorithm !== given.algorithm) {
+    return given.balancer === "NLB"
+      ? `${path("algorithm")} is ${given.algorithm}, but an NLB uses flow_hash.`
+      : `${path("algorithm")} is ${given.algorithm}, but an ALB uses round_robin or least_outstanding_requests.`;
+  }
+  if (fixed.timeout !== given.timeout) {
+    return `${path("timeout")} is ${given.timeout}, but it must be less than ${path("interval")}, which is ${given.interval}, so a check ends before the next one starts.`;
+  }
+  if (fixed.dnsPercent !== given.dnsPercent) {
+    return given.entry === "accelerator"
+      ? `${path("dnsPercent")} is ${given.dnsPercent}, but behind Global Accelerator it must be off.`
+      : `${path("dnsPercent")} is ${given.dnsPercent}, but it can't be below ${path("routingPercent")}, which is ${given.routingPercent}, as AWS requires when both are set.`;
+  }
+  const most = Math.floor(MOST_TARGETS / zones);
+  const across = `a stack has at most ${MOST_TARGETS.toLocaleString("en")} targets, so with ${zones} ${zones === 1 ? "zone" : "zones"} it can be at most ${most}`;
+  if (given.targetsPerZone > most) {
+    return `${path("targetsPerZone")} is ${given.targetsPerZone}, but ${across}.`;
+  }
+  if (given.maxPerZone > most) {
+    return `${path("maxPerZone")} is ${given.maxPerZone}, but ${across}.`;
+  }
+  if (given.maxPerZone < given.targetsPerZone) {
+    return `${path("maxPerZone")} is ${given.maxPerZone}, but it can't be below ${path("targetsPerZone")}, which is ${given.targetsPerZone}, because auto scaling starts from the targets each zone has.`;
+  }
+  // Anything else the form would change: say what it would be.
+  const before = new Map(Object.entries(given));
+  for (const [key, value] of Object.entries(fixed)) {
+    if (JSON.stringify(before.get(key)) !== JSON.stringify(value)) {
+      return `${name}.${key} is ${JSON.stringify(before.get(key))}, but with the rest of the stack it would be ${JSON.stringify(value)}.`;
+    }
+  }
+  return null;
+}
+
 /** Changes settings, and whatever must change with them. */
 export function change(setup: Setup, part: Partial<Setup>): Setup {
   const next = { ...setup, ...part };

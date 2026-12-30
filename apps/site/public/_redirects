@@ -9,3 +9,6 @@
 # Quick start became Quickstart for the command line.
 /docs/command-line/quick-start/ /docs/command-line/quickstart-for-the-command-line/ 301
 /docs/command-line/quick-start /docs/command-line/quickstart-for-the-command-line/ 301
+# Testing changes to a stack split into Overriding a setting and Comparing settings.
+/docs/command-line/testing-changes-to-a-stack/ /docs/command-line/comparing-settings/ 301
+/docs/command-line/testing-changes-to-a-stack /docs/command-line/comparing-settings/ 301

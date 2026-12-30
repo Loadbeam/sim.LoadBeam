@@ -15,13 +15,13 @@ const outputOf = (text: string) => {
   return toText(file, runStacks(file), PLAIN).split("\n");
 };
 
-/** What the terminal prints after each `npx loadbeam stack.yaml`, line by line. */
+/** What the terminal prints after each `npx loadbeam run`, line by line. */
 function runsOnPage(): string[][] {
   const runs: string[][] = [];
   let current: string[] | null = null;
   for (const step of SCRIPT) {
     if (step.kind === "type") {
-      current = step.text === "npx loadbeam stack.yaml" ? [] : null;
+      current = step.text === "npx loadbeam run" ? [] : null;
       if (current) runs.push(current);
     } else if (step.kind === "print" && current) {
       const text = step.parts.map(([, words]) => words).join("");
