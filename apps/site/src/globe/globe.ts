@@ -26,6 +26,10 @@ import {
 const TURN = 0.6;
 /** Screen pixels between land dots, on any screen. */
 const CELL = 4.5;
+/** A land dot's side in screen pixels. Whole pixels, the same everywhere:
+ * a size that shrank towards the rim would snap from one whole pixel to the
+ * next on a ring, and that ring shows as a line across the land. */
+const DOT = 3;
 /** How far north or south a visitor can tilt it, in degrees. */
 const TILT = 60;
 /** The moment a still globe shows: traffic steady, nothing broken. */
@@ -218,11 +222,10 @@ export function startGlobe(
         if (!point || !isLand(point.lon, point.lat)) continue;
         const alpha = Math.round(255 * strength * (0.55 + 0.45 * point.z));
         const colour = ((alpha << 24) | (b << 16) | (g << 8) | r) >>> 0;
-        const half = (CELL * (0.42 + 0.18 * point.z)) / 2;
-        const x0 = Math.max(0, Math.round(x - half));
-        const x1 = Math.min(land.width, Math.round(x + half));
-        const y0 = Math.max(0, Math.round(y - half));
-        const y1 = Math.min(land.height, Math.round(y + half));
+        const x0 = Math.max(0, Math.round(x - DOT / 2));
+        const x1 = Math.min(land.width, x0 + DOT);
+        const y0 = Math.max(0, Math.round(y - DOT / 2));
+        const y1 = Math.min(land.height, y0 + DOT);
         for (let row = y0; row < y1; row++) {
           pixels.fill(colour, row * land.width + x0, row * land.width + x1);
         }
