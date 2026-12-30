@@ -2,11 +2,11 @@
 
 Test a cloud stack against an outage before you build it.
 
-`loadbeam` is the command line for [Loadbeam](https://sim.loadbeam.io), an
+`loadbeam` is the command line for [Loadbeam](https://loadbeam.io), an
 outage simulator for cloud infrastructure. You give it a stack, a recovery goal
 and the failures to test. It breaks the stack with each one, using the same
 engine as the website, and tells you whether the stack meets the goal and why.
-The full guide is at [sim.loadbeam.io/docs/command-line](https://sim.loadbeam.io/docs/command-line/).
+The full guide is at [loadbeam.io/docs/command-line](https://loadbeam.io/docs/command-line/).
 
 - **Runs on your machine or CI runner.** It makes no network requests and sends
   nothing anywhere. No account, no API key.

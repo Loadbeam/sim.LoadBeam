@@ -4,7 +4,7 @@
 //   git diff --name-only BASE...HEAD | node scripts/changes.mjs [--all]
 //
 // --all runs every check, as a push to main does, and still says from the
-// files whether the site needs deploying.
+// files which site needs deploying.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -85,4 +85,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.stdout.write(`${check}=${all || needed}\n`);
   }
   process.stdout.write(`deploy_site=${needs.site}\n`);
+  process.stdout.write(`deploy_sim=${needs.sim}\n`);
 }

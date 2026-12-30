@@ -489,7 +489,7 @@ export function App() {
     <>
       <header className="bar" hidden={focusing}>
         <div className="brand">
-          <a className="logo" href="/">
+          <a className="logo" href="https://loadbeam.io/">
             {/* The run's own arcs turn beside it, so it waits for them. */}
             <Logo quiet={() => playback.playing} />
             Loadbeam

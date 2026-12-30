@@ -1,8 +1,16 @@
-# Permanent moves, applied by Cloudflare. The command line became section 6.
-/docs/interface/command-line/ /docs/command-line/ 301
-/docs/interface/command-line /docs/command-line/ 301
-# GitHub Actions and Other CI became one page, CI/CD pipelines.
-/docs/command-line/github-actions/ /docs/command-line/ci-cd-pipelines/ 301
-/docs/command-line/github-actions /docs/command-line/ci-cd-pipelines/ 301
-/docs/command-line/other-ci/ /docs/command-line/ci-cd-pipelines/ 301
-/docs/command-line/other-ci /docs/command-line/ci-cd-pipelines/ 301
+# Permanent moves, applied by Cloudflare. sim.loadbeam.io serves only the
+# simulator: its home opens it, and the site's pages moved to loadbeam.io.
+# Pages that had moved before go straight to where they are now, with no
+# second redirect on the way. Exact addresses come before patterns.
+/ /app/ 301
+/docs https://loadbeam.io/docs/ 301
+/cli https://loadbeam.io/cli/ 301
+/sitemap.xml https://loadbeam.io/sitemap.xml 301
+/docs/interface/command-line/ https://loadbeam.io/docs/command-line/ 301
+/docs/interface/command-line https://loadbeam.io/docs/command-line/ 301
+/docs/command-line/github-actions/ https://loadbeam.io/docs/command-line/ci-cd-pipelines/ 301
+/docs/command-line/github-actions https://loadbeam.io/docs/command-line/ci-cd-pipelines/ 301
+/docs/command-line/other-ci/ https://loadbeam.io/docs/command-line/ci-cd-pipelines/ 301
+/docs/command-line/other-ci https://loadbeam.io/docs/command-line/ci-cd-pipelines/ 301
+/docs/* https://loadbeam.io/docs/:splat 301
+/cli/* https://loadbeam.io/cli/:splat 301

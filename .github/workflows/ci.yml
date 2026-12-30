@@ -30,6 +30,7 @@ jobs:
       cli: ${{ steps.paths.outputs.cli }}
       terraform: ${{ steps.paths.outputs.terraform }}
       deploy_site: ${{ steps.paths.outputs.deploy_site }}
+      deploy_sim: ${{ steps.paths.outputs.deploy_sim }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,18 +152,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm size
-      # Both sites joined, as the simulator's Worker serves them, and the
-      # site alone, for its own Worker at loadbeam.io.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: joined
-          path: dist
-          if-no-files-found: error
-          retention-days: 7
+      # Each site's build, for its own Worker.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
           path: apps/site/dist
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sim
+          path: apps/sim/dist
           if-no-files-found: error
           retention-days: 7
 
@@ -185,10 +185,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
+      # Both sites, served side by side as Cloudflare would (scripts/serve.mjs).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: joined
-          path: dist
+          name: site
+          path: apps/site/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sim
+          path: apps/sim/dist
       - run: pnpm exec playwright install --with-deps chromium
       - name: Browser tests
         run: pnpm test:e2e tests/e2e/site.test.ts
@@ -211,10 +216,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
+      # Both sites, served side by side as Cloudflare would (scripts/serve.mjs).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: joined
-          path: dist
+          name: site
+          path: apps/site/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sim
+          path: apps/sim/dist
       - run: pnpm exec playwright install --with-deps chromium
       - name: Browser tests
         run: |
@@ -239,10 +249,15 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
+      # Both sites, served side by side as Cloudflare would (scripts/serve.mjs).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: joined
-          path: dist
+          name: site
+          path: apps/site/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sim
+          path: apps/sim/dist
       - run: pnpm lighthouse
 
   # The one check branch protection requires: every job before it passed, or
@@ -419,14 +434,16 @@ jobs:
           npm version "$VERSION" --no-git-tag-version
           npm publish --provenance --access public
 
+  # sim.loadbeam.io, from apps/sim, on a merge that changes the simulator.
   # Needs the repository variable DEPLOY_ENABLED set to "true", and the two
   # Cloudflare secrets stored in the "production" environment.
-  deploy:
-    name: Deploy
-    needs: [checks, release]
+  deploy-sim:
+    name: Deploy simulator
+    needs: [changes, checks, release]
     if: >-
       !cancelled() && github.event_name == 'push' &&
       github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
+      needs.changes.outputs.deploy_sim == 'true' &&
       needs.checks.result == 'success' &&
       needs.release.result != 'failure'
     runs-on: ubuntu-latest
@@ -449,22 +466,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: joined
-          path: dist
+          name: sim
+          path: apps/sim/dist
       - name: Stamp the version
         run: |
           version="$(git describe --tags --always --match 'v*')"
-          node scripts/stamp-version.mjs "${version#v}" dist index.html app/index.html
+          node scripts/stamp-version.mjs "${version#v}" apps/sim/dist app/index.html
           echo "VERSION=${version#v}" >> "$GITHUB_ENV"
-      - run: pnpm exec wrangler deploy
+      - run: pnpm exec wrangler deploy --config apps/sim/wrangler.jsonc
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Check the live site
-        run: node scripts/check-live.mjs https://sim.loadbeam.io/ "$VERSION" 10 "" app/
+        run: node scripts/check-live.mjs https://sim.loadbeam.io/ "$VERSION" 10 app/
 
-  # loadbeam.io, from apps/site, on a merge that changes it. Until the site
-  # moves, sim.loadbeam.io serves the same pages from the joined build.
+  # loadbeam.io, from apps/site, on a merge that changes the site.
   deploy-site:
     name: Deploy site
     needs: [changes, checks, release]

@@ -41,9 +41,9 @@ test("CI reads key=value lines, and --all runs every check", () => {
       encoding: "utf8",
     });
   expect(run([])).toBe(
-    "site=true\nsim=false\ncli=false\nterraform=false\ndeploy_site=true\n",
+    "site=true\nsim=false\ncli=false\nterraform=false\ndeploy_site=true\ndeploy_sim=false\n",
   );
   expect(run(["--all"])).toBe(
-    "site=true\nsim=true\ncli=true\nterraform=true\ndeploy_site=true\n",
+    "site=true\nsim=true\ncli=true\nterraform=true\ndeploy_site=true\ndeploy_sim=false\n",
   );
 });

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "Test a cloud stack against outages before you build it: Loadbeam's outage simulator on the command line and in CI, with no network calls.",
   "license": "FSL-1.1-ALv2",
-  "homepage": "https://sim.loadbeam.io",
+  "homepage": "https://loadbeam.io",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Loadbeam/sim.LoadBeam.git"
