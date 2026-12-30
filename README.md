@@ -1,11 +1,11 @@
-<h1 align="center">
+<p align="center">
   <a href="https://loadbeam.io/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="apps/site/public/brand/loadbeam-dark.svg">
       <img src="apps/site/public/brand/loadbeam-light.svg" width="320" alt="Loadbeam">
     </picture>
   </a>
-</h1>
+</p>
 
 <p align="center"><strong>Break it here, not in production.</strong></p>
 

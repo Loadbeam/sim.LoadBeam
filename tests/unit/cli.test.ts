@@ -25,12 +25,17 @@ const file = writeStacks(contents, made);
 // Two quick failures, for checks that only need a run to finish.
 const quick = writeStacks({ ...contents, failures: ["target", "surge"] }, made);
 
-/** Runs the command against files held in memory. */
-function run(args: string[], files: Record<string, string> = {}) {
+/** Runs the command against files held in memory, answering from `answers`. */
+async function run(
+  args: string[],
+  files: Record<string, string> = {},
+  answers?: string[],
+) {
   const disk = new Map(Object.entries({ "stack.yaml": quick, ...files }));
   const out: string[] = [];
   const err: string[] = [];
-  const code = cli(args, {
+  const asked: string[] = [];
+  const code = await cli(args, {
     read: (path) => {
       const text = disk.get(path);
       if (text === undefined) throw new Error("missing");
@@ -41,6 +46,7 @@ function run(args: string[], files: Record<string, string> = {}) {
       if (path.startsWith("missing/")) throw new Error("no such folder");
       disk.set(path, text);
     },
+    exists: (path) => disk.has(path),
     now: () => new Date(2026, 11, 27),
     out: (text) => out.push(text),
     err: (text) => err.push(text),
@@ -50,12 +56,17 @@ function run(args: string[], files: Record<string, string> = {}) {
       strong: (text) => `<s>${text}`,
     },
     version: "0.7.0",
+    interactive: answers !== undefined,
+    ask: async (question) => {
+      asked.push(question);
+      return answers?.shift() ?? null;
+    },
   });
-  return { code, out: out.join(""), err: err.join(""), disk };
+  return { code, out: out.join(""), err: err.join(""), disk, asked };
 }
 const refused = (text: string) => run(["stack.yaml"], { "stack.yaml": text });
 
-test("a stack file holds one stack, and reads back exactly", () => {
+test("a stack file holds one stack, and reads back exactly", async () => {
   expect(file).not.toMatch(/today|proposed/);
   expect(file).toMatch(/^# Loadbeam stack\. Run it with: npx loadbeam/);
   expect(readStacks(file, "stack.yaml")).toEqual({
@@ -65,18 +76,18 @@ test("a stack file holds one stack, and reads back exactly", () => {
   });
 });
 
-test("each setting says what it is and what it may be", () => {
+test("each setting says what it is and what it may be", async () => {
   expect(file).toMatch(/^ {2}interval: \d+ #.*: \d+ to \d+$/m);
   expect(file).toMatch(/^ {2}balancer: ALB #.*: ALB, NLB$/m);
 });
 
-test("words such as off stay words, as YAML 1.2 reads them", () => {
+test("words such as off stay words, as YAML 1.2 reads them", async () => {
   expect(file).toMatch(/^ {2}routingPercent: off\b/m);
   expect(readStacks(file, "stack.yaml").stack.routingPercent).toBe("off");
 });
 
-test("a wrong value names the file, the field and what it must be", () => {
-  const { code, err, out } = refused(
+test("a wrong value names the file, the field and what it must be", async () => {
+  const { code, err, out } = await refused(
     file.replace(/^ {2}interval: \d+/m, "  interval: 0"),
   );
   expect(code).toBe(UNUSABLE);
@@ -84,61 +95,77 @@ test("a wrong value names the file, the field and what it must be", () => {
   expect(out).toBe("");
 });
 
-test("an unknown field is named, wherever it is", () => {
-  expect(refused(`colour: red\n${file}`).err).toMatch(
+test("an unknown field is named, wherever it is", async () => {
+  expect((await refused(`colour: red\n${file}`)).err).toMatch(
     /unknown field, colour\./,
   );
   expect(
-    refused(file.replace(/^stack:\n/m, "stack:\n  colour: red\n")).err,
+    (await refused(file.replace(/^stack:\n/m, "stack:\n  colour: red\n"))).err,
   ).toMatch(/unknown field in stack\./);
-  expect(refused(`__proto__: {}\n${file}`).err).toMatch(/unknown field/);
+  expect((await refused(`__proto__: {}\n${file}`)).err).toMatch(
+    /unknown field/,
+  );
 });
 
-test("repeated keys, aliases, merges, tags and old YAML are refused", () => {
+test("repeated keys, aliases, merges, tags and old YAML are refused", async () => {
   const goal = "goal:\n  recovery: 60\n  availability: 0.999\n";
-  expect(refused(`${file}${goal}`).err).toMatch(/not valid YAML/);
+  expect((await refused(`${file}${goal}`)).err).toMatch(/not valid YAML/);
   // The alias stands where a real field is, so only the alias can be refused.
   const aliased = file
     .replace(/^counts:/m, "counts: &c")
     .replace(/^goal:\n(?: {2}.*\n)+/m, "goal: *c\n");
-  expect(refused(aliased).err).toMatch(/alias/);
+  expect((await refused(aliased)).err).toMatch(/alias/);
   expect(
-    refused(file.replace(/^stack:\n/m, "stack:\n  <<: { interval: 5 }\n")).code,
+    (
+      await refused(
+        file.replace(/^stack:\n/m, "stack:\n  <<: { interval: 5 }\n"),
+      )
+    ).code,
   ).toBe(UNUSABLE);
   expect(
-    refused(file.replace(/^ {2}interval: (\d+)/m, "  interval: !num $1")).code,
+    (
+      await refused(
+        file.replace(/^ {2}interval: (\d+)/m, "  interval: !num $1"),
+      )
+    ).code,
   ).toBe(UNUSABLE);
-  expect(refused(`%YAML 1.1\n---\n${file}`).err).toMatch(/YAML 1\.2|not valid/);
-  expect(refused("stack: [").err).toMatch(/^stack\.yaml is not valid YAML/);
-  expect(refused(" ".repeat(LARGEST + 1)).err).toMatch(/too large/);
+  expect((await refused(`%YAML 1.1\n---\n${file}`)).err).toMatch(
+    /YAML 1\.2|not valid/,
+  );
+  expect((await refused("stack: [")).err).toMatch(
+    /^stack\.yaml is not valid YAML/,
+  );
+  expect((await refused(" ".repeat(LARGEST + 1))).err).toMatch(/too large/);
 });
 
-test("Custom cannot be a failure in a file, and failures keep their order", () => {
-  expect(refused(file.replace(/^ {2}- target$/m, "  - custom")).code).toBe(
-    UNUSABLE,
-  );
+test("Custom cannot be a failure in a file, and failures keep their order", async () => {
+  expect(
+    (await refused(file.replace(/^ {2}- target$/m, "  - custom"))).code,
+  ).toBe(UNUSABLE);
   const swapped = file.replace(
     /^ {2}- target\n {2}- slow$/m,
     "  - slow\n  - target",
   );
-  expect(refused(swapped).err).toMatch(/failures must be a list of failures/);
+  expect((await refused(swapped)).err).toMatch(
+    /failures must be a list of failures/,
+  );
 });
 
-test("it exits 1 when the stack misses the goal, and says where", () => {
-  const { code, out } = refused(file);
+test("it exits 1 when the stack misses the goal, and says where", async () => {
+  const { code, out } = await refused(file);
   expect(code).toBe(MISSED);
   expect(out).toMatch(/Misses the goal in \d of 6: /);
   expect(out).toMatch(/^<q> {3}\+0\.0s {2}<b>1 target crashes begins$/m);
 }, 60_000);
 
-test("it exits 0 when the stack meets the goal in every failure", () => {
-  const { code, out } = run(["stack.yaml"]);
+test("it exits 0 when the stack meets the goal in every failure", async () => {
+  const { code, out } = await run(["stack.yaml"]);
   expect(code).toBe(PASSED);
   expect(out).toMatch(/Meets the goal in both failures tested\./);
 }, 60_000);
 
-test("--json gives every number and every event with its setting", () => {
-  const { code, out } = run(["stack.yaml", "--json"]);
+test("--json gives every number and every event with its setting", async () => {
+  const { code, out } = await run(["stack.yaml", "--json"]);
   const json = JSON.parse(out);
   expect(json).toMatchObject({
     engine: ENGINE_VERSION,
@@ -160,39 +187,52 @@ test("--json gives every number and every event with its setting", () => {
   );
 }, 60_000);
 
-test("--summary appends a table, and --no-color prints plain text", () => {
-  const { disk, out } = run(["stack.yaml", "--summary", "s.md", "--no-color"]);
+test("--summary appends a table, and --no-color prints plain text", async () => {
+  const { disk, out } = await run([
+    "stack.yaml",
+    "--summary",
+    "s.md",
+    "--no-color",
+  ]);
   expect(disk.get("s.md")).toMatch(
     /\| Failure \| Goal \| Result \|\n\|---\|---\|---\|\n\| 1 target crashes \| ✅ Meets \|/,
   );
   expect(out).not.toMatch(/<[qbs]>/);
 }, 60_000);
 
-test("a file from another engine runs, with a warning", () => {
+test("a file from another engine runs, with a warning", async () => {
   for (const engine of [1, ENGINE_VERSION + 1]) {
     const other = quick.replace(/^engine: \d+$/m, `engine: ${engine}`);
-    const { err } = run(["stack.yaml"], { "stack.yaml": other });
+    const { err } = await run(["stack.yaml"], { "stack.yaml": other });
     expect(err).toMatch(
       `checked on engine ${engine}. This is engine ${ENGINE_VERSION}, so results may differ. When they look right, set engine: ${ENGINE_VERSION} in stack.yaml.`,
     );
   }
 }, 60_000);
 
-test("a file names the shape it has, and a later shape asks for a newer loadbeam", () => {
+test("a file names the shape it has, and a later shape asks for a newer loadbeam", async () => {
   expect(file).toMatch(/^apiVersion: loadbeam\/v1\n/m);
-  expect(refused(file.replace(/^apiVersion: .*$/m, "")).err).toMatch(
+  expect((await refused(file.replace(/^apiVersion: .*$/m, ""))).err).toMatch(
     "stack.yaml is not valid: apiVersion must be loadbeam/v1.",
   );
   expect(
-    refused(file.replace(/^apiVersion: .*$/m, "apiVersion: loadbeam/v2")).err,
+    (
+      await refused(
+        file.replace(/^apiVersion: .*$/m, "apiVersion: loadbeam/v2"),
+      )
+    ).err,
   ).toMatch("loadbeam/v2 needs a newer loadbeam.");
   expect(
-    refused(file.replace(/^apiVersion: .*$/m, "apiVersion: x loadbeam/v2")).err,
+    (
+      await refused(
+        file.replace(/^apiVersion: .*$/m, "apiVersion: x loadbeam/v2"),
+      )
+    ).err,
   ).toMatch("apiVersion must be loadbeam/v1.\n");
 });
 
-test("--report writes one page for the file's stack, with every failure", () => {
-  const { code, disk } = run(["stack.yaml", "--report", "report.html"]);
+test("--report writes one page for the file's stack, with every failure", async () => {
+  const { code, disk } = await run(["stack.yaml", "--report", "report.html"]);
   const page = disk.get("report.html") ?? "";
   expect(code).toBe(PASSED);
   expect(page).toMatch(/^<!doctype html>/);
@@ -216,9 +256,9 @@ test("--report writes one page for the file's stack, with every failure", () => 
   expect(opened.tests).toEqual(["target", "surge"]);
 }, 60_000);
 
-test("a missed goal still writes the report, and leads with the goal", () => {
+test("a missed goal still writes the report, and leads with the goal", async () => {
   const strict = quick.replace(/^ {2}recovery: \d+$/m, "  recovery: 1");
-  const { code, disk } = run(["stack.yaml", "--report", "report.html"], {
+  const { code, disk } = await run(["stack.yaml", "--report", "report.html"], {
     "stack.yaml": strict,
   });
   const page = disk.get("report.html") ?? "";
@@ -227,8 +267,8 @@ test("a missed goal still writes the report, and leads with the goal", () => {
   expect(page).toContain('<div class="big">Misses the goal</div>');
 }, 60_000);
 
-test("the report names the file without its folders, as text", () => {
-  const { disk } = run(["deploy/a<b>.yaml", "--report", "report.html"], {
+test("the report names the file without its folders, as text", async () => {
+  const { disk } = await run(["deploy/a<b>.yaml", "--report", "report.html"], {
     "deploy/a<b>.yaml": quick,
   });
   const page = disk.get("report.html") ?? "";
@@ -237,29 +277,39 @@ test("the report names the file without its folders, as text", () => {
   expect(page).not.toContain("deploy/");
 }, 60_000);
 
-test("a report that cannot be written stops with exit 2, even after a miss", () => {
-  const { code, err } = run(["stack.yaml", "--report", "missing/report.html"]);
+test("a report that cannot be written stops with exit 2, even after a miss", async () => {
+  const { code, err } = await run([
+    "stack.yaml",
+    "--report",
+    "missing/report.html",
+  ]);
   expect(code).toBe(UNUSABLE);
   expect(err).toMatch("Cannot write the report to missing/report.html.");
   const strict = quick.replace(/^ {2}recovery: \d+$/m, "  recovery: 1");
-  const missed = run(["stack.yaml", "--report", "missing/report.html"], {
+  const missed = await run(["stack.yaml", "--report", "missing/report.html"], {
     "stack.yaml": strict,
   });
   expect(missed.code).toBe(UNUSABLE);
 }, 60_000);
 
-test("the report never replaces the stack file", () => {
-  const { code, err, disk } = run(["stack.yaml", "--report", "./stack.yaml"]);
+test("the report never replaces the stack file", async () => {
+  const { code, err, disk } = await run([
+    "stack.yaml",
+    "--report",
+    "./stack.yaml",
+  ]);
   expect(code).toBe(UNUSABLE);
   expect(err).toMatch("The report would replace stack.yaml.");
   expect(disk.get("stack.yaml")).toBe(quick);
 });
 
-test("help, version and mistakes in the command", () => {
-  expect(run(["--help"])).toMatchObject({ code: PASSED });
-  expect(run(["--version"]).out).toMatch(/^loadbeam 0\.7\.0 \(engine \d+\)/);
-  expect(run([]).code).toBe(UNUSABLE);
-  expect(run(["a.yaml", "b.yaml"]).code).toBe(UNUSABLE);
-  expect(run(["missing.yaml"]).err).toBe("Cannot read missing.yaml.\n");
+test("help, version and mistakes in the command", async () => {
+  expect(await run(["--help"])).toMatchObject({ code: PASSED });
+  expect((await run(["--version"])).out).toMatch(
+    /^loadbeam 0\.7\.0 \(engine \d+\)/,
+  );
+  expect((await run([])).code).toBe(UNUSABLE);
+  expect((await run(["a.yaml", "b.yaml"])).code).toBe(UNUSABLE);
+  expect((await run(["missing.yaml"])).err).toBe("Cannot read missing.yaml.\n");
   expect(PLAIN.bad("x")).toBe("x");
 });

@@ -1,11 +1,8 @@
-<h1 align="center">
+<p align="center">
   <a href="https://loadbeam.io/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://loadbeam.io/brand/loadbeam-dark.svg">
-      <img src="https://loadbeam.io/brand/loadbeam-light.svg" width="280" alt="Loadbeam">
-    </picture>
+    <img src="https://loadbeam.io/brand/loadbeam-grey.svg" width="280" alt="Loadbeam">
   </a>
-</h1>
+</p>
 
 <p align="center"><strong>Test a cloud stack against an outage before you build it.</strong></p>
 
@@ -32,7 +29,9 @@ The full guide is at [loadbeam.io/docs/command-line](https://loadbeam.io/docs/co
   every time.
 
 ```sh
-npx loadbeam stack.yaml
+npx loadbeam init                  # write a stack.yaml from a few questions
+npx loadbeam run stack.yaml        # run it through its failures
+npx loadbeam explain stack.interval  # what a setting means, and its AWS name
 ```
 
 ```text
@@ -55,7 +54,9 @@ Meets the goal in both failures tested.
 - [Requirements](#requirements)
 - [Get a stack file](#get-a-stack-file)
 - [The stack file](#the-stack-file)
+- [Explain a setting](#explain-a-setting)
 - [Run it](#run-it)
+- [Try other values](#try-other-values)
 - [Exit codes](#exit-codes)
 - [JSON output](#json-output)
 - [GitHub Actions](#github-actions)
@@ -74,23 +75,38 @@ YAML parser inside, and no dependencies.
 To keep a fixed version in a project instead:
 
 ```sh
-npm install --save-dev loadbeam@0.8.0
+npm install --save-dev loadbeam@0.12.0
 npx loadbeam stack.yaml
 ```
 
 ## Get a stack file
 
-1. Open [sim.loadbeam.io](https://sim.loadbeam.io/app/) and design your stack
-   as **Proposed**.
-2. Run the failures you care about.
-3. Choose **Finish**, then **Export for CI**, and download `stack.yaml`.
+Run `npx loadbeam init` in the repository that holds your Terraform. In a
+terminal it asks for your regions, traffic, where customers are, the load
+balancer, the entry point and the recovery goal; press Enter to keep a default.
+Anywhere else, give them as options:
 
-Commit the file next to your infrastructure code. From then on, change it by
-hand: every setting has a comment saying what it is and what values it takes.
+```sh
+npx loadbeam init --regions us-east-1,us-west-2 --traffic 2400 \
+  --customers us=60,germany=25,japan=15 --entry accelerator --recovery 45
+```
+
+It sizes the targets for the traffic, and lists the values you didn't give under
+`assumed`, such as `stack.capacity`. Every run warns until you measure them and
+delete them from the list. `--out <file>` writes another file, and `--force`
+replaces one that exists. The places customers can be are listed by
+`npx loadbeam explain load.shares`, and in
+[Customer places](https://loadbeam.io/docs/command-line/stack-file/#customer-places).
+
+Or design the stack in [sim.loadbeam.io](https://sim.loadbeam.io/app/), choose
+**Finish**, then **Export for CI**, and download `stack.yaml`.
+
+Commit the file next to your infrastructure code. Every setting has a comment
+saying what it is and what values it takes.
 
 ## The stack file
 
-The file is YAML 1.2 and has seven top-level fields. This is the start of a real
+The file is YAML 1.2 and has seven top-level fields, and an optional eighth, `assumed`. This is the start of a real
 export:
 
 ```yaml
@@ -123,6 +139,7 @@ stack:
 | `goal` | `recovery`: the most seconds a failure may last (1 to 270). `availability`: 0.99, 0.999, 0.9995 or 0.9999. |
 | `failures` | The failures to test, in this order: |
 | `counts` | How many targets, zones or regions the counted failures break. |
+| `assumed` | Optional. Settings nobody has measured yet. While any are listed, every run warns. |
 
 | Failure | What happens | Counted |
 |---|---|---|
@@ -136,14 +153,43 @@ stack:
 Change a value, run the file again, and see what it changes. For example, try
 `interval: 10` and watch the target crash recover sooner.
 
+## Explain a setting
+
+`loadbeam explain` says what a setting means, its AWS and Terraform names, the
+values it takes and its default, as `kubectl explain` does:
+
+```sh
+npx loadbeam explain stack.interval
+```
+
+```text
+stack.interval: Check interval
+  Time between health checks of a target. Shorter finds failures sooner, and
+  makes a slow target easier to mistake for a dead one.
+
+  AWS name   HealthCheckIntervalSeconds
+  Terraform  aws_lb_target_group, health_check.interval
+  Values     5 to 60, in seconds
+  Default    30
+
+  Related: stack.unhealthy, stack.timeout
+```
+
+Name a section, such as `stack`, to list its settings, or an AWS name, such as
+`HealthCheckIntervalSeconds`, to find the setting. `--json` gives the same as
+JSON.
+
 ## Run it
 
 ```sh
-npx loadbeam stack.yaml                       # the events log and a verdict
-npx loadbeam stack.yaml --report report.html  # also write the HTML report
-npx loadbeam stack.yaml --json                # every result as JSON
-npx loadbeam stack.yaml --summary report.md   # also append a Markdown table
+npx loadbeam run stack.yaml                       # the events log and a verdict
+npx loadbeam run stack.yaml --report report.html  # also write the HTML report
+npx loadbeam run stack.yaml --json                # every result as JSON
+npx loadbeam run stack.yaml --summary report.md   # also append a Markdown table
 ```
+
+`npx loadbeam stack.yaml` is the same as `npx loadbeam run stack.yaml`, so
+older pipelines keep working.
 
 | Option | What it does |
 |---|---|
@@ -158,6 +204,40 @@ The events log comes from the engine. Each line is something that happened, and
 the setting that caused it, such as `UnhealthyThresholdCount 2`. Nothing in it
 is guessed.
 
+## Try other values
+
+Change values for one run without editing the file, compare several, and keep
+the ones that meet the goal. Name each setting by its path in the file, such as
+`stack.interval` or `load.traffic`.
+
+| Option | What it does |
+|---|---|
+| `--set <path>=<value>` | Uses this value for the run. Repeat it for more |
+| `--vary <path>=<values>` | Runs once for each value: `3..6`, `5..30:5` or `10,30`. Repeat it to try every combination, up to 100 runs |
+| `--save [run]` | Saves values that meet the goal to the file, keeping its comments. With `--vary`, the run's number or `best` |
+| `--out <file>` | Saves to another file instead. `--out -` prints the stack file |
+| `-f <file>` | Names the stack file with a flag |
+
+```sh
+npx loadbeam run stack.yaml --vary stack.interval=10,30 --vary stack.targetsPerZone=8..14:2
+```
+
+```text
+8 runs, each testing 3 failures.
+Best: #3, the cheapest that meets the goal in every failure.
+
+ #  interval  targetsPerZone  Goal        Recovers     Failed  Per month
+ 1  10        8               misses 2/3     never  2,157,362     $5,339
+ 2  10        10              misses 2/3     never    182,081     $5,815
+ 3  10        12              meets           30 s     45,960     $6,292
+ ...
+```
+
+In a terminal it then asks which run to save; Enter saves the best. In a script
+or CI, add `--save best` or a run's number. A run that misses the goal is never
+saved, so the file you commit always meets its goal. With `--vary`, the exit
+code is `0` when at least one run meets the goal.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -171,12 +251,13 @@ broken file.
 
 ## JSON output
 
-`--json` prints one object to standard output. Warnings go to standard error,
-so the JSON is always clean to parse.
+`--json` prints one object to standard output. Warnings and messages, such as
+what `--set` changed or what `--save` wrote, go to standard error, so the JSON
+is always clean to parse.
 
 ```json
 {
-  "loadbeam": "0.8.0",
+  "loadbeam": "0.12.0",
   "engine": 5,
   "goal": { "recoverySeconds": 60, "availability": 0.999 },
   "passed": true,
@@ -240,7 +321,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: Loadbeam/sim.LoadBeam@v0.8.0
+      - uses: Loadbeam/sim.LoadBeam@v0.12.0
         with:
           stack: stack.yaml
           report: true
@@ -251,17 +332,17 @@ jobs:
 | `stack` | Yes | The path to the stack file |
 | `report` | No | `true` uploads the HTML report as the run's `loadbeam-report` artifact, even when the goal is missed |
 | `report-name` | No | The artifact's name, `loadbeam-report` by default. Each run of the action in a workflow run needs its own, such as one per matrix job |
-| `version` | Only when pinned to a commit | The `loadbeam` version to run, such as `0.8.0` |
+| `version` | Only when pinned to a commit | The `loadbeam` version to run, such as `0.12.0` |
 
 Pinned to a release tag, the action always runs the same engine, so a passing
 pull request can't start failing because the simulator changed. To pin to a
 commit SHA instead, which is safer against a moved tag, also give `version`:
 
 ```yaml
-- uses: Loadbeam/sim.LoadBeam@<commit-sha> # v0.8.0
+- uses: Loadbeam/sim.LoadBeam@<commit-sha> # v0.12.0
   with:
     stack: stack.yaml
-    version: 0.8.0
+    version: 0.12.0
 ```
 
 Dependabot can keep it up to date. Each upgrade arrives as its own pull request,
@@ -277,7 +358,7 @@ under you:
 loadbeam:
   image: node:24
   script:
-    - npx --yes loadbeam@0.8.0 stack.yaml --report report.html
+    - npx --yes loadbeam@0.12.0 stack.yaml --report report.html
   artifacts:
     when: always
     paths:
@@ -293,7 +374,7 @@ pipeline {
   stages {
     stage('Loadbeam') {
       steps {
-        sh 'npx --yes loadbeam@0.8.0 stack.yaml --report report.html'
+        sh 'npx --yes loadbeam@0.12.0 stack.yaml --report report.html'
       }
       post {
         always {
@@ -307,7 +388,7 @@ pipeline {
 
 ```sh
 # Anywhere else
-npx --yes loadbeam@0.8.0 stack.yaml
+npx --yes loadbeam@0.12.0 stack.yaml
 ```
 
 The job fails on exit code `1` or `2`, like any other check.
@@ -315,13 +396,16 @@ The job fails on exit code `1` or `2`, like any other check.
 ## Coding agents
 
 Agents that can run commands, such as Claude Code or GitHub Copilot's agent,
-use `loadbeam` as it is, the way an engineer does: change a setting, run the
-file, read the result, repeat. A server for agents without a shell is planned.
+use `loadbeam` as it is, the way an engineer does: read what a setting means,
+try values, compare the results and keep the best. Nothing asks a question
+unless both ends are a terminal. A server for agents without a shell is planned.
 
 - Run with `--json` and read `passed`, then each failure's `met`, `outcome` and
   `events`.
 - `events[].setting` names the setting behind each event, which tells the agent
-  what to change.
+  what to change. `loadbeam explain <setting> --json` gives the values it takes.
+- `--vary <setting>=<values> --json` compares values, and `--save best` keeps
+  the best run that meets the goal.
 - Exit code `2` means the file is wrong. The message on standard error names the
   field and the values it accepts.
 - Results are deterministic, so a change in output always comes from a change
@@ -341,8 +425,9 @@ manifests.
   ```
 
   Check the results, then change that one line.
-- **A new setting** will be optional: a file without it runs with the default,
-  and a warning says which line to add.
+- **A new setting** is optional: a file without it runs with the default. A
+  file that has it needs a `loadbeam` that knows it, such as `assumed`, which
+  needs 0.12.0 or later.
 - **A renamed or removed setting** gets a new `apiVersion`. The old one keeps
   working, with a warning naming the replacement, for at least three minor
   releases and six months. `loadbeam migrate` will rewrite the file in place,

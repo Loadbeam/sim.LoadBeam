@@ -187,6 +187,33 @@ export function toMarkdown(file: StackFile, tested: readonly Tested[]): string {
   ].join("\n");
 }
 
+/** What the stack costs a month, in dollars, as the report's bill totals it. */
+export function monthlyCost(file: StackFile): number {
+  return bill(
+    buildStack(file.stack),
+    file.stack.instanceType,
+    buildUsage(file.load),
+    AWS_PRICES,
+  ).total;
+}
+
+/** Requests that failed in every failure tested, added up. */
+export const failedInAll = (tested: readonly Tested[]): number =>
+  tested.reduce((sum, { result }) => sum + failedRequests(result), 0);
+
+/**
+ * The slowest recovery across the failures, in seconds: 0 when nothing
+ * failed, and Infinity when the stack never recovered from one.
+ */
+export function slowest(tested: readonly Tested[]): number {
+  let worst = 0;
+  for (const { result } of tested) {
+    if (result.failed === 0) continue;
+    worst = Math.max(worst, result.timeToRecovery ?? Number.POSITIVE_INFINITY);
+  }
+  return worst;
+}
+
 /** The report for the file: one page, with the bill the simulator would show. */
 export function reportOf(
   file: StackFile,

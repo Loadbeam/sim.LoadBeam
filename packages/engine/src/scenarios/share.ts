@@ -507,7 +507,23 @@ export interface StackFile {
   /** The failures to test, in the order they play. Never Custom. */
   failures: string[];
   counts: Counts;
+  /** Settings nobody has measured yet, by path, such as stack.capacity. */
+  assumed?: string[];
 }
+
+/** Paths such as stack.capacity: a section, a dot and a key. */
+const assumedList: Reader<string[] | undefined> = (value, name) => {
+  if (value === undefined) return undefined;
+  const wants = "a list of different settings, such as stack.capacity";
+  if (!Array.isArray(value) || value.length > 40) return fail(name, wants);
+  const read = value.map((each) =>
+    typeof each === "string" &&
+    /^(?:stack|load|goal|counts)\.[A-Za-z]{1,40}$/.test(each)
+      ? each
+      : fail(name, wants),
+  );
+  return new Set(read).size === read.length ? read : fail(name, wants);
+};
 
 const failureList: Reader<string[]> = (value, name) => {
   const given = Array.isArray(value) ? value : [];
@@ -528,6 +544,7 @@ export const readStackFile = (value: unknown): StackFile =>
     goal,
     failures: failureList,
     counts,
+    assumed: assumedList,
   })(value, "");
 
 /**

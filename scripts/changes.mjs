@@ -21,7 +21,6 @@ const EVERYTHING = [
   /^vitest\.config\.ts$/,
   /^playwright\.config\.ts$/,
   /^lighthouserc\.json$/,
-  /^wrangler\.jsonc$/,
 ];
 
 /**

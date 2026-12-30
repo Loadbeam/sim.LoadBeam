@@ -12,5 +12,7 @@
 /docs/command-line/github-actions https://loadbeam.io/docs/command-line/ci-cd-pipelines/ 301
 /docs/command-line/other-ci/ https://loadbeam.io/docs/command-line/ci-cd-pipelines/ 301
 /docs/command-line/other-ci https://loadbeam.io/docs/command-line/ci-cd-pipelines/ 301
+/docs/command-line/quick-start/ https://loadbeam.io/docs/command-line/quickstart-for-the-command-line/ 301
+/docs/command-line/quick-start https://loadbeam.io/docs/command-line/quickstart-for-the-command-line/ 301
 /docs/* https://loadbeam.io/docs/:splat 301
 /cli/* https://loadbeam.io/cli/:splat 301

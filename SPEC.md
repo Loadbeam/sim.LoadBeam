@@ -725,42 +725,280 @@ measured on a low-end phone.
 
 ## 6. Command line
 
-`loadbeam` runs a stack file with the same engine as the simulator, on your own
-machine or CI runner, so a pull request that changes health checks, regions or
-failover can be blocked until it meets the goal. Like the website, it sends
-nothing anywhere: no account, no API key, no network requests.
+Design and check a stack from your terminal, and block pull requests that
+break it. `loadbeam` runs a stack file through failures such as a crashed
+target or a lost zone, with the same engine as the simulator, and tells you
+whether the stack recovers within your goal. Like the website, it sends nothing
+anywhere: no account, no API key, no network requests.
 
-### 6.1 Quick start
+### 6.1 Quickstart for the command line
 
-From a stack in the simulator to a run on your own machine in three steps. You
-need Node.js 22.13 or newer and nothing else: `npx` downloads the command on
-first use.
+Test a stack against outages from your terminal in a few minutes.
 
-1. In the simulator, design your stack as **Proposed** and run the failures you
-   care about.
-2. Choose **Finish**, then **Export for CI**, and save `stack.yaml` next to your
-   infrastructure code.
-3. Run it:
+#### Introduction
+
+`loadbeam` is the command line for Loadbeam. It runs a stack file through the
+failures you choose, with the same engine as the simulator, and tells you
+whether the stack recovers within your goal.
+
+In this guide, you'll create a stack file, run it, compare other values, and
+save the ones that meet your goal. You can then commit the file beside your
+Terraform and check it on every pull request.
+
+#### Prerequisites
+
+This guide assumes that:
+
+- You have Node.js 22.13 or newer. There is nothing to install: `npx`
+  downloads `loadbeam` the first time you run it.
+- You know roughly how many requests a second your service handles, and which
+  AWS regions it runs in.
+
+> [!NOTE]
+> `loadbeam` makes no network requests and needs no account or API key. Your
+> stack file never leaves your machine.
+
+#### Creating a stack file
+
+1. In the repository that holds your Terraform, run:
+
+   ```sh
+   npx loadbeam init
+   ```
+
+2. Answer the questions about your regions, traffic and recovery goal. Press
+   Enter to keep the default shown in brackets.
+3. Check that `stack.yaml` was created. Each setting has a comment that says
+   what it is and the values it takes.
+
+For every question and option, see 6.2 Creating a stack file. You can also
+build a stack in the simulator and export it: choose **Finish**, then **Export
+for CI**.
+
+#### Running the stack
+
+1. Run the stack file:
+
+   ```sh
+   npx loadbeam run stack.yaml
+   ```
+
+2. Read the result for each failure, and the verdict on the last line:
+
+   ```text
+   Goal: recover within 45 s, and keep 99.9% availability.
+
+   1 target crashes
+      +0.0s  1 target crashes begins
+     +33.0s  1 target removed in us-east-1  UnhealthyThresholdCount 2
+     The stack recovers in 55 s, 10 s over the goal. 5,996 failed requests: connection refused. Misses the goal.
+
+   Lose 1 zone
+      +0.0s  Lose 1 zone begins
+     +30.0s  The load balancer stops using us-east-1a  nodeFailover 30
+     ...
+
+   Misses the goal in 3 of 3: 1 target crashes, Lose 1 zone, Traffic doubles.
+   ```
+
+Each event names the setting behind it. Here, `UnhealthyThresholdCount` and the
+30-second health check interval keep the crashed target in service for 33
+seconds.
+
+#### Testing other values
+
+1. Run the stack once for each value you want to compare. Nothing in the file
+   changes yet:
+
+   ```sh
+   npx loadbeam run stack.yaml \
+     --vary stack.interval=10,30 \
+     --vary stack.targetsPerZone=8..14:2
+   ```
+
+2. In the table, find the run marked **Best**: the cheapest that meets the goal
+   in every failure.
+
+   ```text
+   8 runs, each testing 3 failures.
+   Best: #3, the cheapest that meets the goal in every failure.
+
+    #  interval  targetsPerZone  Goal        Recovers     Failed  Per month
+    1  10        8               misses 2/3     never  2,157,362     $5,339
+    2  10        10              misses 2/3     never    182,081     $5,815
+    3  10        12              meets           30 s     45,960     $6,292
+    ...
+   ```
+
+#### Saving a run
+
+1. When asked, enter the number of the run to save, or press Enter to save the
+   best one:
+
+   ```text
+   Save a run to stack.yaml? Enter its number, Enter for #3 (best), or n to skip:
+   Saved run #3 to stack.yaml: stack.targetsPerZone 8 → 12, stack.interval 30 → 10.
+   ```
+
+2. Commit `stack.yaml`. The values in it are the requirements for your
+   Terraform change.
+
+To save without the question, in a script or CI, add `--save best` or a run's
+number. To keep the original file, add `--out` with a new name. For details,
+see 6.5 Testing changes to a stack.
+
+#### Next steps
+
+- To check the stack on every pull request, see 6.8 CI/CD pipelines. Name the
+  version, such as `npx loadbeam@0.12.0 run stack.yaml`, so a new release never
+  changes a result in the middle of a pull request.
+- To look up what a setting means from your terminal, see 6.4 Explaining a
+  setting.
+- To add an HTML report or JSON output, see 6.6 Options and reports.
+
+### 6.2 Creating a stack file
+
+Generate a stack.yaml from what you know about your service.
+
+#### About loadbeam init
+
+`loadbeam init` writes a stack file from a few facts about your service: its
+regions, traffic, load balancer and recovery goal. It sizes the targets so that
+at peak each region serves the customers nearest it, or with one region or
+Route 53 failover the main region serves them all, with its targets at most 70%
+busy. Every other setting takes the simulator's default, with a comment that
+says what it is and the values it takes. You can change any value later, by
+editing the file or with `--set`.
+
+`init` never replaces an existing file unless you add `--force`.
+
+#### Creating a stack file in a terminal
+
+1. Run:
+
+   ```sh
+   npx loadbeam init
+   ```
+
+2. Answer each question. Press Enter to keep the default shown in brackets. An
+   answer it can't use is explained, and the question asked again.
+
+   ```text
+   Regions, the main one first [us-east-1]: us-east-1, us-west-2
+   Zones in each region [2]:
+   Requests a second on a normal day [1000]: 2400
+   Customers: worldwide, or places with shares [worldwide]: us 60, germany 25, japan 15
+     us is 3 places in a stack file. Split by population: us-east 22.8, us-central 22.8, us-west 14.4.
+   Load balancer: ALB or NLB [ALB]:
+   Entry point: failover, latency or accelerator [failover]: accelerator
+   Recover within, in seconds [60]: 45
+   Availability: 0.99, 0.999, 0.9995 or 0.9999 [0.999]:
+   ```
+
+3. Read the summary. It lists the values you still need to measure.
+
+   ```text
+   Wrote stack.yaml: 2 regions, 2,400 requests a second, recover within 45 s at 99.9%.
+   It has 8 targets in each zone, so at peak each region serves the customers nearest it with its targets at most 70% busy.
+   2 values are assumed. Measure them before you rely on a result:
+     load.peak       the busiest hour's traffic against a normal hour's
+     stack.capacity  requests a second one target handles
+   Next: npx loadbeam run stack.yaml
+   ```
+
+#### Creating a stack file in CI or from an agent
+
+When it isn't run in a terminal, or `CI` is set, `init` asks nothing. Pass
+values as options, and the rest take their defaults:
 
 ```sh
-npx loadbeam stack.yaml
+npx loadbeam init \
+  --regions us-east-1,us-west-2 \
+  --traffic 2400 \
+  --entry accelerator \
+  --recovery 45
 ```
+
+| Option | Sets | Default |
+|---|---|---|
+| `--regions <list>` | Regions, the main one first | `us-east-1` |
+| `--zones <n>` | Zones in each region | `2` |
+| `--traffic <n>` | Requests a second on a normal day | `1000` |
+| `--customers <list>` | `worldwide`, or shares by place, such as `us=60,germany=40` | `worldwide` |
+| `--balancer <type>` | `ALB` or `NLB` | `ALB` |
+| `--entry <type>` | `alias` or `accelerator` with one region; `failover`, `latency` or `accelerator` with two; `latency` or `accelerator` with more | The first listed |
+| `--recovery <s>` | Recover within this many seconds | `60` |
+| `--availability <n>` | `0.99`, `0.999`, `0.9995` or `0.9999` | `0.999` |
+| `--failures <list>` | The failures to test. Add `region` to test losing one | `target,zone,surge` |
+| `--out <file>` | Where to write the file. `-` prints it | `stack.yaml` |
+| `--force` | Replace a file that already exists | Off |
+
+#### Choosing where customers are
+
+Where customers are decides which region serves them and how far their requests
+travel. **Worldwide**, the default, spreads customers across 59 places by their
+number of internet users. Use it when your customers are everywhere or you don't
+know yet.
+
+**Your own split** names places and a share for each. Take the shares from your
+analytics, such as requests by country in your CDN or load balancer logs:
+
+```sh
+npx loadbeam init --customers us=60,germany=25,japan=15
+```
+
+- **Places** are the names in the first column of Customer places (section 6.3).
+  The United States, Canada, Australia and India are split into parts, because
+  their customers reach different regions. Give the country, such as `us`, to
+  split it by population, or name the parts yourself.
+- **Shares** are proportions, so they don't need to add up to 100: `us=3,germany=1`
+  is the same as `us=75,germany=25`. Leave out every share to split evenly.
+- **Names** ignore case, spaces and hyphens, so `United Kingdom` works. A name
+  that isn't a place is refused, with the nearest match.
+
+To list every place in your terminal, run `npx loadbeam explain load.shares`.
+China and Russia aren't included, for the reasons in Customer places. For a
+country that isn't listed, choose the nearest one that is.
+
+#### Measuring the values that matter
+
+A result is only as good as the numbers in the file. The ones that matter most
+describe your service, so `init` can't know them. It lists the ones you didn't
+give under `assumed`:
+
+```yaml
+# Values nobody has measured yet. Until this list is empty, every run warns
+# that its results may not match your service. Delete each one once you
+# have measured it. loadbeam explain <setting> says how.
+assumed:
+  - load.peak
+  - stack.capacity
+```
+
+Until the list is empty, every run starts with a warning, in your terminal and
+in CI:
 
 ```text
-Goal: recover within 60 s, and keep 99.9% availability.
-
-1 target crashes
-   +0.0s  1 target crashes begins
-  +33.0s  1 target removed in us-east-1  UnhealthyThresholdCount 2
-  The stack recovers in 56 s, 4 s inside the goal. 4,324 failed requests: connection refused. Meets the goal.
-
-Meets the goal in the one failure tested.
+Warning: 2 values in stack.yaml are assumed, not measured:
+  load.peak, stack.capacity
+Results may not match your service. See loadbeam explain load.peak.
 ```
 
-Each event names the setting behind it, so you know what to change. Edit a value
-in the file, run it again, and compare.
+Replace them with measured values:
 
-### 6.2 Stack file
+| Setting | Where to find it |
+|---|---|
+| `load.traffic` | In CloudWatch, the load balancer's `RequestCount` on a normal weekday, divided by the seconds in the period |
+| `load.peak` | The busiest hour's traffic divided by a normal hour's |
+| `stack.capacity` | A load test on one target: the requests a second it serves before its response time climbs |
+| `stack.boot` | The Auto Scaling group's activity history: from launch until the target passes its first health check |
+
+> [!NOTE]
+> The warning never changes the exit code, so it doesn't block a pull request.
+> To stop it, measure each value, put it in the file, and delete it from
+> `assumed`.
+
+### 6.3 Stack file
 
 `stack.yaml` holds one stack, the stack to build, with the load, the goal and
 the failures to test. Every setting has a comment saying what it is and what it
@@ -802,14 +1040,346 @@ counts:
 | Field | Holds |
 |---|---|
 | `apiVersion` | The shape of the file, `loadbeam/v1` |
-| `engine` | The engine the results were checked on. See 6.7 Upgrades |
+| `engine` | The engine the results were checked on. See 6.10 Upgrades |
 | `stack` | Regions and zones, targets, auto scaling, the load balancer, health checks, DNS and the entry point. Each setting names its AWS setting in brackets |
-| `load` | Requests a second on a normal day, where they come from (`worldwide`, or `own` with `shares` by country), the peak as a multiple (1 to 20) and the response size |
+| `load` | Requests a second on a normal day, where they come from (`worldwide`, or `own` with `shares` by place from Customer places below), the peak as a multiple (1 to 20) and the response size |
 | `goal` | `recovery` in seconds (1 to 270), and `availability`: 0.99, 0.999, 0.9995 or 0.9999 |
 | `failures` | Any of `target`, `slow`, `zone`, `region`, `surge` and `certificate`, in that order |
 | `counts` | How many targets, zones or regions `target`, `slow`, `zone` and `region` break |
+| `assumed` | Optional. Settings nobody has measured yet, such as `stack.capacity`. While any are listed, every run warns (section 6.2) |
 
-### 6.3 Options and reports
+To look up any setting from your terminal, run `loadbeam explain` with its path
+(section 6.4).
+
+#### Customer places
+
+These are the places customers can be in a stack file. For your own split, use
+the name in the first column for `country` in `load.shares`, or with
+`init --customers`. The United States, Canada, Australia and India are split into
+parts, because their customers reach different AWS regions.
+
+**Worldwide share** is how `split: worldwide` spreads customers, by each place's
+internet users from DataReportal's Digital 2025 reports. Countries split into
+parts divide their users by population. A test checks this table against the
+engine's list.
+
+| In the file | Country or part | Worldwide share |
+|---|---|---|
+| `argentina` | Argentina | 1.2% |
+| `australia-east` | Australia (East) | 0.7% |
+| `australia-west` | Australia (West) | 0.1% |
+| `austria` | Austria | 0.3% |
+| `bangladesh` | Bangladesh | 2.2% |
+| `belgium` | Belgium | 0.3% |
+| `brazil` | Brazil | 5.3% |
+| `canada-east` | Canada (East) | 0.7% |
+| `canada-west` | Canada (West) | 0.4% |
+| `chile` | Chile | 0.5% |
+| `colombia` | Colombia | 1.2% |
+| `czechia` | Czechia | 0.3% |
+| `denmark` | Denmark | 0.2% |
+| `egypt` | Egypt | 2.8% |
+| `fiji` | Fiji | under 0.1% |
+| `finland` | Finland | 0.2% |
+| `france` | France | 1.8% |
+| `germany` | Germany | 2.3% |
+| `greece` | Greece | 0.3% |
+| `hong-kong` | Hong Kong | 0.2% |
+| `hungary` | Hungary | 0.3% |
+| `india-north` | India (North) | 18.7% |
+| `india-south` | India (South) | 4.7% |
+| `indonesia` | Indonesia | 6.1% |
+| `ireland` | Ireland | 0.2% |
+| `israel` | Israel | 0.2% |
+| `italy` | Italy | 1.5% |
+| `japan` | Japan | 3.2% |
+| `kenya` | Kenya | 0.8% |
+| `malaysia` | Malaysia | 1.0% |
+| `mexico` | Mexico | 3.2% |
+| `morocco` | Morocco | 1.0% |
+| `netherlands` | Netherlands | 0.5% |
+| `new-zealand` | New Zealand | 0.1% |
+| `nigeria` | Nigeria | 3.1% |
+| `norway` | Norway | 0.2% |
+| `pakistan` | Pakistan | 3.4% |
+| `peru` | Peru | 0.8% |
+| `philippines` | Philippines | 2.8% |
+| `poland` | Poland | 1.0% |
+| `portugal` | Portugal | 0.3% |
+| `romania` | Romania | 0.5% |
+| `saudi-arabia` | Saudi Arabia | 1.0% |
+| `singapore` | Singapore | 0.2% |
+| `south-africa` | South Africa | 1.5% |
+| `south-korea` | South Korea | 1.5% |
+| `spain` | Spain | 1.3% |
+| `sweden` | Sweden | 0.3% |
+| `switzerland` | Switzerland | 0.3% |
+| `taiwan` | Taiwan | 0.6% |
+| `thailand` | Thailand | 1.9% |
+| `turkiye` | Türkiye | 2.2% |
+| `ukraine` | Ukraine | 0.9% |
+| `united-arab-emirates` | United Arab Emirates | 0.3% |
+| `united-kingdom` | United Kingdom | 2.0% |
+| `us-central` | United States (Central) | 3.5% |
+| `us-east` | United States (East) | 3.5% |
+| `us-west` | United States (West) | 2.2% |
+| `vietnam` | Vietnam | 2.3% |
+
+China and Russia aren't included. Latency through China's firewall doesn't
+follow distance, and sanctions keep most services out of Russia. For a country
+that isn't listed, use the nearest one that is.
+
+### 6.4 Explaining a setting
+
+Look up what a setting means, its AWS name and the values it takes, from your
+terminal.
+
+#### About loadbeam explain
+
+`loadbeam explain` describes a setting in the stack file, as `kubectl explain`
+does for Kubernetes. It takes the same paths as `--set` and `--vary`, and reads
+from the same rules that check your file, so what it says always matches what
+`loadbeam` accepts.
+
+#### Explaining one setting
+
+Give the path of the setting:
+
+```sh
+npx loadbeam explain stack.interval
+```
+
+```text
+stack.interval: Check interval
+  Time between health checks of a target. Shorter finds failures sooner, and
+  makes a slow target easier to mistake for a dead one.
+
+  AWS name   HealthCheckIntervalSeconds
+  Terraform  aws_lb_target_group, health_check.interval
+  Values     5 to 60, in seconds
+  Default    30
+
+  Related: stack.unhealthy, stack.timeout
+```
+
+#### Listing the settings in a section
+
+Give a section, such as `stack`, `load` or `goal`, to list its settings. Run
+`loadbeam explain` with nothing after it to list the sections.
+
+```sh
+npx loadbeam explain stack
+```
+
+```text
+stack: The stack to test
+
+  regions           Regions: a list of 1 to 4 regions, each with its id and zones, the main one first
+  entry             Entry point: alias, failover, latency, accelerator
+  balancer          Load balancer: ALB, NLB
+  targetsPerZone    Targets per zone: 1 to 5000
+  ...
+
+Run loadbeam explain stack.<setting> for more.
+```
+
+#### Finding a setting by its AWS name
+
+If you know the AWS name, `explain` finds the setting:
+
+```sh
+npx loadbeam explain HealthCheckIntervalSeconds
+```
+
+```text
+HealthCheckIntervalSeconds is stack.interval in a stack file.
+
+stack.interval: Check interval
+  ...
+```
+
+A name that isn't a setting is refused with exit code `2`, with the nearest
+matches. Add `--json` to get the same information as JSON, for scripts and
+coding agents.
+
+### 6.5 Testing changes to a stack
+
+Try new values without editing the file, then save the ones that meet your goal.
+
+#### About testing changes
+
+`loadbeam run` runs a stack file. Its options change values for that run only,
+so you can try a change before you edit the file or the Terraform behind it.
+
+| Option | Description |
+|---|---|
+| `--set <path>=<value>` | Uses this value instead of the file's, for this run. Repeat it to change more than one value |
+| `--vary <path>=<values>` | Runs once for each value. Repeat it to try every combination, up to 100 runs |
+| `--save [run]` | Saves values that meet the goal to the file. With `--vary`, give a run's number or `best` |
+| `--out <file>` | Saves to another file instead, and keeps the original. `--out -` prints the stack file |
+| `-f <file>` | Names the stack file with a flag, as `kubectl` does |
+
+`loadbeam stack.yaml` still works, and is the same as `loadbeam run stack.yaml`.
+
+#### Naming a setting
+
+Name a setting by its path in the file: the section, a dot, then the key. For
+example, `stack.interval`, `load.traffic` or `goal.recovery`. Lists, such as
+`stack.regions`, `load.shares` and `failures`, are changed in the file. To look
+up a path, run `loadbeam explain` (section 6.4).
+
+If a path doesn't exist, `loadbeam` stops and suggests the nearest ones. It also
+matches AWS names:
+
+```sh
+npx loadbeam run stack.yaml --set healthcheck=10
+```
+
+```text
+--set healthcheck: a stack file has no setting healthcheck. Did you mean stack.healthCheckType (HealthCheckType), stack.interval (HealthCheckIntervalSeconds) or stack.timeout (HealthCheckTimeoutSeconds)?
+```
+
+#### Running with changed values
+
+To try a change, run the stack with `--set` for each value. The first line of
+the output shows what changed:
+
+```sh
+npx loadbeam run stack.yaml \
+  --set stack.interval=10 \
+  --set stack.unhealthy=3
+```
+
+```text
+With stack.interval 10 (30 in the file) and stack.unhealthy 3 (2 in the file).
+Goal: recover within 45 s, and keep 99.9% availability.
+...
+```
+
+A change that the simulator's form makes together with others makes them here
+too, and says so. For example, `--set stack.balancer=NLB` also sets
+`stack.algorithm` to `flow_hash`. A value the stack can't have, such as a
+health check timeout as long as the interval, is refused rather than run as
+something else, and the message names the settings to check. Each setting is
+given once: with `--set`, or with `--vary`.
+
+With `--json`, standard output holds only the JSON, and messages such as these
+go to standard error.
+
+#### Comparing several values
+
+To compare values, use `--vary`. It accepts:
+
+| Syntax | Values tried |
+|---|---|
+| `3..6` | Every whole number from 3 to 6 |
+| `5..30:5` | 5, 10, 15, 20, 25 and 30 |
+| `10,30` | Each value in the list. Also works for choices, such as `ALB,NLB` or `true,false` |
+
+With more than one `--vary`, every combination runs. This example runs
+2 × 4 = 8 times:
+
+```sh
+npx loadbeam run stack.yaml \
+  --vary stack.interval=10,30 \
+  --vary stack.targetsPerZone=8..14:2
+```
+
+```text
+8 runs, each testing 3 failures.
+Best: #3, the cheapest that meets the goal in every failure.
+
+ #  interval  targetsPerZone  Goal        Recovers     Failed  Per month
+ 1  10        8               misses 2/3     never  2,157,362     $5,339
+ 2  10        10              misses 2/3     never    182,081     $5,815
+ 3  10        12              meets           30 s     45,960     $6,292
+ 4  10        14              meets           30 s     45,893     $6,768
+ 5  30        8               misses 3/3     never  1,252,872     $5,339
+ 6  30        10              misses 3/3     never    214,838     $5,815
+ 7  30        12              misses 1/3      59 s     78,407     $6,292
+ 8  30        14              misses 1/3      64 s     80,727     $6,768
+```
+
+In the table:
+
+- **Recovers** is the slowest recovery across all the failures: `never` when the
+  stack doesn't recover from one, and `—` when no request fails.
+- **Best** is the cheapest run that meets the goal in every failure. If two cost
+  the same, the faster one wins. If none meets the goal, the output says so and
+  names the closest.
+- Under the table, runs that also change another setting to keep the stack
+  consistent say which, such as `#2: stack.algorithm flow_hash`.
+
+`loadbeam` exits with 0 when at least one run meets the goal, and 1 when none
+does. With `--json`, it prints every run with its values and results. Every
+combination is checked before anything runs: more than 100 is refused with the
+number it would have been, and so is a `--save` run number that doesn't exist. `--report` and `--summary` describe one run, so they don't work with
+`--vary`.
+
+#### Saving a run
+
+After a `--vary` in a terminal, `loadbeam` asks which run to save. Enter a run's
+number, or press Enter for the best one. Nothing runs again: the run you choose
+is saved as it was tested.
+
+```text
+Save a run to stack.yaml? Enter its number, Enter for #3 (best), or n to skip: 4
+Saved run #4 to stack.yaml: stack.targetsPerZone 8 → 14, stack.interval 30 → 10.
+```
+
+In a script, in CI or from an agent, nothing is asked. Choose the run with
+`--save`:
+
+```sh
+npx loadbeam run stack.yaml \
+  --vary stack.interval=10,30 \
+  --vary stack.targetsPerZone=8..14:2 \
+  --save best
+```
+
+To save a single run, use `--set` with `--save` on its own:
+
+```sh
+npx loadbeam run stack.yaml \
+  --set stack.interval=10 \
+  --set stack.targetsPerZone=12 \
+  --save
+```
+
+`--save` changes only the values that differ and keeps every comment. It also
+sets `engine` to the version that checked them. A run that misses the goal is
+never saved: `loadbeam` says so and exits with 1, so a committed file always
+meets its goal.
+
+```text
+Run #7 misses the goal in 1 of 3 failures.
+Not saved: stack.yaml keeps its values. Change them, or run without --save.
+```
+
+#### Saving to another file
+
+To keep `stack.yaml` as it is, save to a new file with `--out`:
+
+```sh
+npx loadbeam run stack.yaml \
+  --vary stack.interval=10,30 \
+  --save best --out custom-stack.yaml
+```
+
+To redirect the stack file yourself, use `--out -`. The stack file goes to
+standard output, and the table and messages go to standard error, so only the
+file lands in `custom-stack.yaml`:
+
+```sh
+npx loadbeam run stack.yaml --vary stack.interval=10,30 \
+  --save best --out - > custom-stack.yaml
+```
+
+> [!NOTE]
+> Without `--out -`, `> custom-stack.yaml` would capture the table and the
+> results, not a stack file.
+
+### 6.6 Options and reports
 
 By default `loadbeam` prints the events log and a verdict. Options add an HTML
 report, JSON for scripts and agents, or a Markdown summary.
@@ -845,7 +1415,7 @@ outside. It differs from the website's in what one stack calls for:
 npx loadbeam stack.yaml --json | jq -r '.failures[] | select(.met | not) | .name'
 ```
 
-### 6.4 Exit codes
+### 6.7 Exit codes
 
 The exit code says whether the stack met the goal, so CI can block a pull
 request on it without reading the output.
@@ -860,7 +1430,12 @@ Only a missed goal exits with `1`, so a pipeline can tell a weak stack from a
 broken file. A missed goal still writes the report. A report that cannot be
 written, or that would replace the stack file, exits with `2`.
 
-### 6.5 CI/CD pipelines
+With `--vary`, `0` means at least one run meets the goal and `1` that none does.
+`--save` of values that miss the goal saves nothing and exits with `1`.
+`explain` and `init` exit with `0`, or `2` when what they were given can't be
+used.
+
+### 6.8 CI/CD pipelines
 
 Add one step to the pipeline you already have. It reads `stack.yaml` from the
 repository, fails the job when the stack misses the goal (exit code `1`), and
@@ -889,7 +1464,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: Loadbeam/sim.LoadBeam@v0.8.0
+      - uses: Loadbeam/sim.LoadBeam@v0.12.0
         with:
           stack: stack.yaml
           report: true
@@ -900,7 +1475,7 @@ jobs:
 | `stack` | Yes | The path to the stack file |
 | `report` | No | `true` uploads the HTML report as an artifact, even when the goal is missed |
 | `report-name` | No | The artifact's name, `loadbeam-report` by default. Each run of the action in a workflow run needs its own, such as one per matrix job |
-| `version` | When pinned to a commit | The `loadbeam` release to run, such as `0.8.0` |
+| `version` | When pinned to a commit | The `loadbeam` release to run, such as `0.12.0` |
 
 Pinned to a release, the action runs the `loadbeam` published with it, so the
 engine cannot change under a pinned workflow. Pinned to a commit, it needs
@@ -923,7 +1498,7 @@ updates:
 loadbeam:
   image: node:24
   script:
-    - npx --yes loadbeam@0.8.0 stack.yaml --report report.html
+    - npx --yes loadbeam@0.12.0 stack.yaml --report report.html
   artifacts:
     when: always
     paths:
@@ -943,7 +1518,7 @@ pipeline {
   stages {
     stage('Loadbeam') {
       steps {
-        sh 'npx --yes loadbeam@0.8.0 stack.yaml --report report.html'
+        sh 'npx --yes loadbeam@0.12.0 stack.yaml --report report.html'
       }
       post {
         always {
@@ -962,29 +1537,33 @@ exit code `1` or `2`, like any other check, and `--summary` or `--report` write
 results for the build to keep.
 
 ```sh
-npx --yes loadbeam@0.8.0 stack.yaml --report report.html
+npx --yes loadbeam@0.12.0 stack.yaml --report report.html
 ```
 
-### 6.6 Coding agents
+### 6.9 Coding agents
 
 Agents that can run commands, such as Claude Code or GitHub Copilot's agent,
 use the command line as it is. A server for agents without a shell is planned
 (section 12).
 
-An agent tunes a stack the way an engineer does: change a setting, run the file,
-read the result. `--json` gives it every number and the setting behind
-each event, and exit code `2` comes with a message that names the field and the
-values it takes. Results are deterministic, so a change in the output always
-comes from a change in the file. To set one up, add this to its instructions:
+An agent tunes a stack the way an engineer does: read what a setting means,
+try values, compare the results and keep the best. `--json` gives it every
+number and the setting behind each event, and exit code `2` comes with a
+message that names the setting and the values it takes. Results are
+deterministic, so a change in the output always comes from a change in the
+values. Nothing asks a question unless both ends are a terminal. To set one up,
+add this to its instructions:
 
 ```markdown
-To check the stack, run `npx loadbeam stack.yaml --json`.
+To check the stack, run `npx loadbeam run stack.yaml --json`.
 It passes when `passed` is true. For each failure with `met: false`, read
-`events[].setting` to find the setting behind the problem, change it in
-stack.yaml within the range its comment gives, and run it again.
+`events[].setting` to find the setting behind the problem, and
+`npx loadbeam explain <setting> --json` for the values it takes. Compare
+values with `--vary <setting>=<values> --json`, and keep the best run with
+`--save best`. It saves only values that meet the goal.
 ```
 
-### 6.7 Upgrades
+### 6.10 Upgrades
 
 Files live in people's repositories, so an upgrade must never make them export
 again and lose their history. Like Kubernetes manifests, a file names its shape,
@@ -995,7 +1574,10 @@ results were checked on:
   differ and to set `engine` to the new number once they look right, a one-line
   change. When an engine changes results, the warning also says what changed.
 - **A new setting** is optional in files: a file without it runs with the
-  default, and a warning names the setting and the value to add.
+  default, and a warning names the setting and the value to add. A file that
+  has it needs a `loadbeam` that knows it, so pin a version at least as new as
+  the one that wrote the file. For example, `assumed`, which `init` writes,
+  needs 0.12.0 or later.
 - **A renamed or removed setting** gets a new `apiVersion`. The older one keeps
   running, with a warning that names the new field and the release that will
   stop reading the old one, at least three minor releases and six months later.
@@ -1009,7 +1591,7 @@ results were checked on:
 The engine changelog, defaults for new settings, warnings in `--json` and
 `migrate` are built with the first change that needs them.
 
-### 6.8 When a file is refused
+### 6.11 When a file is refused
 
 The file is read as YAML 1.2, so words such as `off` stay words, and checked as
 strictly as a share link, because a typo that is quietly ignored would test a
@@ -1187,9 +1769,9 @@ outage, until one failure runs through the whole stack. Stage 1 is open to try,
 and stage 2 is next. Each stage keeps the rules in section 3: every behaviour has a
 source, or it is labelled approximated. Contents may change; the order should not.
 
-Stages are not release numbers. Every merge to `main` makes a release (section 9),
-so a stage spans many releases, and the version shown in the simulator counts
-releases, not stages.
+Stages are not release numbers. Each merge that changes the engine, the
+simulator or the command line makes a release (section 9), so a stage spans many
+releases, and the version shown in the simulator counts releases, not stages.
 
 | Stage | Status | Adds | New to the engine |
 |---|---|---|---|

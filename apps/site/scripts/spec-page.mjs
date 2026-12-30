@@ -41,8 +41,8 @@ const diagram = (file, alt) => {
 
 /**
  * Anchors that have moved: the command line became section 6, which moved the
- * sections after it down one, and its CI pages merged. Old links still find
- * their pages.
+ * sections after it down one, its CI pages merged, and new pages moved the
+ * later ones down. Old links still find their pages.
  */
 export const MOVED = new Map([
   ["5-5-command-line", "6-command-line"],
@@ -53,11 +53,21 @@ export const MOVED = new Map([
   ["10-decisions", "11-decisions"],
   ["11-roadmap", "12-roadmap"],
   // Then GitHub Actions and Other CI became one page, CI/CD pipelines.
-  ["6-5-github-actions", "6-5-ci-cd-pipelines"],
-  ["6-6-other-ci", "6-5-ci-cd-pipelines"],
-  ["6-7-coding-agents", "6-6-coding-agents"],
-  ["6-8-upgrades", "6-7-upgrades"],
-  ["6-9-when-a-file-is-refused", "6-8-when-a-file-is-refused"],
+  ["6-5-github-actions", "6-8-ci-cd-pipelines"],
+  ["6-6-other-ci", "6-8-ci-cd-pipelines"],
+  ["6-7-coding-agents", "6-9-coding-agents"],
+  ["6-8-upgrades", "6-10-upgrades"],
+  ["6-9-when-a-file-is-refused", "6-11-when-a-file-is-refused"],
+  // Then Creating a stack file, Explaining a setting and Testing changes to a
+  // stack came in, and the pages after them moved down.
+  ["6-1-quick-start", "6-1-quickstart-for-the-command-line"],
+  ["6-2-stack-file", "6-3-stack-file"],
+  ["6-3-options-and-reports", "6-6-options-and-reports"],
+  ["6-4-exit-codes", "6-7-exit-codes"],
+  ["6-5-ci-cd-pipelines", "6-8-ci-cd-pipelines"],
+  ["6-6-coding-agents", "6-9-coding-agents"],
+  ["6-7-upgrades", "6-10-upgrades"],
+  ["6-8-when-a-file-is-refused", "6-11-when-a-file-is-refused"],
 ]);
 
 /**
@@ -157,6 +167,14 @@ function renderBody(page, before) {
         const language = lang?.match(/^[a-z]+$/)?.[0];
         const name = language ? ` class="language-${language}"` : "";
         return `<pre><code${name}>${highlight(text, language)}</code></pre>\n`;
+      },
+      // GitHub shows "> [!NOTE]" as a note, so the docs do too.
+      blockquote({ tokens }) {
+        const html = this.parser.parse(tokens);
+        const note = /^<p>\[!NOTE\]\s*/i;
+        return note.test(html)
+          ? `<aside class="note"><p class="note-title">Note</p><p>${html.replace(note, "")}</aside>\n`
+          : `<blockquote>${html}</blockquote>\n`;
       },
       heading({ tokens, depth, text }) {
         const html = this.parser.parseInline(tokens);
