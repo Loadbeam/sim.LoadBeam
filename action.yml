@@ -9,6 +9,18 @@ inputs:
   stack:
     description: The stack.yaml to run, exported from sim.loadbeam.io.
     required: true
+  plan:
+    description: >-
+      A Terraform plan, from terraform show -json. The step first checks the
+      stack file against it, and fails with exit code 3 when they differ.
+    required: false
+    default: ""
+  state:
+    description: >-
+      The Terraform state after apply, from terraform show -json, checked the
+      same way. Give plan or state, not both.
+    required: false
+    default: ""
   report:
     description: >-
       true uploads the HTML report as an artifact, even when the stack misses
@@ -43,6 +55,8 @@ runs:
         STACK: ${{ inputs.stack }}
         VERSION: ${{ inputs.version }}
         REPORT: ${{ inputs.report }}
+        PLAN: ${{ inputs.plan }}
+        STATE: ${{ inputs.state }}
         REF: ${{ github.action_ref }}
       run: |
         version="${VERSION:-${REF#v}}"
@@ -51,6 +65,8 @@ runs:
           exit 2
         fi
         options=(--summary "$GITHUB_STEP_SUMMARY")
+        if [[ -n "$PLAN" ]]; then options+=(--plan "$PLAN"); fi
+        if [[ -n "$STATE" ]]; then options+=(--state "$STATE"); fi
         case "$REPORT" in
           true)
             # A file of its own, so an earlier step's report is never uploaded.

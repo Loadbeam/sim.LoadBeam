@@ -59,6 +59,7 @@ Meets the goal in both failures tested.
 - [Run it](#run-it)
 - [Override a setting](#override-a-setting)
 - [Compare settings](#compare-settings)
+- [Check the Terraform plan](#check-the-terraform-plan)
 - [Exit codes](#exit-codes)
 - [JSON output](#json-output)
 - [GitHub Actions](#github-actions)
@@ -105,8 +106,10 @@ stack.interval: Check interval
 ```
 
 Name a section, such as `stack`, to list its settings, or an AWS name, such as
-`HealthCheckIntervalSeconds`, to find the setting. `--json` gives the same as
-JSON. `loadbeam help` lists the commands, and `--help` after any command gives
+`HealthCheckIntervalSeconds`, to find the setting. A run's events name a cause
+after each one, such as `nodeFailover 30`, and `explain` knows those too,
+including what AWS does by itself and you can't change. `--json` gives the
+same as JSON. `loadbeam help` lists the commands, and `--help` after any command gives
 its options.
 
 ## Get a stack file
@@ -277,6 +280,42 @@ or CI, add `--save best` or a run's number. A run that misses the goal is never
 saved, so the file you commit always meets its goal. With `--vary`, the exit
 code is `0` when at least one run meets the goal.
 
+## Check the Terraform plan
+
+A run tests the stack in `stack.yaml`, so it's only as good as the file. Give
+`run` the Terraform plan, and it first checks that every setting Terraform also
+holds, such as the health check interval or the number of targets, has the
+same value in both. A difference exits with `3` without running anything:
+
+```sh
+terraform plan -out tfplan
+terraform show -json tfplan > plan.json
+npx loadbeam run --plan plan.json
+```
+
+```text
+stack.yaml does not match the Terraform plan:
+  stack.interval         30 in stack.yaml, 10 in the plan
+                         aws_lb_target_group.web, health_check.interval
+Change stack.yaml or the Terraform so that they agree.
+```
+
+Tag the stack's load balancer in each region, and its accelerator if it has
+one, with `loadbeam = "stack"` in the resource's own `tags`. `loadbeam` finds
+the rest through the plan's references. It reads the file only: no AWS calls
+and no credentials. It needs version 6 or later of the AWS provider.
+
+A value the plan only knows after apply, such as one from a resource the same
+apply creates, is listed and never fails the check. After `terraform apply`,
+check those with `--state`:
+
+```sh
+terraform show -json > state.json
+npx loadbeam run --state state.json
+```
+
+Full details: [Checking the Terraform plan](https://loadbeam.io/docs/command-line/checking-the-terraform-plan/).
+
 ## Exit codes
 
 | Code | Meaning |
@@ -284,9 +323,10 @@ code is `0` when at least one run meets the goal.
 | `0` | The stack meets the goal in every failure tested |
 | `1` | It misses the goal in at least one |
 | `2` | The file or the command can't be used, or the run stopped |
+| `3` | The file doesn't match the Terraform plan or state given with `--plan` or `--state`, so nothing was run |
 
 Only a missed goal exits with `1`, so a pipeline can tell a weak stack from a
-broken file.
+broken file, and only a difference from the Terraform exits with `3`.
 
 ## JSON output
 
@@ -372,6 +412,8 @@ jobs:
 |---|---|---|
 | `stack` | Yes | The path to the stack file |
 | `report` | No | `true` uploads the HTML report as the run's `loadbeam-report` artifact, even when the goal is missed |
+| `plan` | No | A Terraform plan from `terraform show -json`. The step first checks the stack file against it, and fails with exit code `3` on a difference |
+| `state` | No | The same, for the state after `terraform apply`. Give `plan` or `state`, not both |
 | `report-name` | No | The artifact's name, `loadbeam-report` by default. Each run of the action in a workflow run needs its own, such as one per matrix job |
 | `version` | Only when pinned to a commit | The `loadbeam` version to run, such as `0.13.0` |
 
@@ -432,7 +474,7 @@ pipeline {
 npx --yes loadbeam@0.13.0 run
 ```
 
-The job fails on exit code `1` or `2`, like any other check.
+The job fails on exit code `1`, `2` or `3`, like any other check.
 
 ## Coding agents
 

@@ -218,7 +218,7 @@ jobs:
         <div class="cli-two">
           <div>
             <h2 id="strict-title">One file, checked strictly.</h2>
-            <p class="cli-drift-title"><b>Drift gate</b> <span class="cli-soon">Planned</span></p>
+            <p class="cli-drift-title"><b>Drift gate</b></p>
             <p class="cli-drift-text">
               Give it the Terraform plan, and a <code>stack.yaml</code> that no longer matches what you are about to deploy
               fails the pipeline, so what you simulate is always what you ship.
@@ -226,9 +226,11 @@ jobs:
             <pre class="cli-error"><span class="cli-prompt">$ terraform show -json tfplan &gt; plan.json</span>
 <span class="cli-prompt">$ npx loadbeam run --plan plan.json</span>
 stack.yaml does not match the Terraform plan:
-  stack.interval is 30, but aws_lb_target_group.api health_check.interval is 10.
-  stack.unhealthy is 2, but aws_lb_target_group.api health_check.unhealthy_threshold is 3.
-Update stack.yaml, or the plan, so the run tests what you deploy.
+  stack.interval    30 in stack.yaml, 10 in the plan
+                    aws_lb_target_group.api, health_check.interval
+  stack.unhealthy   2 in stack.yaml, 3 in the plan
+                    aws_lb_target_group.api, health_check.unhealthy_threshold
+Change stack.yaml or the Terraform so that they agree.
 <span class="cli-prompt">exit 3</span></pre>
             <ul class="cli-list">
               <li><b>Upgrades keep your history</b><span>A new engine warns and runs. Change <code>engine:</code> when the results look right, a one-line diff.</span></li>

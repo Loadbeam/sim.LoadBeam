@@ -19,6 +19,8 @@ import {
   buildUsage,
 } from "@loadbeam/engine/scenarios/setup.ts";
 import type { StackFile } from "@loadbeam/engine/scenarios/share.ts";
+import { ALB_DEFAULTS } from "@loadbeam/engine/vendors/aws-alb.ts";
+import { NLB_DEFAULTS } from "@loadbeam/engine/vendors/aws-nlb.ts";
 import { AWS_PRICES } from "@loadbeam/engine/vendors/aws-prices.ts";
 
 /** One failure, run on the file's stack, and what it means against the goal. */
@@ -174,6 +176,18 @@ export function toLines(
         : "";
     const line = `${finding("The stack", result, verdict, goal)}${lost} ${verdict.met ? "Meets the goal." : "Misses the goal."}`;
     out.push({ text: `  ${verdict.met ? line : paint.bad(line)}` });
+    const floor = dnsFloor(file);
+    if (
+      !verdict.met &&
+      floor > goal &&
+      log.some(({ because }) => because.startsWith("nodeFailover"))
+    ) {
+      out.push({
+        text: paint.quiet(
+          `  Through DNS, no setting recovers from a lost zone in under about ${floor} s: see loadbeam explain nodeFailover. Global Accelerator doesn't wait for DNS. Try --set stack.entry=accelerator.`,
+        ),
+      });
+    }
   }
   const missed = tested.filter(({ verdict }) => !verdict.met);
   out.push(
@@ -188,6 +202,17 @@ export function toLines(
     },
   );
   return out;
+}
+
+/**
+ * The least time a lost zone takes when clients find the stack through DNS: its
+ * node's address leaves DNS, then clients' copies of it expire.
+ */
+function dnsFloor(file: StackFile): number {
+  if (file.stack.entry === "accelerator") return 0;
+  const { nodeFailover, dnsTtl } =
+    file.stack.balancer === "NLB" ? NLB_DEFAULTS : ALB_DEFAULTS;
+  return nodeFailover + dnsTtl;
 }
 
 /** The results all at once, for a file, a pipe or a test. */

@@ -281,6 +281,11 @@ export function exportStack(input: ExportInput): Exported {
           ? `  subnets            = concat(var.${name}.subnet_ids, [var.${name}.alb_subnet_id])`
           : `  subnets            = var.${name}.subnet_ids`,
       );
+      line();
+      line(`  ${comment("loadbeam run --plan finds the stack by this tag.")}`);
+      line("  tags = {");
+      line('    loadbeam = "stack"');
+      line("  }");
     });
 
     block(`resource "aws_lb_target_group" ${hclString(name)}`, () => {
@@ -464,6 +469,11 @@ export function exportStack(input: ExportInput): Exported {
       line('  name            = "loadbeam-proposed"');
       line('  ip_address_type = "IPV4"');
       line("  enabled         = true");
+      line();
+      line(`  ${comment("loadbeam run --plan finds the stack by this tag.")}`);
+      line("  tags = {");
+      line('    loadbeam = "stack"');
+      line("  }");
     });
     block('resource "aws_globalaccelerator_listener" "https"', () => {
       line(`  provider        = ${ga}`);
