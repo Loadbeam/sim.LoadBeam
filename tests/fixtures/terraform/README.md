@@ -30,3 +30,8 @@ until one can be applied against an emulator. They are made from the plans:
 ```sh
 node tests/fixtures/terraform/state-from-plan.mjs failover/plan.json > failover/state.json
 ```
+
+`scripts/terraform-pipeline.sh` runs every fixture as a user's pipeline would:
+Terraform plans it, then `loadbeam run --plan` checks it. CI runs it with real
+Terraform on every change to the command line or the export. Run it locally
+after `pnpm build:cli`, with `TERRAFORM=tofu` to use OpenTofu.
