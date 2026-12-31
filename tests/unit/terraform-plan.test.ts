@@ -63,10 +63,11 @@ test.each(["failover", "accelerator", "latency", "alias", "nlb", "module"])(
     );
     expect(result.differences).toEqual([]);
     expect(result.pending).toEqual([]);
-    // An exported certificate ARN is a variable, which can't say who issued it.
+    // An exported stack takes its certificate ARN and subnet IDs as variables,
+    // which say neither who issued it nor what zone each subnet is in.
     for (const { setting } of result.missing) {
       expect(setting).toMatch(
-        /^stack\.certificate(?: \(us-(?:east-1|west-2)\))?$/,
+        /^stack\.(?:certificate|regions)(?: \(us-(?:east-1|west-2)\))?$/,
       );
     }
     expect(result.compared).toBeGreaterThan(15);
@@ -89,7 +90,7 @@ test("a changed plan names each difference, where it is and where it comes from"
       file: 4,
       found: 7,
       where: "aws_autoscaling_group.us_east_1",
-      attribute: "min_size 21 over 3 zones",
+      attribute: "min_size 21 over 3 zones, as in the file",
       from: undefined,
     },
     {
@@ -180,7 +181,7 @@ test("a matching plan runs the stack, after saying so", async () => {
   );
   expect(code).toBeLessThan(2);
   expect(out).toMatch(
-    /^stack\.yaml matches the Terraform plan: 41 settings compared\.\nNot compared:\n/,
+    /^stack\.yaml matches the Terraform plan: 39 settings compared\.\nNot compared:\n/,
   );
   const summary = disk.get("summary.md") ?? "";
   expect(summary.match(/### Loadbeam/g)).toHaveLength(1);
@@ -319,7 +320,7 @@ test("a block the Terraform leaves out is compared with AWS's default", () => {
   });
   const result = against(plan);
   expect(result.differences).toEqual([]);
-  expect(result.compared).toBe(41);
+  expect(result.compared).toBe(39);
 });
 
 test("subnets known only after apply leave the zones and per-zone counts pending", () => {
@@ -463,4 +464,72 @@ test.each([
   });
   expect(code).toBe(UNUSABLE);
   expect(err).toContain(message);
+});
+
+/** The failover plan with us-east-1's group in six subnets, two in each zone. */
+function twoSubnetsAZone(as: "resources" | "data") {
+  return changed((plan) => {
+    const zones = ["a", "a", "b", "b", "c", "c"];
+    const subnets = zones.map((zone, index) => ({
+      address:
+        as === "data"
+          ? `data.aws_subnet.app[${index}]`
+          : `aws_subnet.app[${index}]`,
+      mode: as === "data" ? "data" : "managed",
+      type: "aws_subnet",
+      name: "app",
+      index,
+      values: { availability_zone: `us-east-1${zone}`, region: "us-east-1" },
+    }));
+    if (as === "data") {
+      plan.prior_state = { values: { root_module: { resources: subnets } } };
+    } else plan.planned_values.root_module.resources.push(...subnets);
+    const config = plan.configuration.root_module.resources.find(
+      (each: Json) => each.address === "aws_autoscaling_group.us_east_1",
+    );
+    const name = as === "data" ? "data.aws_subnet.app" : "aws_subnet.app";
+    config.expressions.vpc_zone_identifier = {
+      references: [`${name}[*].id`, name],
+    };
+    const group = resource(plan, "aws_autoscaling_group.us_east_1").values;
+    group.vpc_zone_identifier = zones.map((_, index) => `subnet-${index}`);
+  });
+}
+
+test.each(["resources", "data"] as const)(
+  "two subnets in each zone count as one zone, from the subnets' %s",
+  (as) => {
+    const result = against(twoSubnetsAZone(as));
+    expect(result.differences).toEqual([]);
+    expect(result.missing.map(({ setting }) => setting)).not.toContain(
+      "stack.regions (us-east-1)",
+    );
+    // The file's 4 a zone, from 12 over the subnets' 3 zones, not 6 subnets.
+    const file = stack.replace("targetsPerZone: 4", "targetsPerZone: 2");
+    expect(against(twoSubnetsAZone(as), file).differences).toContainEqual(
+      expect.objectContaining({
+        setting: "stack.targetsPerZone (us-east-1)",
+        found: 4,
+        attribute: "min_size 12 over 3 zones",
+      }),
+    );
+  },
+);
+
+test("subnets from outside the plan leave the zones uncompared, but not the total", () => {
+  const result = checked("failover/plan.json", "failover/stack.yaml");
+  expect(result.missing).toContainEqual({
+    setting: "stack.regions (us-east-1)",
+    why: "aws_autoscaling_group.us_east_1 takes its subnets from outside the plan, which doesn't say what zone each is in",
+  });
+  const file = stack.replace("targetsPerZone: 4", "targetsPerZone: 5");
+  expect(
+    against(fixture("failover/plan.json"), file).differences,
+  ).toContainEqual(
+    expect.objectContaining({
+      setting: "stack.targetsPerZone (us-east-1)",
+      found: 4,
+      attribute: "min_size 12 over 3 zones, as in the file",
+    }),
+  );
 });

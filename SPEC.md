@@ -1646,9 +1646,13 @@ may need a few changes before it gives a useful result:
   within the module that holds the tagged load balancer, not into others. A
   listener or target group that comes from another module is listed as not
   found.
-- **One subnet in each zone.** Zones are counted as the subnets the targets
-  use, or the Auto Scaling group's `availability_zones` when it names those
-  instead. Two subnets in one zone count as two zones.
+- **Let the plan see your subnets, to check zones.** A plan holds subnet IDs,
+  not their zones. `loadbeam` reads each subnet's zone from the subnet itself,
+  when the Terraform creates it (`aws_subnet`) or reads it
+  (`data "aws_subnet"`), or takes the zones the Auto Scaling group names in
+  `availability_zones`. Subnet IDs passed in as variables say nothing about
+  zones, so `stack.regions`' zones are then listed as not compared, and targets
+  per zone are checked as the total over the file's zones.
 - **Use version 6 or later of the AWS provider.** It writes each resource's
   region into the plan, which is how `loadbeam` tells the regions apart.
   Terraform and OpenTofu both work.
@@ -1730,10 +1734,10 @@ setting.
 
 | Setting | In the plan |
 |---|---|
-| `stack.regions` | The region of each tagged load balancer, and the number of zones its targets' subnets cover |
+| `stack.regions` | The region of each tagged load balancer, and the zones its targets' subnets are in, read from the subnets |
 | `stack.balancer` | `aws_lb`: `load_balancer_type` |
 | `stack.entry` | A tagged accelerator, or the routing policy of the Route 53 records that point to the load balancers |
-| `stack.targetsPerZone` | The Auto Scaling group's `min_size`, or the number of instances attached, over the zones |
+| `stack.targetsPerZone` | The Auto Scaling group's `min_size`, or the number of instances attached, over the zones, or over the file's zones when the plan can't say |
 | `stack.scaling`, `stack.maxPerZone` | An Auto Scaling group, and its `max_size` over the zones |
 | `stack.instanceType` | The launch template's or instance's `instance_type` |
 | `stack.cpuTarget` | The scaling policy's `target_value` |

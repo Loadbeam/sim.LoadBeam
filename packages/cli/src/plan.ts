@@ -67,6 +67,8 @@ interface Node {
   /** Its configuration's expressions, for where a value comes from. */
   expressions: Json;
   created: boolean;
+  /** A data source: read, not managed, such as data.aws_subnet.app. */
+  data: boolean;
 }
 
 export interface Terraform {
@@ -241,10 +243,14 @@ export function readTerraform(source: string, file: string): Terraform {
   );
 
   const nodes: Node[] = [];
-  collect(root, (resource) => {
+  const seen = new Set<string>();
+  const visit = (resource: Json) => {
     const address = text(prop(resource, "address"));
     const type = text(prop(resource, "type"));
-    if (!address || !type || prop(resource, "mode") !== "managed") return;
+    const mode = prop(resource, "mode");
+    if (!address || !type || (mode !== "managed" && mode !== "data")) return;
+    if (seen.has(address)) return;
+    seen.add(address);
     const { module, base } = split(address);
     const change = changes.get(address);
     const expressions = configured.get(`${module}|${base}`);
@@ -264,8 +270,14 @@ export function readTerraform(source: string, file: string): Terraform {
       refs,
       expressions,
       created: list(prop(change, "actions")).includes("create"),
+      data: mode === "data",
     });
-  });
+  };
+  collect(root, visit);
+  // Data sources read during plan are in the prior state, not the planned values.
+  if (kind === "plan") {
+    collect(at(json, ["prior_state", "values", "root_module"]), visit);
+  }
   if (kind === "state") linkByValue(nodes);
   return { kind, nodes };
 }
@@ -327,9 +339,13 @@ export function check(terraform: Terraform, file: StackFile): Checked {
   const refersTo = (from: Node, to: Node) =>
     from.refs.has(`${to.module}|${to.base}`);
   const pointingAt = (to: Node, type: string) =>
-    nodes.filter((node) => node.type === type && refersTo(node, to));
+    nodes.filter(
+      (node) => !node.data && node.type === type && refersTo(node, to),
+    );
   const pointedAtBy = (from: Node, type: string) =>
-    nodes.filter((node) => node.type === type && refersTo(from, node));
+    nodes.filter(
+      (node) => !node.data && node.type === type && refersTo(from, node),
+    );
 
   /** Where a configured value comes from, when it isn't a literal or variable. */
   const origin = (
@@ -372,10 +388,15 @@ export function check(terraform: Terraform, file: StackFile): Checked {
     at(node.values, ["tags", TAG_KEY]) === TAG_VALUE;
   const balancers = nodes.filter(
     (node) =>
-      (node.type === "aws_lb" || node.type === "aws_alb") && tagged(node),
+      !node.data &&
+      (node.type === "aws_lb" || node.type === "aws_alb") &&
+      tagged(node),
   );
   const accelerators = nodes.filter(
-    (node) => node.type === "aws_globalaccelerator_accelerator" && tagged(node),
+    (node) =>
+      !node.data &&
+      node.type === "aws_globalaccelerator_accelerator" &&
+      tagged(node),
   );
   if (balancers.length === 0) {
     throw new BadPlan(
@@ -706,36 +727,51 @@ export function check(terraform: Terraform, file: StackFile): Checked {
       );
     }
 
-    // Zones are counted as the subnets the targets use, one subnet a zone, or
-    // the Auto Scaling group's availability_zones when it names them instead.
+    // A plan holds subnet IDs, not their zones. Zones come from the subnets
+    // themselves where the plan has them, created or read as data, or from
+    // the group's availability_zones. Otherwise they aren't compared, and the
+    // per-zone counts use the file's zones, so a changed total still shows.
+    const subnetZones = (owners: Node[]): Reading | undefined => {
+      const subnets = nodes.filter(
+        (each) =>
+          each.type === "aws_subnet" &&
+          owners.some((owner) => refersTo(owner, each)),
+      );
+      const [first] = owners;
+      if (subnets.length === 0 || !first) return undefined;
+      const readings = subnets.map((each) => read(each, ["availability_zone"]));
+      const unknown = readings.find((each) => !each.known);
+      if (unknown) return unknown;
+      return constant(
+        first,
+        new Set(readings.map((each) => (each.known ? each.value : undefined)))
+          .size,
+        `the zones of its ${subnets.length === 1 ? "subnet" : `${subnets.length} subnets`}`,
+      );
+    };
     let zones: Reading | undefined;
+    let unread = "";
     if (asg) {
-      const subnets = read(asg, ["vpc_zone_identifier"]);
       const named = read(asg, ["availability_zones"]);
-      zones =
-        subnets.known && list(subnets.value).length === 0 && named.known
-          ? { ...named, value: new Set(list(named.value)).size }
-          : subnets.known
-            ? { ...subnets, value: new Set(list(subnets.value)).size }
-            : subnets;
+      const subnets = read(asg, ["vpc_zone_identifier"]);
+      const fromSubnets = subnetZones([asg]);
+      if (fromSubnets) zones = fromSubnets;
+      else if (named.known && list(named.value).length > 0) {
+        zones = { ...named, value: new Set(list(named.value)).size };
+      } else if (!subnets.known) zones = subnets;
+      else {
+        unread = `${asg.address} takes its subnets from outside the plan, which doesn't say what zone each is in`;
+      }
     } else if (instance) {
-      const subnets = instances.map((node) => read(node, ["subnet_id"]));
-      const unknown = subnets.find((each) => !each.known);
-      zones =
-        unknown ??
-        (subnets.every((each) => each.known && typeof each.value === "string")
-          ? constant(
-              instance,
-              new Set(subnets.map((each) => (each.known ? each.value : "")))
-                .size,
-              "subnet_id",
-            )
-          : undefined);
-      if (!zones)
-        miss(
-          label("stack.regions"),
-          `${instance.address} names no subnet_id, so its zone isn't known`,
-        );
+      const fromSubnets = subnetZones(instances);
+      const unknown = instances
+        .map((node) => read(node, ["subnet_id"]))
+        .find((each) => !each.known);
+      if (fromSubnets) zones = fromSubnets;
+      else if (unknown) zones = unknown;
+      else {
+        unread = `${instance.address} takes its subnet from outside the plan, which doesn't say what zone it is in`;
+      }
     }
     const zoneCount = zones?.known ? number(zones.value) : undefined;
     if (zones?.known && zoneCount) {
@@ -746,12 +782,12 @@ export function check(terraform: Terraform, file: StackFile): Checked {
         text,
       );
     } else if (zones && !zones.known) pend(label("stack.regions"), zones);
+    else if (unread) miss(label("stack.regions"), unread);
     /** A total over the zones, as the file counts per zone. */
     const perZone = (setting: string, fileValue: number, total: Reading) => {
       if (zones && !zones.known) return pend(setting, zones);
-      if (!total.known || zoneCount === undefined) {
-        return compare(setting, fileValue, total, number);
-      }
+      const over = zoneCount ?? region.zones;
+      if (!total.known) return compare(setting, fileValue, total, number);
       const count = number(total.value);
       compare(
         setting,
@@ -761,8 +797,8 @@ export function check(terraform: Terraform, file: StackFile): Checked {
           value:
             count === undefined
               ? undefined
-              : Math.round((count / zoneCount) * 100) / 100,
-          attribute: `${total.attribute} ${String(count)} over ${zoneCount} ${zoneCount === 1 ? "zone" : "zones"}`,
+              : Math.round((count / over) * 100) / 100,
+          attribute: `${total.attribute} ${String(count)} over ${over} ${over === 1 ? "zone" : "zones"}${zoneCount === undefined ? ", as in the file" : ""}`,
         },
         number,
       );
