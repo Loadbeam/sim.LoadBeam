@@ -294,7 +294,7 @@ npx loadbeam run --plan plan.json
 ```
 
 ```text
-stack.yaml does not match the Terraform plan:
+stack.yaml does not match the Terraform plan: 1 of 17 settings differs.
   stack.interval         30 in stack.yaml, 10 in the plan
                          aws_lb_target_group.web, health_check.interval
 Change stack.yaml or the Terraform so that they agree.

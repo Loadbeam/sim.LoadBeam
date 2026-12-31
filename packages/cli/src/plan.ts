@@ -283,9 +283,25 @@ export function readTerraform(source: string, file: string): Terraform {
 }
 
 /**
+ * A DNS name as Route 53 compares it. Route 53 writes some characters as
+ * \DDD in octal, may end a name with a dot, ignores case, and puts
+ * dualstack. before an ALB's name in an alias record.
+ */
+export function dnsName(name: string): string {
+  const decoded = name.replace(/\\([0-7]{3})/g, (_, octal: string) =>
+    String.fromCharCode(Number.parseInt(octal, 8)),
+  );
+  return decoded
+    .toLowerCase()
+    .replace(/\.$/, "")
+    .replace(/^dualstack\./, "");
+}
+
+/**
  * In a state, one resource refers to another by holding its ARN, ID or DNS
- * name, or an Auto Scaling group's name. depends_on may also list resources
- * it only reaches through others, so it isn't used.
+ * name, or an Auto Scaling group's name. A load balancer's DNS name is also
+ * matched as Route 53 writes it. depends_on may also list resources it only
+ * reaches through others, so it isn't used.
  */
 function linkByValue(nodes: Node[]) {
   const owners = new Map<string, Node>();
@@ -296,11 +312,13 @@ function linkByValue(nodes: Node[]) {
       const value = text(prop(node.values, key));
       if (value && !owners.has(value)) owners.set(value, node);
     }
+    const name = text(prop(node.values, "dns_name"));
+    if (name && !owners.has(dnsName(name))) owners.set(dnsName(name), node);
   }
   const visit = (value: Json, node: Node, depth: number) => {
     if (depth > 12) return;
     if (typeof value === "string") {
-      const owner = owners.get(value);
+      const owner = owners.get(value) ?? owners.get(dnsName(value));
       if (owner && owner !== node)
         node.refs.add(`${owner.module}|${owner.base}`);
     } else if (Array.isArray(value)) {
@@ -993,6 +1011,10 @@ const safe = (value: Value | undefined): string =>
     return code < 32 || (code >= 127 && code < 160) ? " " : c;
   }).join("");
 
+/** How many of the settings compared differ, such as "1 of 17 settings differs." */
+const differing = ({ differences, compared }: Checked) =>
+  `${differences.length} of ${compared} ${compared === 1 ? "setting" : "settings"} ${differences.length === 1 ? "differs" : "differ"}.`;
+
 /** What a run prints first: the differences, or that the file matches. */
 export function checkedText(
   checked: Checked,
@@ -1011,7 +1033,11 @@ export function checkedText(
   const name = (setting: string) => safe(setting).padEnd(width);
   const lines: string[] = [];
   if (differences.length > 0) {
-    lines.push(paint.bad(`${file} does not match ${terraformName(kind)}:`));
+    lines.push(
+      paint.bad(
+        `${file} does not match ${terraformName(kind)}: ${differing(checked)}`,
+      ),
+    );
     for (const difference of differences) {
       lines.push(
         `  ${name(difference.setting)}${safe(difference.file)} in ${file}, ${safe(difference.found)} in ${where(kind)}`,
@@ -1096,7 +1122,7 @@ export function checkedMarkdown(checked: Checked, file: string): string {
     "### Loadbeam",
     "",
     differences.length > 0
-      ? `**${cell(file)} does not match ${terraformName(kind)}.** Nothing was run.`
+      ? `**${cell(file)} does not match ${terraformName(kind)}.** ${differing(checked)} Nothing was run.`
       : `${cell(file)} matches ${terraformName(kind)}: ${checked.compared} settings compared.`,
     "",
   ];

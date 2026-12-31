@@ -1716,7 +1716,7 @@ A file exported from the simulator already has the tags.
    When they don't:
 
    ```text
-   stack.yaml does not match the Terraform plan:
+   stack.yaml does not match the Terraform plan: 2 of 17 settings differ.
      stack.interval         30 in stack.yaml, 10 in the plan
                             aws_lb_target_group.web, health_check.interval
      stack.targetsPerZone   8 in stack.yaml, 7 in the plan

@@ -32,7 +32,7 @@ while read -r name stack want; do
   # A copy, so the committed plans stay as they are and nothing of the
   # pipeline's lands in the repository.
   cp -R "$fixtures/$name" "$dir"
-  rm -f "$dir/plan.json" "$dir/state.json"
+  rm -f "$dir/plan.json"
   "$terraform" -chdir="$dir" init -input=false -no-color > "$dir/init.log"
   "$terraform" -chdir="$dir" plan -input=false -no-color -out=tfplan > "$dir/plan.log"
   "$terraform" -chdir="$dir" show -json tfplan > "$dir/plan.json"
