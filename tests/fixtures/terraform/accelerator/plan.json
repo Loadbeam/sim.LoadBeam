@@ -1,0 +1,2416 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.11.2",
+  "variables": {
+    "health_check_path": { "value": "/" },
+    "target_port": { "value": 80 },
+    "us_east_1": {
+      "value": {
+        "ami_id": "ami-1",
+        "certificate_arn": "arn:aws:acm:us-east-1:111111111111:certificate/x",
+        "subnet_ids": ["subnet-a1", "subnet-b1", "subnet-c1"],
+        "vpc_id": "vpc-1"
+      }
+    },
+    "us_west_2": {
+      "value": {
+        "ami_id": "ami-2",
+        "certificate_arn": "arn:aws:acm:us-west-2:111111111111:certificate/y",
+        "subnet_ids": ["subnet-a2", "subnet-b2", "subnet-c2"],
+        "vpc_id": "vpc-2"
+      }
+    }
+  },
+  "planned_values": {
+    "outputs": { "accelerator_dns_name": { "sensitive": false } },
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_autoscaling_group.us_east_1",
+          "mode": "managed",
+          "type": "aws_autoscaling_group",
+          "name": "us_east_1",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 1,
+          "values": {
+            "capacity_rebalance": null,
+            "context": null,
+            "default_instance_warmup": 60,
+            "desired_capacity": 12,
+            "desired_capacity_type": null,
+            "enabled_metrics": null,
+            "force_delete": false,
+            "force_delete_warm_pool": false,
+            "health_check_grace_period": 300,
+            "health_check_type": "EC2",
+            "ignore_failed_scaling_activities": false,
+            "initial_lifecycle_hook": [],
+            "instance_maintenance_policy": [],
+            "instance_refresh": [],
+            "launch_configuration": null,
+            "launch_template": [{ "version": "$Latest" }],
+            "max_instance_lifetime": null,
+            "max_size": 24,
+            "metrics_granularity": "1Minute",
+            "min_elb_capacity": null,
+            "min_size": 12,
+            "name": "loadbeam-us-east-1",
+            "placement_group": null,
+            "protect_from_scale_in": false,
+            "region": "us-east-1",
+            "suspended_processes": null,
+            "tag": [],
+            "termination_policies": null,
+            "timeouts": null,
+            "vpc_zone_identifier": ["subnet-a1", "subnet-b1", "subnet-c1"],
+            "wait_for_capacity_timeout": "10m",
+            "wait_for_elb_capacity": null,
+            "warm_pool": []
+          },
+          "sensitive_values": {
+            "availability_zone_distribution": [],
+            "availability_zones": [],
+            "capacity_reservation_specification": [],
+            "initial_lifecycle_hook": [],
+            "instance_maintenance_policy": [],
+            "instance_refresh": [],
+            "launch_template": [{}],
+            "load_balancers": [],
+            "mixed_instances_policy": [],
+            "tag": [],
+            "target_group_arns": [],
+            "traffic_source": [],
+            "vpc_zone_identifier": [false, false, false],
+            "warm_pool": []
+          }
+        },
+        {
+          "address": "aws_autoscaling_group.us_west_2",
+          "mode": "managed",
+          "type": "aws_autoscaling_group",
+          "name": "us_west_2",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 1,
+          "values": {
+            "capacity_rebalance": null,
+            "context": null,
+            "default_instance_warmup": 60,
+            "desired_capacity": 12,
+            "desired_capacity_type": null,
+            "enabled_metrics": null,
+            "force_delete": false,
+            "force_delete_warm_pool": false,
+            "health_check_grace_period": 300,
+            "health_check_type": "EC2",
+            "ignore_failed_scaling_activities": false,
+            "initial_lifecycle_hook": [],
+            "instance_maintenance_policy": [],
+            "instance_refresh": [],
+            "launch_configuration": null,
+            "launch_template": [{ "version": "$Latest" }],
+            "max_instance_lifetime": null,
+            "max_size": 24,
+            "metrics_granularity": "1Minute",
+            "min_elb_capacity": null,
+            "min_size": 12,
+            "name": "loadbeam-us-west-2",
+            "placement_group": null,
+            "protect_from_scale_in": false,
+            "region": "us-west-2",
+            "suspended_processes": null,
+            "tag": [],
+            "termination_policies": null,
+            "timeouts": null,
+            "vpc_zone_identifier": ["subnet-a2", "subnet-b2", "subnet-c2"],
+            "wait_for_capacity_timeout": "10m",
+            "wait_for_elb_capacity": null,
+            "warm_pool": []
+          },
+          "sensitive_values": {
+            "availability_zone_distribution": [],
+            "availability_zones": [],
+            "capacity_reservation_specification": [],
+            "initial_lifecycle_hook": [],
+            "instance_maintenance_policy": [],
+            "instance_refresh": [],
+            "launch_template": [{}],
+            "load_balancers": [],
+            "mixed_instances_policy": [],
+            "tag": [],
+            "target_group_arns": [],
+            "traffic_source": [],
+            "vpc_zone_identifier": [false, false, false],
+            "warm_pool": []
+          }
+        },
+        {
+          "address": "aws_autoscaling_policy.us_east_1",
+          "mode": "managed",
+          "type": "aws_autoscaling_policy",
+          "name": "us_east_1",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "adjustment_type": null,
+            "autoscaling_group_name": "loadbeam-us-east-1",
+            "cooldown": null,
+            "enabled": true,
+            "estimated_instance_warmup": null,
+            "min_adjustment_magnitude": null,
+            "name": "loadbeam-cpu-us-east-1",
+            "policy_type": "TargetTrackingScaling",
+            "predictive_scaling_configuration": [],
+            "region": "us-east-1",
+            "scaling_adjustment": null,
+            "step_adjustment": [],
+            "target_tracking_configuration": [
+              {
+                "customized_metric_specification": [],
+                "disable_scale_in": false,
+                "predefined_metric_specification": [
+                  {
+                    "predefined_metric_type": "ASGAverageCPUUtilization",
+                    "resource_label": null
+                  }
+                ],
+                "target_value": 50
+              }
+            ]
+          },
+          "sensitive_values": {
+            "predictive_scaling_configuration": [],
+            "step_adjustment": [],
+            "target_tracking_configuration": [
+              {
+                "customized_metric_specification": [],
+                "predefined_metric_specification": [{}]
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_autoscaling_policy.us_west_2",
+          "mode": "managed",
+          "type": "aws_autoscaling_policy",
+          "name": "us_west_2",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "adjustment_type": null,
+            "autoscaling_group_name": "loadbeam-us-west-2",
+            "cooldown": null,
+            "enabled": true,
+            "estimated_instance_warmup": null,
+            "min_adjustment_magnitude": null,
+            "name": "loadbeam-cpu-us-west-2",
+            "policy_type": "TargetTrackingScaling",
+            "predictive_scaling_configuration": [],
+            "region": "us-west-2",
+            "scaling_adjustment": null,
+            "step_adjustment": [],
+            "target_tracking_configuration": [
+              {
+                "customized_metric_specification": [],
+                "disable_scale_in": false,
+                "predefined_metric_specification": [
+                  {
+                    "predefined_metric_type": "ASGAverageCPUUtilization",
+                    "resource_label": null
+                  }
+                ],
+                "target_value": 50
+              }
+            ]
+          },
+          "sensitive_values": {
+            "predictive_scaling_configuration": [],
+            "step_adjustment": [],
+            "target_tracking_configuration": [
+              {
+                "customized_metric_specification": [],
+                "predefined_metric_specification": [{}]
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_globalaccelerator_accelerator.proposed",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_accelerator",
+          "name": "proposed",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "attributes": [],
+            "enabled": true,
+            "ip_address_type": "IPV4",
+            "ip_addresses": null,
+            "name": "loadbeam-proposed",
+            "tags": { "loadbeam": "stack" },
+            "tags_all": { "loadbeam": "stack" },
+            "timeouts": null
+          },
+          "sensitive_values": {
+            "attributes": [],
+            "ip_sets": [],
+            "tags": {},
+            "tags_all": {}
+          }
+        },
+        {
+          "address": "aws_globalaccelerator_endpoint_group.us_east_1",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_endpoint_group",
+          "name": "us_east_1",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "endpoint_configuration": [{ "attachment_arn": "", "weight": 128 }],
+            "endpoint_group_region": "us-east-1",
+            "health_check_interval_seconds": 30,
+            "health_check_protocol": "TCP",
+            "port_override": [],
+            "threshold_count": 3,
+            "timeouts": null,
+            "traffic_dial_percentage": 100
+          },
+          "sensitive_values": {
+            "endpoint_configuration": [{}],
+            "port_override": []
+          }
+        },
+        {
+          "address": "aws_globalaccelerator_endpoint_group.us_west_2",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_endpoint_group",
+          "name": "us_west_2",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "endpoint_configuration": [{ "attachment_arn": "", "weight": 128 }],
+            "endpoint_group_region": "us-west-2",
+            "health_check_interval_seconds": 30,
+            "health_check_protocol": "TCP",
+            "port_override": [],
+            "threshold_count": 3,
+            "timeouts": null,
+            "traffic_dial_percentage": 100
+          },
+          "sensitive_values": {
+            "endpoint_configuration": [{}],
+            "port_override": []
+          }
+        },
+        {
+          "address": "aws_globalaccelerator_listener.https",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_listener",
+          "name": "https",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "client_affinity": "NONE",
+            "port_range": [{ "from_port": 443, "to_port": 443 }],
+            "protocol": "TCP",
+            "timeouts": null
+          },
+          "sensitive_values": { "port_range": [{}] }
+        },
+        {
+          "address": "aws_launch_template.us_east_1",
+          "mode": "managed",
+          "type": "aws_launch_template",
+          "name": "us_east_1",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 1,
+          "values": {
+            "block_device_mappings": [],
+            "capacity_reservation_specification": [],
+            "cpu_options": [],
+            "credit_specification": [],
+            "description": null,
+            "disable_api_stop": null,
+            "disable_api_termination": null,
+            "ebs_optimized": null,
+            "enclave_options": [],
+            "hibernation_options": [],
+            "iam_instance_profile": [],
+            "image_id": "ami-1",
+            "instance_initiated_shutdown_behavior": null,
+            "instance_market_options": [],
+            "instance_requirements": [],
+            "instance_type": "m7g.large",
+            "kernel_id": null,
+            "key_name": null,
+            "license_specification": [],
+            "maintenance_options": [],
+            "monitoring": [],
+            "name": "loadbeam-us-east-1",
+            "network_interfaces": [],
+            "placement": [],
+            "private_dns_name_options": [],
+            "ram_disk_id": null,
+            "region": "us-east-1",
+            "security_group_names": null,
+            "tag_specifications": [],
+            "tags": null,
+            "update_default_version": null,
+            "user_data": null,
+            "vpc_security_group_ids": null
+          },
+          "sensitive_values": {
+            "block_device_mappings": [],
+            "capacity_reservation_specification": [],
+            "cpu_options": [],
+            "credit_specification": [],
+            "enclave_options": [],
+            "hibernation_options": [],
+            "iam_instance_profile": [],
+            "instance_market_options": [],
+            "instance_requirements": [],
+            "license_specification": [],
+            "maintenance_options": [],
+            "metadata_options": [],
+            "monitoring": [],
+            "network_interfaces": [],
+            "placement": [],
+            "private_dns_name_options": [],
+            "tag_specifications": [],
+            "tags_all": {}
+          }
+        },
+        {
+          "address": "aws_launch_template.us_west_2",
+          "mode": "managed",
+          "type": "aws_launch_template",
+          "name": "us_west_2",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 1,
+          "values": {
+            "block_device_mappings": [],
+            "capacity_reservation_specification": [],
+            "cpu_options": [],
+            "credit_specification": [],
+            "description": null,
+            "disable_api_stop": null,
+            "disable_api_termination": null,
+            "ebs_optimized": null,
+            "enclave_options": [],
+            "hibernation_options": [],
+            "iam_instance_profile": [],
+            "image_id": "ami-2",
+            "instance_initiated_shutdown_behavior": null,
+            "instance_market_options": [],
+            "instance_requirements": [],
+            "instance_type": "m7g.large",
+            "kernel_id": null,
+            "key_name": null,
+            "license_specification": [],
+            "maintenance_options": [],
+            "monitoring": [],
+            "name": "loadbeam-us-west-2",
+            "network_interfaces": [],
+            "placement": [],
+            "private_dns_name_options": [],
+            "ram_disk_id": null,
+            "region": "us-west-2",
+            "security_group_names": null,
+            "tag_specifications": [],
+            "tags": null,
+            "update_default_version": null,
+            "user_data": null,
+            "vpc_security_group_ids": null
+          },
+          "sensitive_values": {
+            "block_device_mappings": [],
+            "capacity_reservation_specification": [],
+            "cpu_options": [],
+            "credit_specification": [],
+            "enclave_options": [],
+            "hibernation_options": [],
+            "iam_instance_profile": [],
+            "instance_market_options": [],
+            "instance_requirements": [],
+            "license_specification": [],
+            "maintenance_options": [],
+            "metadata_options": [],
+            "monitoring": [],
+            "network_interfaces": [],
+            "placement": [],
+            "private_dns_name_options": [],
+            "tag_specifications": [],
+            "tags_all": {}
+          }
+        },
+        {
+          "address": "aws_lb.us_east_1",
+          "mode": "managed",
+          "type": "aws_lb",
+          "name": "us_east_1",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "access_logs": [],
+            "client_keep_alive": 3600,
+            "connection_logs": [],
+            "customer_owned_ipv4_pool": null,
+            "desync_mitigation_mode": "defensive",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": false,
+            "enable_cross_zone_load_balancing": null,
+            "enable_deletion_protection": false,
+            "enable_http2": true,
+            "enable_tls_version_and_cipher_suite_headers": false,
+            "enable_waf_fail_open": false,
+            "enable_xff_client_port": false,
+            "enable_zonal_shift": false,
+            "health_check_logs": [],
+            "idle_timeout": 60,
+            "ipam_pools": [],
+            "load_balancer_type": "application",
+            "minimum_load_balancer_capacity": [],
+            "name": "loadbeam-us-east-1",
+            "preserve_host_header": false,
+            "region": "us-east-1",
+            "subnets": ["subnet-a1", "subnet-b1", "subnet-c1"],
+            "tags": { "loadbeam": "stack" },
+            "tags_all": { "loadbeam": "stack" },
+            "timeouts": null,
+            "xff_header_processing_mode": "append"
+          },
+          "sensitive_values": {
+            "access_logs": [],
+            "connection_logs": [],
+            "health_check_logs": [],
+            "ipam_pools": [],
+            "minimum_load_balancer_capacity": [],
+            "security_groups": [],
+            "subnet_mapping": [],
+            "subnets": [false, false, false],
+            "tags": {},
+            "tags_all": {}
+          }
+        },
+        {
+          "address": "aws_lb.us_west_2",
+          "mode": "managed",
+          "type": "aws_lb",
+          "name": "us_west_2",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "access_logs": [],
+            "client_keep_alive": 3600,
+            "connection_logs": [],
+            "customer_owned_ipv4_pool": null,
+            "desync_mitigation_mode": "defensive",
+            "dns_record_client_routing_policy": null,
+            "drop_invalid_header_fields": false,
+            "enable_cross_zone_load_balancing": null,
+            "enable_deletion_protection": false,
+            "enable_http2": true,
+            "enable_tls_version_and_cipher_suite_headers": false,
+            "enable_waf_fail_open": false,
+            "enable_xff_client_port": false,
+            "enable_zonal_shift": false,
+            "health_check_logs": [],
+            "idle_timeout": 60,
+            "ipam_pools": [],
+            "load_balancer_type": "application",
+            "minimum_load_balancer_capacity": [],
+            "name": "loadbeam-us-west-2",
+            "preserve_host_header": false,
+            "region": "us-west-2",
+            "subnets": ["subnet-a2", "subnet-b2", "subnet-c2"],
+            "tags": { "loadbeam": "stack" },
+            "tags_all": { "loadbeam": "stack" },
+            "timeouts": null,
+            "xff_header_processing_mode": "append"
+          },
+          "sensitive_values": {
+            "access_logs": [],
+            "connection_logs": [],
+            "health_check_logs": [],
+            "ipam_pools": [],
+            "minimum_load_balancer_capacity": [],
+            "security_groups": [],
+            "subnet_mapping": [],
+            "subnets": [false, false, false],
+            "tags": {},
+            "tags_all": {}
+          }
+        },
+        {
+          "address": "aws_lb_listener.us_east_1",
+          "mode": "managed",
+          "type": "aws_lb_listener",
+          "name": "us_east_1",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "alpn_policy": null,
+            "certificate_arn": "arn:aws:acm:us-east-1:111111111111:certificate/x",
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "jwt_validation": [],
+                "redirect": [],
+                "type": "forward"
+              }
+            ],
+            "port": 443,
+            "protocol": "HTTPS",
+            "region": "us-east-1",
+            "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
+            "tags": null,
+            "timeouts": null
+          },
+          "sensitive_values": {
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "jwt_validation": [],
+                "redirect": []
+              }
+            ],
+            "mutual_authentication": [],
+            "tags_all": {}
+          }
+        },
+        {
+          "address": "aws_lb_listener.us_west_2",
+          "mode": "managed",
+          "type": "aws_lb_listener",
+          "name": "us_west_2",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "alpn_policy": null,
+            "certificate_arn": "arn:aws:acm:us-west-2:111111111111:certificate/y",
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "jwt_validation": [],
+                "redirect": [],
+                "type": "forward"
+              }
+            ],
+            "port": 443,
+            "protocol": "HTTPS",
+            "region": "us-west-2",
+            "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
+            "tags": null,
+            "timeouts": null
+          },
+          "sensitive_values": {
+            "default_action": [
+              {
+                "authenticate_cognito": [],
+                "authenticate_oidc": [],
+                "fixed_response": [],
+                "forward": [],
+                "jwt_validation": [],
+                "redirect": []
+              }
+            ],
+            "mutual_authentication": [],
+            "tags_all": {}
+          }
+        },
+        {
+          "address": "aws_lb_target_group.us_east_1",
+          "mode": "managed",
+          "type": "aws_lb_target_group",
+          "name": "us_east_1",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "deregistration_delay": "300",
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": 5,
+                "interval": 30,
+                "path": "/",
+                "port": "traffic-port",
+                "protocol": "HTTP",
+                "timeout": 5,
+                "unhealthy_threshold": 2
+              }
+            ],
+            "lambda_multi_value_headers_enabled": false,
+            "load_balancing_algorithm_type": "round_robin",
+            "load_balancing_cross_zone_enabled": "true",
+            "name": "loadbeam-us-east-1",
+            "port": 80,
+            "protocol": "HTTP",
+            "proxy_protocol_v2": false,
+            "region": "us-east-1",
+            "slow_start": 0,
+            "tags": null,
+            "target_control_port": null,
+            "target_group_health": [
+              {
+                "dns_failover": [],
+                "unhealthy_state_routing": [
+                  {
+                    "minimum_healthy_targets_count": 1,
+                    "minimum_healthy_targets_percentage": "off"
+                  }
+                ]
+              }
+            ],
+            "target_type": "instance",
+            "vpc_id": "vpc-1"
+          },
+          "sensitive_values": {
+            "health_check": [{}],
+            "load_balancer_arns": [],
+            "stickiness": [],
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [
+              { "dns_failover": [], "unhealthy_state_routing": [{}] }
+            ],
+            "target_health_state": []
+          }
+        },
+        {
+          "address": "aws_lb_target_group.us_west_2",
+          "mode": "managed",
+          "type": "aws_lb_target_group",
+          "name": "us_west_2",
+          "provider_name": "registry.opentofu.org/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "deregistration_delay": "300",
+            "health_check": [
+              {
+                "enabled": true,
+                "healthy_threshold": 5,
+                "interval": 30,
+                "path": "/",
+                "port": "traffic-port",
+                "protocol": "HTTP",
+                "timeout": 5,
+                "unhealthy_threshold": 2
+              }
+            ],
+            "lambda_multi_value_headers_enabled": false,
+            "load_balancing_algorithm_type": "round_robin",
+            "load_balancing_cross_zone_enabled": "true",
+            "name": "loadbeam-us-west-2",
+            "port": 80,
+            "protocol": "HTTP",
+            "proxy_protocol_v2": false,
+            "region": "us-west-2",
+            "slow_start": 0,
+            "tags": null,
+            "target_control_port": null,
+            "target_group_health": [
+              {
+                "dns_failover": [],
+                "unhealthy_state_routing": [
+                  {
+                    "minimum_healthy_targets_count": 1,
+                    "minimum_healthy_targets_percentage": "off"
+                  }
+                ]
+              }
+            ],
+            "target_type": "instance",
+            "vpc_id": "vpc-2"
+          },
+          "sensitive_values": {
+            "health_check": [{}],
+            "load_balancer_arns": [],
+            "stickiness": [],
+            "tags_all": {},
+            "target_failover": [],
+            "target_group_health": [
+              { "dns_failover": [], "unhealthy_state_routing": [{}] }
+            ],
+            "target_health_state": []
+          }
+        }
+      ]
+    }
+  },
+  "resource_changes": [
+    {
+      "address": "aws_autoscaling_group.us_east_1",
+      "mode": "managed",
+      "type": "aws_autoscaling_group",
+      "name": "us_east_1",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "capacity_rebalance": null,
+          "context": null,
+          "default_instance_warmup": 60,
+          "desired_capacity": 12,
+          "desired_capacity_type": null,
+          "enabled_metrics": null,
+          "force_delete": false,
+          "force_delete_warm_pool": false,
+          "health_check_grace_period": 300,
+          "health_check_type": "EC2",
+          "ignore_failed_scaling_activities": false,
+          "initial_lifecycle_hook": [],
+          "instance_maintenance_policy": [],
+          "instance_refresh": [],
+          "launch_configuration": null,
+          "launch_template": [{ "version": "$Latest" }],
+          "max_instance_lifetime": null,
+          "max_size": 24,
+          "metrics_granularity": "1Minute",
+          "min_elb_capacity": null,
+          "min_size": 12,
+          "name": "loadbeam-us-east-1",
+          "placement_group": null,
+          "protect_from_scale_in": false,
+          "region": "us-east-1",
+          "suspended_processes": null,
+          "tag": [],
+          "termination_policies": null,
+          "timeouts": null,
+          "vpc_zone_identifier": ["subnet-a1", "subnet-b1", "subnet-c1"],
+          "wait_for_capacity_timeout": "10m",
+          "wait_for_elb_capacity": null,
+          "warm_pool": []
+        },
+        "after_unknown": {
+          "arn": true,
+          "availability_zone_distribution": true,
+          "availability_zones": true,
+          "capacity_reservation_specification": true,
+          "default_cooldown": true,
+          "id": true,
+          "initial_lifecycle_hook": [],
+          "instance_maintenance_policy": [],
+          "instance_refresh": [],
+          "launch_template": [{ "id": true, "name": true }],
+          "load_balancers": true,
+          "mixed_instances_policy": true,
+          "name_prefix": true,
+          "predicted_capacity": true,
+          "service_linked_role_arn": true,
+          "tag": [],
+          "target_group_arns": true,
+          "traffic_source": true,
+          "vpc_zone_identifier": [false, false, false],
+          "warm_pool": [],
+          "warm_pool_size": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "availability_zone_distribution": [],
+          "availability_zones": [],
+          "capacity_reservation_specification": [],
+          "initial_lifecycle_hook": [],
+          "instance_maintenance_policy": [],
+          "instance_refresh": [],
+          "launch_template": [{}],
+          "load_balancers": [],
+          "mixed_instances_policy": [],
+          "tag": [],
+          "target_group_arns": [],
+          "traffic_source": [],
+          "vpc_zone_identifier": [false, false, false],
+          "warm_pool": []
+        }
+      }
+    },
+    {
+      "address": "aws_autoscaling_group.us_west_2",
+      "mode": "managed",
+      "type": "aws_autoscaling_group",
+      "name": "us_west_2",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "capacity_rebalance": null,
+          "context": null,
+          "default_instance_warmup": 60,
+          "desired_capacity": 12,
+          "desired_capacity_type": null,
+          "enabled_metrics": null,
+          "force_delete": false,
+          "force_delete_warm_pool": false,
+          "health_check_grace_period": 300,
+          "health_check_type": "EC2",
+          "ignore_failed_scaling_activities": false,
+          "initial_lifecycle_hook": [],
+          "instance_maintenance_policy": [],
+          "instance_refresh": [],
+          "launch_configuration": null,
+          "launch_template": [{ "version": "$Latest" }],
+          "max_instance_lifetime": null,
+          "max_size": 24,
+          "metrics_granularity": "1Minute",
+          "min_elb_capacity": null,
+          "min_size": 12,
+          "name": "loadbeam-us-west-2",
+          "placement_group": null,
+          "protect_from_scale_in": false,
+          "region": "us-west-2",
+          "suspended_processes": null,
+          "tag": [],
+          "termination_policies": null,
+          "timeouts": null,
+          "vpc_zone_identifier": ["subnet-a2", "subnet-b2", "subnet-c2"],
+          "wait_for_capacity_timeout": "10m",
+          "wait_for_elb_capacity": null,
+          "warm_pool": []
+        },
+        "after_unknown": {
+          "arn": true,
+          "availability_zone_distribution": true,
+          "availability_zones": true,
+          "capacity_reservation_specification": true,
+          "default_cooldown": true,
+          "id": true,
+          "initial_lifecycle_hook": [],
+          "instance_maintenance_policy": [],
+          "instance_refresh": [],
+          "launch_template": [{ "id": true, "name": true }],
+          "load_balancers": true,
+          "mixed_instances_policy": true,
+          "name_prefix": true,
+          "predicted_capacity": true,
+          "service_linked_role_arn": true,
+          "tag": [],
+          "target_group_arns": true,
+          "traffic_source": true,
+          "vpc_zone_identifier": [false, false, false],
+          "warm_pool": [],
+          "warm_pool_size": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "availability_zone_distribution": [],
+          "availability_zones": [],
+          "capacity_reservation_specification": [],
+          "initial_lifecycle_hook": [],
+          "instance_maintenance_policy": [],
+          "instance_refresh": [],
+          "launch_template": [{}],
+          "load_balancers": [],
+          "mixed_instances_policy": [],
+          "tag": [],
+          "target_group_arns": [],
+          "traffic_source": [],
+          "vpc_zone_identifier": [false, false, false],
+          "warm_pool": []
+        }
+      }
+    },
+    {
+      "address": "aws_autoscaling_policy.us_east_1",
+      "mode": "managed",
+      "type": "aws_autoscaling_policy",
+      "name": "us_east_1",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "adjustment_type": null,
+          "autoscaling_group_name": "loadbeam-us-east-1",
+          "cooldown": null,
+          "enabled": true,
+          "estimated_instance_warmup": null,
+          "min_adjustment_magnitude": null,
+          "name": "loadbeam-cpu-us-east-1",
+          "policy_type": "TargetTrackingScaling",
+          "predictive_scaling_configuration": [],
+          "region": "us-east-1",
+          "scaling_adjustment": null,
+          "step_adjustment": [],
+          "target_tracking_configuration": [
+            {
+              "customized_metric_specification": [],
+              "disable_scale_in": false,
+              "predefined_metric_specification": [
+                {
+                  "predefined_metric_type": "ASGAverageCPUUtilization",
+                  "resource_label": null
+                }
+              ],
+              "target_value": 50
+            }
+          ]
+        },
+        "after_unknown": {
+          "arn": true,
+          "id": true,
+          "metric_aggregation_type": true,
+          "predictive_scaling_configuration": [],
+          "step_adjustment": [],
+          "target_tracking_configuration": [
+            {
+              "customized_metric_specification": [],
+              "predefined_metric_specification": [{}]
+            }
+          ]
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "predictive_scaling_configuration": [],
+          "step_adjustment": [],
+          "target_tracking_configuration": [
+            {
+              "customized_metric_specification": [],
+              "predefined_metric_specification": [{}]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_autoscaling_policy.us_west_2",
+      "mode": "managed",
+      "type": "aws_autoscaling_policy",
+      "name": "us_west_2",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "adjustment_type": null,
+          "autoscaling_group_name": "loadbeam-us-west-2",
+          "cooldown": null,
+          "enabled": true,
+          "estimated_instance_warmup": null,
+          "min_adjustment_magnitude": null,
+          "name": "loadbeam-cpu-us-west-2",
+          "policy_type": "TargetTrackingScaling",
+          "predictive_scaling_configuration": [],
+          "region": "us-west-2",
+          "scaling_adjustment": null,
+          "step_adjustment": [],
+          "target_tracking_configuration": [
+            {
+              "customized_metric_specification": [],
+              "disable_scale_in": false,
+              "predefined_metric_specification": [
+                {
+                  "predefined_metric_type": "ASGAverageCPUUtilization",
+                  "resource_label": null
+                }
+              ],
+              "target_value": 50
+            }
+          ]
+        },
+        "after_unknown": {
+          "arn": true,
+          "id": true,
+          "metric_aggregation_type": true,
+          "predictive_scaling_configuration": [],
+          "step_adjustment": [],
+          "target_tracking_configuration": [
+            {
+              "customized_metric_specification": [],
+              "predefined_metric_specification": [{}]
+            }
+          ]
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "predictive_scaling_configuration": [],
+          "step_adjustment": [],
+          "target_tracking_configuration": [
+            {
+              "customized_metric_specification": [],
+              "predefined_metric_specification": [{}]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_globalaccelerator_accelerator.proposed",
+      "mode": "managed",
+      "type": "aws_globalaccelerator_accelerator",
+      "name": "proposed",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "attributes": [],
+          "enabled": true,
+          "ip_address_type": "IPV4",
+          "ip_addresses": null,
+          "name": "loadbeam-proposed",
+          "tags": { "loadbeam": "stack" },
+          "tags_all": { "loadbeam": "stack" },
+          "timeouts": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "attributes": [],
+          "dns_name": true,
+          "dual_stack_dns_name": true,
+          "hosted_zone_id": true,
+          "id": true,
+          "ip_sets": true,
+          "tags": {},
+          "tags_all": {}
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "attributes": [],
+          "ip_sets": [],
+          "tags": {},
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_globalaccelerator_endpoint_group.us_east_1",
+      "mode": "managed",
+      "type": "aws_globalaccelerator_endpoint_group",
+      "name": "us_east_1",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "endpoint_configuration": [{ "attachment_arn": "", "weight": 128 }],
+          "endpoint_group_region": "us-east-1",
+          "health_check_interval_seconds": 30,
+          "health_check_protocol": "TCP",
+          "port_override": [],
+          "threshold_count": 3,
+          "timeouts": null,
+          "traffic_dial_percentage": 100
+        },
+        "after_unknown": {
+          "arn": true,
+          "endpoint_configuration": [
+            { "client_ip_preservation_enabled": true, "endpoint_id": true }
+          ],
+          "health_check_path": true,
+          "health_check_port": true,
+          "id": true,
+          "listener_arn": true,
+          "port_override": []
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "endpoint_configuration": [{}],
+          "port_override": []
+        }
+      }
+    },
+    {
+      "address": "aws_globalaccelerator_endpoint_group.us_west_2",
+      "mode": "managed",
+      "type": "aws_globalaccelerator_endpoint_group",
+      "name": "us_west_2",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "endpoint_configuration": [{ "attachment_arn": "", "weight": 128 }],
+          "endpoint_group_region": "us-west-2",
+          "health_check_interval_seconds": 30,
+          "health_check_protocol": "TCP",
+          "port_override": [],
+          "threshold_count": 3,
+          "timeouts": null,
+          "traffic_dial_percentage": 100
+        },
+        "after_unknown": {
+          "arn": true,
+          "endpoint_configuration": [
+            { "client_ip_preservation_enabled": true, "endpoint_id": true }
+          ],
+          "health_check_path": true,
+          "health_check_port": true,
+          "id": true,
+          "listener_arn": true,
+          "port_override": []
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "endpoint_configuration": [{}],
+          "port_override": []
+        }
+      }
+    },
+    {
+      "address": "aws_globalaccelerator_listener.https",
+      "mode": "managed",
+      "type": "aws_globalaccelerator_listener",
+      "name": "https",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "client_affinity": "NONE",
+          "port_range": [{ "from_port": 443, "to_port": 443 }],
+          "protocol": "TCP",
+          "timeouts": null
+        },
+        "after_unknown": {
+          "accelerator_arn": true,
+          "arn": true,
+          "id": true,
+          "port_range": [{}]
+        },
+        "before_sensitive": false,
+        "after_sensitive": { "port_range": [{}] }
+      }
+    },
+    {
+      "address": "aws_launch_template.us_east_1",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "us_east_1",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "block_device_mappings": [],
+          "capacity_reservation_specification": [],
+          "cpu_options": [],
+          "credit_specification": [],
+          "description": null,
+          "disable_api_stop": null,
+          "disable_api_termination": null,
+          "ebs_optimized": null,
+          "enclave_options": [],
+          "hibernation_options": [],
+          "iam_instance_profile": [],
+          "image_id": "ami-1",
+          "instance_initiated_shutdown_behavior": null,
+          "instance_market_options": [],
+          "instance_requirements": [],
+          "instance_type": "m7g.large",
+          "kernel_id": null,
+          "key_name": null,
+          "license_specification": [],
+          "maintenance_options": [],
+          "monitoring": [],
+          "name": "loadbeam-us-east-1",
+          "network_interfaces": [],
+          "placement": [],
+          "private_dns_name_options": [],
+          "ram_disk_id": null,
+          "region": "us-east-1",
+          "security_group_names": null,
+          "tag_specifications": [],
+          "tags": null,
+          "update_default_version": null,
+          "user_data": null,
+          "vpc_security_group_ids": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "block_device_mappings": [],
+          "capacity_reservation_specification": [],
+          "cpu_options": [],
+          "credit_specification": [],
+          "default_version": true,
+          "enclave_options": [],
+          "hibernation_options": [],
+          "iam_instance_profile": [],
+          "id": true,
+          "instance_market_options": [],
+          "instance_requirements": [],
+          "latest_version": true,
+          "license_specification": [],
+          "maintenance_options": [],
+          "metadata_options": true,
+          "monitoring": [],
+          "name_prefix": true,
+          "network_interfaces": [],
+          "placement": [],
+          "private_dns_name_options": [],
+          "tag_specifications": [],
+          "tags_all": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "block_device_mappings": [],
+          "capacity_reservation_specification": [],
+          "cpu_options": [],
+          "credit_specification": [],
+          "enclave_options": [],
+          "hibernation_options": [],
+          "iam_instance_profile": [],
+          "instance_market_options": [],
+          "instance_requirements": [],
+          "license_specification": [],
+          "maintenance_options": [],
+          "metadata_options": [],
+          "monitoring": [],
+          "network_interfaces": [],
+          "placement": [],
+          "private_dns_name_options": [],
+          "tag_specifications": [],
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_launch_template.us_west_2",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "us_west_2",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "block_device_mappings": [],
+          "capacity_reservation_specification": [],
+          "cpu_options": [],
+          "credit_specification": [],
+          "description": null,
+          "disable_api_stop": null,
+          "disable_api_termination": null,
+          "ebs_optimized": null,
+          "enclave_options": [],
+          "hibernation_options": [],
+          "iam_instance_profile": [],
+          "image_id": "ami-2",
+          "instance_initiated_shutdown_behavior": null,
+          "instance_market_options": [],
+          "instance_requirements": [],
+          "instance_type": "m7g.large",
+          "kernel_id": null,
+          "key_name": null,
+          "license_specification": [],
+          "maintenance_options": [],
+          "monitoring": [],
+          "name": "loadbeam-us-west-2",
+          "network_interfaces": [],
+          "placement": [],
+          "private_dns_name_options": [],
+          "ram_disk_id": null,
+          "region": "us-west-2",
+          "security_group_names": null,
+          "tag_specifications": [],
+          "tags": null,
+          "update_default_version": null,
+          "user_data": null,
+          "vpc_security_group_ids": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "block_device_mappings": [],
+          "capacity_reservation_specification": [],
+          "cpu_options": [],
+          "credit_specification": [],
+          "default_version": true,
+          "enclave_options": [],
+          "hibernation_options": [],
+          "iam_instance_profile": [],
+          "id": true,
+          "instance_market_options": [],
+          "instance_requirements": [],
+          "latest_version": true,
+          "license_specification": [],
+          "maintenance_options": [],
+          "metadata_options": true,
+          "monitoring": [],
+          "name_prefix": true,
+          "network_interfaces": [],
+          "placement": [],
+          "private_dns_name_options": [],
+          "tag_specifications": [],
+          "tags_all": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "block_device_mappings": [],
+          "capacity_reservation_specification": [],
+          "cpu_options": [],
+          "credit_specification": [],
+          "enclave_options": [],
+          "hibernation_options": [],
+          "iam_instance_profile": [],
+          "instance_market_options": [],
+          "instance_requirements": [],
+          "license_specification": [],
+          "maintenance_options": [],
+          "metadata_options": [],
+          "monitoring": [],
+          "network_interfaces": [],
+          "placement": [],
+          "private_dns_name_options": [],
+          "tag_specifications": [],
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_lb.us_east_1",
+      "mode": "managed",
+      "type": "aws_lb",
+      "name": "us_east_1",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "access_logs": [],
+          "client_keep_alive": 3600,
+          "connection_logs": [],
+          "customer_owned_ipv4_pool": null,
+          "desync_mitigation_mode": "defensive",
+          "dns_record_client_routing_policy": null,
+          "drop_invalid_header_fields": false,
+          "enable_cross_zone_load_balancing": null,
+          "enable_deletion_protection": false,
+          "enable_http2": true,
+          "enable_tls_version_and_cipher_suite_headers": false,
+          "enable_waf_fail_open": false,
+          "enable_xff_client_port": false,
+          "enable_zonal_shift": false,
+          "health_check_logs": [],
+          "idle_timeout": 60,
+          "ipam_pools": [],
+          "load_balancer_type": "application",
+          "minimum_load_balancer_capacity": [],
+          "name": "loadbeam-us-east-1",
+          "preserve_host_header": false,
+          "region": "us-east-1",
+          "subnets": ["subnet-a1", "subnet-b1", "subnet-c1"],
+          "tags": { "loadbeam": "stack" },
+          "tags_all": { "loadbeam": "stack" },
+          "timeouts": null,
+          "xff_header_processing_mode": "append"
+        },
+        "after_unknown": {
+          "access_logs": [],
+          "arn": true,
+          "arn_suffix": true,
+          "connection_logs": [],
+          "dns_name": true,
+          "enforce_security_group_inbound_rules_on_private_link_traffic": true,
+          "health_check_logs": [],
+          "id": true,
+          "internal": true,
+          "ip_address_type": true,
+          "ipam_pools": [],
+          "minimum_load_balancer_capacity": [],
+          "name_prefix": true,
+          "secondary_ips_auto_assigned_per_subnet": true,
+          "security_groups": true,
+          "subnet_mapping": true,
+          "subnets": [false, false, false],
+          "tags": {},
+          "tags_all": {},
+          "vpc_id": true,
+          "zone_id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "access_logs": [],
+          "connection_logs": [],
+          "health_check_logs": [],
+          "ipam_pools": [],
+          "minimum_load_balancer_capacity": [],
+          "security_groups": [],
+          "subnet_mapping": [],
+          "subnets": [false, false, false],
+          "tags": {},
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_lb.us_west_2",
+      "mode": "managed",
+      "type": "aws_lb",
+      "name": "us_west_2",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "access_logs": [],
+          "client_keep_alive": 3600,
+          "connection_logs": [],
+          "customer_owned_ipv4_pool": null,
+          "desync_mitigation_mode": "defensive",
+          "dns_record_client_routing_policy": null,
+          "drop_invalid_header_fields": false,
+          "enable_cross_zone_load_balancing": null,
+          "enable_deletion_protection": false,
+          "enable_http2": true,
+          "enable_tls_version_and_cipher_suite_headers": false,
+          "enable_waf_fail_open": false,
+          "enable_xff_client_port": false,
+          "enable_zonal_shift": false,
+          "health_check_logs": [],
+          "idle_timeout": 60,
+          "ipam_pools": [],
+          "load_balancer_type": "application",
+          "minimum_load_balancer_capacity": [],
+          "name": "loadbeam-us-west-2",
+          "preserve_host_header": false,
+          "region": "us-west-2",
+          "subnets": ["subnet-a2", "subnet-b2", "subnet-c2"],
+          "tags": { "loadbeam": "stack" },
+          "tags_all": { "loadbeam": "stack" },
+          "timeouts": null,
+          "xff_header_processing_mode": "append"
+        },
+        "after_unknown": {
+          "access_logs": [],
+          "arn": true,
+          "arn_suffix": true,
+          "connection_logs": [],
+          "dns_name": true,
+          "enforce_security_group_inbound_rules_on_private_link_traffic": true,
+          "health_check_logs": [],
+          "id": true,
+          "internal": true,
+          "ip_address_type": true,
+          "ipam_pools": [],
+          "minimum_load_balancer_capacity": [],
+          "name_prefix": true,
+          "secondary_ips_auto_assigned_per_subnet": true,
+          "security_groups": true,
+          "subnet_mapping": true,
+          "subnets": [false, false, false],
+          "tags": {},
+          "tags_all": {},
+          "vpc_id": true,
+          "zone_id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "access_logs": [],
+          "connection_logs": [],
+          "health_check_logs": [],
+          "ipam_pools": [],
+          "minimum_load_balancer_capacity": [],
+          "security_groups": [],
+          "subnet_mapping": [],
+          "subnets": [false, false, false],
+          "tags": {},
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_lb_listener.us_east_1",
+      "mode": "managed",
+      "type": "aws_lb_listener",
+      "name": "us_east_1",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "alpn_policy": null,
+          "certificate_arn": "arn:aws:acm:us-east-1:111111111111:certificate/x",
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "jwt_validation": [],
+              "redirect": [],
+              "type": "forward"
+            }
+          ],
+          "port": 443,
+          "protocol": "HTTPS",
+          "region": "us-east-1",
+          "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
+          "tags": null,
+          "timeouts": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "jwt_validation": [],
+              "order": true,
+              "redirect": [],
+              "target_group_arn": true
+            }
+          ],
+          "id": true,
+          "load_balancer_arn": true,
+          "mutual_authentication": true,
+          "routing_http_request_x_amzn_mtls_clientcert_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": true,
+          "routing_http_request_x_amzn_tls_cipher_suite_header_name": true,
+          "routing_http_request_x_amzn_tls_version_header_name": true,
+          "routing_http_response_access_control_allow_credentials_header_value": true,
+          "routing_http_response_access_control_allow_headers_header_value": true,
+          "routing_http_response_access_control_allow_methods_header_value": true,
+          "routing_http_response_access_control_allow_origin_header_value": true,
+          "routing_http_response_access_control_expose_headers_header_value": true,
+          "routing_http_response_access_control_max_age_header_value": true,
+          "routing_http_response_content_security_policy_header_value": true,
+          "routing_http_response_server_enabled": true,
+          "routing_http_response_strict_transport_security_header_value": true,
+          "routing_http_response_x_content_type_options_header_value": true,
+          "routing_http_response_x_frame_options_header_value": true,
+          "tags_all": true,
+          "tcp_idle_timeout_seconds": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "jwt_validation": [],
+              "redirect": []
+            }
+          ],
+          "mutual_authentication": [],
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_lb_listener.us_west_2",
+      "mode": "managed",
+      "type": "aws_lb_listener",
+      "name": "us_west_2",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "alpn_policy": null,
+          "certificate_arn": "arn:aws:acm:us-west-2:111111111111:certificate/y",
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "jwt_validation": [],
+              "redirect": [],
+              "type": "forward"
+            }
+          ],
+          "port": 443,
+          "protocol": "HTTPS",
+          "region": "us-west-2",
+          "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
+          "tags": null,
+          "timeouts": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "jwt_validation": [],
+              "order": true,
+              "redirect": [],
+              "target_group_arn": true
+            }
+          ],
+          "id": true,
+          "load_balancer_arn": true,
+          "mutual_authentication": true,
+          "routing_http_request_x_amzn_mtls_clientcert_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_issuer_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_leaf_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_serial_number_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_subject_header_name": true,
+          "routing_http_request_x_amzn_mtls_clientcert_validity_header_name": true,
+          "routing_http_request_x_amzn_tls_cipher_suite_header_name": true,
+          "routing_http_request_x_amzn_tls_version_header_name": true,
+          "routing_http_response_access_control_allow_credentials_header_value": true,
+          "routing_http_response_access_control_allow_headers_header_value": true,
+          "routing_http_response_access_control_allow_methods_header_value": true,
+          "routing_http_response_access_control_allow_origin_header_value": true,
+          "routing_http_response_access_control_expose_headers_header_value": true,
+          "routing_http_response_access_control_max_age_header_value": true,
+          "routing_http_response_content_security_policy_header_value": true,
+          "routing_http_response_server_enabled": true,
+          "routing_http_response_strict_transport_security_header_value": true,
+          "routing_http_response_x_content_type_options_header_value": true,
+          "routing_http_response_x_frame_options_header_value": true,
+          "tags_all": true,
+          "tcp_idle_timeout_seconds": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "default_action": [
+            {
+              "authenticate_cognito": [],
+              "authenticate_oidc": [],
+              "fixed_response": [],
+              "forward": [],
+              "jwt_validation": [],
+              "redirect": []
+            }
+          ],
+          "mutual_authentication": [],
+          "tags_all": {}
+        }
+      }
+    },
+    {
+      "address": "aws_lb_target_group.us_east_1",
+      "mode": "managed",
+      "type": "aws_lb_target_group",
+      "name": "us_east_1",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "deregistration_delay": "300",
+          "health_check": [
+            {
+              "enabled": true,
+              "healthy_threshold": 5,
+              "interval": 30,
+              "path": "/",
+              "port": "traffic-port",
+              "protocol": "HTTP",
+              "timeout": 5,
+              "unhealthy_threshold": 2
+            }
+          ],
+          "lambda_multi_value_headers_enabled": false,
+          "load_balancing_algorithm_type": "round_robin",
+          "load_balancing_cross_zone_enabled": "true",
+          "name": "loadbeam-us-east-1",
+          "port": 80,
+          "protocol": "HTTP",
+          "proxy_protocol_v2": false,
+          "region": "us-east-1",
+          "slow_start": 0,
+          "tags": null,
+          "target_control_port": null,
+          "target_group_health": [
+            {
+              "dns_failover": [],
+              "unhealthy_state_routing": [
+                {
+                  "minimum_healthy_targets_count": 1,
+                  "minimum_healthy_targets_percentage": "off"
+                }
+              ]
+            }
+          ],
+          "target_type": "instance",
+          "vpc_id": "vpc-1"
+        },
+        "after_unknown": {
+          "arn": true,
+          "arn_suffix": true,
+          "connection_termination": true,
+          "health_check": [{ "matcher": true }],
+          "id": true,
+          "ip_address_type": true,
+          "load_balancer_arns": true,
+          "load_balancing_anomaly_mitigation": true,
+          "name_prefix": true,
+          "preserve_client_ip": true,
+          "protocol_version": true,
+          "stickiness": true,
+          "tags_all": true,
+          "target_failover": true,
+          "target_group_health": [
+            { "dns_failover": [], "unhealthy_state_routing": [{}] }
+          ],
+          "target_health_state": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "health_check": [{}],
+          "load_balancer_arns": [],
+          "stickiness": [],
+          "tags_all": {},
+          "target_failover": [],
+          "target_group_health": [
+            { "dns_failover": [], "unhealthy_state_routing": [{}] }
+          ],
+          "target_health_state": []
+        }
+      }
+    },
+    {
+      "address": "aws_lb_target_group.us_west_2",
+      "mode": "managed",
+      "type": "aws_lb_target_group",
+      "name": "us_west_2",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "deregistration_delay": "300",
+          "health_check": [
+            {
+              "enabled": true,
+              "healthy_threshold": 5,
+              "interval": 30,
+              "path": "/",
+              "port": "traffic-port",
+              "protocol": "HTTP",
+              "timeout": 5,
+              "unhealthy_threshold": 2
+            }
+          ],
+          "lambda_multi_value_headers_enabled": false,
+          "load_balancing_algorithm_type": "round_robin",
+          "load_balancing_cross_zone_enabled": "true",
+          "name": "loadbeam-us-west-2",
+          "port": 80,
+          "protocol": "HTTP",
+          "proxy_protocol_v2": false,
+          "region": "us-west-2",
+          "slow_start": 0,
+          "tags": null,
+          "target_control_port": null,
+          "target_group_health": [
+            {
+              "dns_failover": [],
+              "unhealthy_state_routing": [
+                {
+                  "minimum_healthy_targets_count": 1,
+                  "minimum_healthy_targets_percentage": "off"
+                }
+              ]
+            }
+          ],
+          "target_type": "instance",
+          "vpc_id": "vpc-2"
+        },
+        "after_unknown": {
+          "arn": true,
+          "arn_suffix": true,
+          "connection_termination": true,
+          "health_check": [{ "matcher": true }],
+          "id": true,
+          "ip_address_type": true,
+          "load_balancer_arns": true,
+          "load_balancing_anomaly_mitigation": true,
+          "name_prefix": true,
+          "preserve_client_ip": true,
+          "protocol_version": true,
+          "stickiness": true,
+          "tags_all": true,
+          "target_failover": true,
+          "target_group_health": [
+            { "dns_failover": [], "unhealthy_state_routing": [{}] }
+          ],
+          "target_health_state": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "health_check": [{}],
+          "load_balancer_arns": [],
+          "stickiness": [],
+          "tags_all": {},
+          "target_failover": [],
+          "target_group_health": [
+            { "dns_failover": [], "unhealthy_state_routing": [{}] }
+          ],
+          "target_health_state": []
+        }
+      }
+    }
+  ],
+  "output_changes": {
+    "accelerator_dns_name": {
+      "actions": ["create"],
+      "before": null,
+      "after_unknown": true,
+      "before_sensitive": false,
+      "after_sensitive": false
+    }
+  },
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "name": "aws",
+        "full_name": "registry.opentofu.org/hashicorp/aws",
+        "version_constraint": "~\u003e 6.0"
+      },
+      "aws.us_east_1": {
+        "name": "aws",
+        "full_name": "registry.opentofu.org/hashicorp/aws",
+        "alias": "us_east_1",
+        "version_constraint": "~\u003e 6.0",
+        "expressions": {
+          "access_key": { "constant_value": "test" },
+          "region": { "constant_value": "us-east-1" },
+          "secret_key": { "constant_value": "test" },
+          "skip_credentials_validation": { "constant_value": true },
+          "skip_metadata_api_check": { "constant_value": true },
+          "skip_region_validation": { "constant_value": true },
+          "skip_requesting_account_id": { "constant_value": true }
+        }
+      },
+      "aws.us_west_2": {
+        "name": "aws",
+        "full_name": "registry.opentofu.org/hashicorp/aws",
+        "alias": "us_west_2",
+        "version_constraint": "~\u003e 6.0",
+        "expressions": {
+          "access_key": { "constant_value": "test" },
+          "region": { "constant_value": "us-west-2" },
+          "secret_key": { "constant_value": "test" },
+          "skip_credentials_validation": { "constant_value": true },
+          "skip_metadata_api_check": { "constant_value": true },
+          "skip_region_validation": { "constant_value": true },
+          "skip_requesting_account_id": { "constant_value": true }
+        }
+      }
+    },
+    "root_module": {
+      "outputs": {
+        "accelerator_dns_name": {
+          "expression": {
+            "references": [
+              "aws_globalaccelerator_accelerator.proposed.dns_name",
+              "aws_globalaccelerator_accelerator.proposed"
+            ]
+          },
+          "description": "Point your domain here, with a CNAME or your DNS provider's alias."
+        }
+      },
+      "resources": [
+        {
+          "address": "aws_autoscaling_group.us_east_1",
+          "mode": "managed",
+          "type": "aws_autoscaling_group",
+          "name": "us_east_1",
+          "provider_config_key": "aws.us_east_1",
+          "expressions": {
+            "default_instance_warmup": { "constant_value": 60 },
+            "desired_capacity": { "constant_value": 12 },
+            "health_check_grace_period": { "constant_value": 300 },
+            "health_check_type": { "constant_value": "EC2" },
+            "launch_template": [
+              {
+                "id": {
+                  "references": [
+                    "aws_launch_template.us_east_1.id",
+                    "aws_launch_template.us_east_1"
+                  ]
+                },
+                "version": { "constant_value": "$Latest" }
+              }
+            ],
+            "max_size": { "constant_value": 24 },
+            "min_size": { "constant_value": 12 },
+            "name": { "constant_value": "loadbeam-us-east-1" },
+            "target_group_arns": {
+              "references": [
+                "aws_lb_target_group.us_east_1.arn",
+                "aws_lb_target_group.us_east_1"
+              ]
+            },
+            "vpc_zone_identifier": {
+              "references": ["var.us_east_1.subnet_ids", "var.us_east_1"]
+            }
+          },
+          "schema_version": 1
+        },
+        {
+          "address": "aws_autoscaling_group.us_west_2",
+          "mode": "managed",
+          "type": "aws_autoscaling_group",
+          "name": "us_west_2",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "default_instance_warmup": { "constant_value": 60 },
+            "desired_capacity": { "constant_value": 12 },
+            "health_check_grace_period": { "constant_value": 300 },
+            "health_check_type": { "constant_value": "EC2" },
+            "launch_template": [
+              {
+                "id": {
+                  "references": [
+                    "aws_launch_template.us_west_2.id",
+                    "aws_launch_template.us_west_2"
+                  ]
+                },
+                "version": { "constant_value": "$Latest" }
+              }
+            ],
+            "max_size": { "constant_value": 24 },
+            "min_size": { "constant_value": 12 },
+            "name": { "constant_value": "loadbeam-us-west-2" },
+            "target_group_arns": {
+              "references": [
+                "aws_lb_target_group.us_west_2.arn",
+                "aws_lb_target_group.us_west_2"
+              ]
+            },
+            "vpc_zone_identifier": {
+              "references": ["var.us_west_2.subnet_ids", "var.us_west_2"]
+            }
+          },
+          "schema_version": 1
+        },
+        {
+          "address": "aws_autoscaling_policy.us_east_1",
+          "mode": "managed",
+          "type": "aws_autoscaling_policy",
+          "name": "us_east_1",
+          "provider_config_key": "aws.us_east_1",
+          "expressions": {
+            "autoscaling_group_name": {
+              "references": [
+                "aws_autoscaling_group.us_east_1.name",
+                "aws_autoscaling_group.us_east_1"
+              ]
+            },
+            "name": { "constant_value": "loadbeam-cpu-us-east-1" },
+            "policy_type": { "constant_value": "TargetTrackingScaling" },
+            "target_tracking_configuration": [
+              {
+                "predefined_metric_specification": [
+                  {
+                    "predefined_metric_type": {
+                      "constant_value": "ASGAverageCPUUtilization"
+                    }
+                  }
+                ],
+                "target_value": { "constant_value": 50 }
+              }
+            ]
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_autoscaling_policy.us_west_2",
+          "mode": "managed",
+          "type": "aws_autoscaling_policy",
+          "name": "us_west_2",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "autoscaling_group_name": {
+              "references": [
+                "aws_autoscaling_group.us_west_2.name",
+                "aws_autoscaling_group.us_west_2"
+              ]
+            },
+            "name": { "constant_value": "loadbeam-cpu-us-west-2" },
+            "policy_type": { "constant_value": "TargetTrackingScaling" },
+            "target_tracking_configuration": [
+              {
+                "predefined_metric_specification": [
+                  {
+                    "predefined_metric_type": {
+                      "constant_value": "ASGAverageCPUUtilization"
+                    }
+                  }
+                ],
+                "target_value": { "constant_value": 50 }
+              }
+            ]
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_globalaccelerator_accelerator.proposed",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_accelerator",
+          "name": "proposed",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "enabled": { "constant_value": true },
+            "ip_address_type": { "constant_value": "IPV4" },
+            "name": { "constant_value": "loadbeam-proposed" },
+            "tags": { "constant_value": { "loadbeam": "stack" } }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_globalaccelerator_endpoint_group.us_east_1",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_endpoint_group",
+          "name": "us_east_1",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "endpoint_configuration": [
+              {
+                "endpoint_id": {
+                  "references": ["aws_lb.us_east_1.arn", "aws_lb.us_east_1"]
+                },
+                "weight": { "constant_value": 128 }
+              }
+            ],
+            "endpoint_group_region": { "constant_value": "us-east-1" },
+            "listener_arn": {
+              "references": [
+                "aws_globalaccelerator_listener.https.arn",
+                "aws_globalaccelerator_listener.https"
+              ]
+            },
+            "traffic_dial_percentage": { "constant_value": 100 }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_globalaccelerator_endpoint_group.us_west_2",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_endpoint_group",
+          "name": "us_west_2",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "endpoint_configuration": [
+              {
+                "endpoint_id": {
+                  "references": ["aws_lb.us_west_2.arn", "aws_lb.us_west_2"]
+                },
+                "weight": { "constant_value": 128 }
+              }
+            ],
+            "endpoint_group_region": { "constant_value": "us-west-2" },
+            "listener_arn": {
+              "references": [
+                "aws_globalaccelerator_listener.https.arn",
+                "aws_globalaccelerator_listener.https"
+              ]
+            },
+            "traffic_dial_percentage": { "constant_value": 100 }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_globalaccelerator_listener.https",
+          "mode": "managed",
+          "type": "aws_globalaccelerator_listener",
+          "name": "https",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "accelerator_arn": {
+              "references": [
+                "aws_globalaccelerator_accelerator.proposed.arn",
+                "aws_globalaccelerator_accelerator.proposed"
+              ]
+            },
+            "port_range": [
+              {
+                "from_port": { "constant_value": 443 },
+                "to_port": { "constant_value": 443 }
+              }
+            ],
+            "protocol": { "constant_value": "TCP" }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_launch_template.us_east_1",
+          "mode": "managed",
+          "type": "aws_launch_template",
+          "name": "us_east_1",
+          "provider_config_key": "aws.us_east_1",
+          "expressions": {
+            "image_id": {
+              "references": ["var.us_east_1.ami_id", "var.us_east_1"]
+            },
+            "instance_type": { "constant_value": "m7g.large" },
+            "name": { "constant_value": "loadbeam-us-east-1" }
+          },
+          "schema_version": 1
+        },
+        {
+          "address": "aws_launch_template.us_west_2",
+          "mode": "managed",
+          "type": "aws_launch_template",
+          "name": "us_west_2",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "image_id": {
+              "references": ["var.us_west_2.ami_id", "var.us_west_2"]
+            },
+            "instance_type": { "constant_value": "m7g.large" },
+            "name": { "constant_value": "loadbeam-us-west-2" }
+          },
+          "schema_version": 1
+        },
+        {
+          "address": "aws_lb.us_east_1",
+          "mode": "managed",
+          "type": "aws_lb",
+          "name": "us_east_1",
+          "provider_config_key": "aws.us_east_1",
+          "expressions": {
+            "load_balancer_type": { "constant_value": "application" },
+            "name": { "constant_value": "loadbeam-us-east-1" },
+            "subnets": {
+              "references": ["var.us_east_1.subnet_ids", "var.us_east_1"]
+            },
+            "tags": { "constant_value": { "loadbeam": "stack" } }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_lb.us_west_2",
+          "mode": "managed",
+          "type": "aws_lb",
+          "name": "us_west_2",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "load_balancer_type": { "constant_value": "application" },
+            "name": { "constant_value": "loadbeam-us-west-2" },
+            "subnets": {
+              "references": ["var.us_west_2.subnet_ids", "var.us_west_2"]
+            },
+            "tags": { "constant_value": { "loadbeam": "stack" } }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_lb_listener.us_east_1",
+          "mode": "managed",
+          "type": "aws_lb_listener",
+          "name": "us_east_1",
+          "provider_config_key": "aws.us_east_1",
+          "expressions": {
+            "certificate_arn": {
+              "references": ["var.us_east_1.certificate_arn", "var.us_east_1"]
+            },
+            "default_action": [
+              {
+                "target_group_arn": {
+                  "references": [
+                    "aws_lb_target_group.us_east_1.arn",
+                    "aws_lb_target_group.us_east_1"
+                  ]
+                },
+                "type": { "constant_value": "forward" }
+              }
+            ],
+            "load_balancer_arn": {
+              "references": ["aws_lb.us_east_1.arn", "aws_lb.us_east_1"]
+            },
+            "port": { "constant_value": 443 },
+            "protocol": { "constant_value": "HTTPS" },
+            "ssl_policy": {
+              "constant_value": "ELBSecurityPolicy-TLS13-1-2-2021-06"
+            }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_lb_listener.us_west_2",
+          "mode": "managed",
+          "type": "aws_lb_listener",
+          "name": "us_west_2",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "certificate_arn": {
+              "references": ["var.us_west_2.certificate_arn", "var.us_west_2"]
+            },
+            "default_action": [
+              {
+                "target_group_arn": {
+                  "references": [
+                    "aws_lb_target_group.us_west_2.arn",
+                    "aws_lb_target_group.us_west_2"
+                  ]
+                },
+                "type": { "constant_value": "forward" }
+              }
+            ],
+            "load_balancer_arn": {
+              "references": ["aws_lb.us_west_2.arn", "aws_lb.us_west_2"]
+            },
+            "port": { "constant_value": 443 },
+            "protocol": { "constant_value": "HTTPS" },
+            "ssl_policy": {
+              "constant_value": "ELBSecurityPolicy-TLS13-1-2-2021-06"
+            }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_lb_target_group.us_east_1",
+          "mode": "managed",
+          "type": "aws_lb_target_group",
+          "name": "us_east_1",
+          "provider_config_key": "aws.us_east_1",
+          "expressions": {
+            "health_check": [
+              {
+                "healthy_threshold": { "constant_value": 5 },
+                "interval": { "constant_value": 30 },
+                "path": { "references": ["var.health_check_path"] },
+                "protocol": { "constant_value": "HTTP" },
+                "timeout": { "constant_value": 5 },
+                "unhealthy_threshold": { "constant_value": 2 }
+              }
+            ],
+            "load_balancing_algorithm_type": {
+              "constant_value": "round_robin"
+            },
+            "load_balancing_cross_zone_enabled": { "constant_value": "true" },
+            "name": { "constant_value": "loadbeam-us-east-1" },
+            "port": { "references": ["var.target_port"] },
+            "protocol": { "constant_value": "HTTP" },
+            "target_group_health": [
+              {
+                "unhealthy_state_routing": [
+                  {
+                    "minimum_healthy_targets_count": { "constant_value": "1" },
+                    "minimum_healthy_targets_percentage": {
+                      "constant_value": "off"
+                    }
+                  }
+                ]
+              }
+            ],
+            "target_type": { "constant_value": "instance" },
+            "vpc_id": {
+              "references": ["var.us_east_1.vpc_id", "var.us_east_1"]
+            }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_lb_target_group.us_west_2",
+          "mode": "managed",
+          "type": "aws_lb_target_group",
+          "name": "us_west_2",
+          "provider_config_key": "aws.us_west_2",
+          "expressions": {
+            "health_check": [
+              {
+                "healthy_threshold": { "constant_value": 5 },
+                "interval": { "constant_value": 30 },
+                "path": { "references": ["var.health_check_path"] },
+                "protocol": { "constant_value": "HTTP" },
+                "timeout": { "constant_value": 5 },
+                "unhealthy_threshold": { "constant_value": 2 }
+              }
+            ],
+            "load_balancing_algorithm_type": {
+              "constant_value": "round_robin"
+            },
+            "load_balancing_cross_zone_enabled": { "constant_value": "true" },
+            "name": { "constant_value": "loadbeam-us-west-2" },
+            "port": { "references": ["var.target_port"] },
+            "protocol": { "constant_value": "HTTP" },
+            "target_group_health": [
+              {
+                "unhealthy_state_routing": [
+                  {
+                    "minimum_healthy_targets_count": { "constant_value": "1" },
+                    "minimum_healthy_targets_percentage": {
+                      "constant_value": "off"
+                    }
+                  }
+                ]
+              }
+            ],
+            "target_type": { "constant_value": "instance" },
+            "vpc_id": {
+              "references": ["var.us_west_2.vpc_id", "var.us_west_2"]
+            }
+          },
+          "schema_version": 0
+        }
+      ],
+      "variables": {
+        "health_check_path": {
+          "type": "string",
+          "default": "/",
+          "description": "The page health checks ask for."
+        },
+        "target_port": {
+          "type": "number",
+          "default": 80,
+          "description": "The port your app listens on."
+        },
+        "us_east_1": {
+          "type": [
+            "object",
+            {
+              "ami_id": "string",
+              "certificate_arn": "string",
+              "subnet_ids": ["list", "string"],
+              "vpc_id": "string"
+            }
+          ],
+          "description": "Your network, image and certificate in us-east-1.",
+          "required": true
+        },
+        "us_west_2": {
+          "type": [
+            "object",
+            {
+              "ami_id": "string",
+              "certificate_arn": "string",
+              "subnet_ids": ["list", "string"],
+              "vpc_id": "string"
+            }
+          ],
+          "description": "Your network, image and certificate in us-west-2.",
+          "required": true
+        }
+      }
+    }
+  },
+  "relevant_attributes": [
+    { "resource": "aws_autoscaling_group.us_east_1", "attribute": ["name"] },
+    { "resource": "aws_autoscaling_group.us_west_2", "attribute": ["name"] },
+    {
+      "resource": "aws_globalaccelerator_accelerator.proposed",
+      "attribute": ["arn"]
+    },
+    {
+      "resource": "aws_globalaccelerator_accelerator.proposed",
+      "attribute": ["dns_name"]
+    },
+    {
+      "resource": "aws_globalaccelerator_listener.https",
+      "attribute": ["arn"]
+    },
+    { "resource": "aws_launch_template.us_east_1", "attribute": ["id"] },
+    { "resource": "aws_launch_template.us_west_2", "attribute": ["id"] },
+    { "resource": "aws_lb.us_east_1", "attribute": ["arn"] },
+    { "resource": "aws_lb.us_west_2", "attribute": ["arn"] },
+    { "resource": "aws_lb_target_group.us_east_1", "attribute": ["arn"] },
+    { "resource": "aws_lb_target_group.us_west_2", "attribute": ["arn"] }
+  ],
+  "timestamp": "2026-12-31T16:14:34Z",
+  "errored": false
+}

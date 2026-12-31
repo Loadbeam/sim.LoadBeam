@@ -856,7 +856,7 @@ goal.
 - To try another value for one run, see 6.5 Overriding a setting.
 - To compare combinations and save the cheapest that meets the goal, see 6.6
   Comparing settings.
-- To check the stack on every pull request, see 6.9 CI/CD pipelines. Name the
+- To check the stack on every pull request, see 6.10 CI/CD pipelines. Name the
   version, such as `npx loadbeam@0.13.0 run`, so a new release never changes a
   result in the middle of a pull request.
 - To measure the values `init` left commented out, see 6.3 Creating a stack
@@ -971,6 +971,36 @@ so. Large numbers are written with commas, such as 1,000,000.
   by hand leaves it as it is. Change both together, or run
   `loadbeam run --set stack.instanceType=<type> --save`, which scales it by the
   vCPUs, as the simulator does.
+
+#### Explaining a cause that isn't a setting
+
+Each event in a run names the cause behind it, such as `nodeFailover 30`. Most
+causes are settings, but some are what AWS does by itself, and some follow
+from other settings. `explain` knows them all, says who sets each one, and
+names the settings related to it:
+
+```sh
+npx loadbeam explain nodeFailover
+```
+
+```text
+nodeFailover: A lost zone leaves DNS
+  When a zone is lost, the address of its load balancer node leaves the load
+  balancer's DNS name. AWS checks every node and removes a dead one, but
+  doesn't say how fast, so the simulator takes 30 s. Clients that kept the
+  address go on using it for up to 60 s, the TTL of the load balancer's own
+  DNS name. So when clients find the stack through DNS, no setting recovers
+  from a lost zone in under about 90 s. Global Accelerator moves traffic
+  itself, without waiting for DNS.
+
+  Set by AWS, so it is not in a stack file.
+
+  Related: stack.entry, stack.dnsPercent
+```
+
+When a lost zone misses a recovery goal shorter than that, the run says so
+under the result and suggests `--set stack.entry=accelerator`, since no other
+setting can meet it.
 
 ### 6.3 Creating a stack file
 
@@ -1184,7 +1214,7 @@ counts:
 | Field | Holds |
 |---|---|
 | `apiVersion` | The shape of the file, `loadbeam/v1` |
-| `engine` | The engine the results were checked on. See 6.11 Upgrades |
+| `engine` | The engine the results were checked on. See 6.12 Upgrades |
 | `stack` | Regions and zones, targets, auto scaling, the load balancer, health checks, DNS and the entry point. Each setting names its AWS setting in brackets |
 | `load` | Requests a second on a normal day, where they come from (`worldwide`, or `own` with `shares` from Customer locations below), the peak as a multiple (1 to 20) and the response size |
 | `goal` | `recovery` in seconds (1 to 270), and `availability`: 0.99, 0.999, 0.9995 or 0.9999 |
@@ -1524,6 +1554,8 @@ report, JSON for scripts and agents, or a Markdown summary.
 | `--report <file>` | Writes the report as one HTML page: the verdict, the SLO for each failure, what the stack did and the setting behind it, the traffic, the configuration and the cost |
 | `--json` | Prints every result, and every event with the setting behind it, for scripts and agents |
 | `--summary <file>` | Also appends a Markdown table, for `$GITHUB_STEP_SUMMARY` or a pull request comment |
+| `--plan <file>` | First checks the file against a Terraform plan from `terraform show -json`. See 6.9 Checking the Terraform plan |
+| `--state <file>` | The same, against the state after `terraform apply` |
 | `--no-color` | Plain text. Colour is also off when output is not a terminal, or `NO_COLOR` is set |
 | `--no-pace` | Prints the results at once. In a terminal they play at the simulator's speed, 16 simulated seconds to a real second, and any key skips to the end. They never play with `--json`, `--out -`, `--summary` or `--vary`, when output isn't a terminal, or when `CI` is set |
 
@@ -1561,9 +1593,11 @@ request on it without reading the output.
 | `0` | The stack meets the goal in every failure tested |
 | `1` | It misses the goal in at least one |
 | `2` | The file or the command cannot be used, or the run stopped |
+| `3` | The file does not match the Terraform plan given with `--plan`, or the state given with `--state`, so nothing was run |
 
 Only a missed goal exits with `1`, so a pipeline can tell a weak stack from a
-broken file. A missed goal still writes the report. A report that cannot be
+broken file, and only a difference from the plan or state exits with `3`. A
+value the plan doesn't know yet is listed, and never changes the exit code. A missed goal still writes the report. A report that cannot be
 written, or that would replace the stack file, exits with `2`.
 
 With `--vary`, `0` means at least one run meets the goal and `1` that none does.
@@ -1571,12 +1605,269 @@ With `--vary`, `0` means at least one run meets the goal and `1` that none does.
 `explain` and `init` exit with `0`, or `2` when what they were given can't be
 used.
 
-### 6.9 CI/CD pipelines
+### 6.9 Checking the Terraform plan
+
+Fail the pipeline when `stack.yaml` no longer matches the infrastructure you are
+about to deploy.
+
+#### About checking the plan
+
+A run is only as good as its stack file. If someone changes a health check in
+the Terraform and not in `stack.yaml`, every run after that tests a stack you
+no longer have.
+
+`--plan` compares `stack.yaml` with the Terraform plan before it runs anything.
+Each setting that Terraform also holds, such as the health check interval or
+the number of targets, must have the same value in both. If one differs,
+`loadbeam` names it, says where each value came from, and exits with `3`
+without running the stack. If they match, the run goes ahead as usual.
+
+The check reads the plan only. It calls no AWS API, needs no credentials, and
+changes nothing.
+
+#### Before you start
+
+The check can only compare values that the plan already knows. Your Terraform
+may need a few changes before it gives a useful result:
+
+- **Tag the stack.** Mark its load balancers, and its accelerator if it has
+  one, as Marking the stack in your Terraform describes.
+- **Set the compared values from something the plan knows.** A setting such as
+  the health check interval or the instance type can come from a literal, a
+  variable, a local, a data source or another module's output: Terraform
+  resolves all of these during `plan`. It can't come from a resource that the
+  same apply creates, such as an `aws_ssm_parameter` added in the same change.
+  Its value is unknown until apply, so the plan can't check it.
+- **Don't delay data sources.** A data source that has `depends_on` on a
+  resource with pending changes, or whose arguments use a value that is unknown
+  until apply, is read during apply instead of during `plan`. Remove the
+  `depends_on`, or pass the value as a variable.
+- **Keep the stack's resources in one module.** `loadbeam` follows references
+  within the module that holds the tagged load balancer, not into others. A
+  listener or target group that comes from another module is listed as not
+  found.
+- **Let the plan see your subnets, to check zones.** A plan holds subnet IDs,
+  not their zones. `loadbeam` reads each subnet's zone from the subnet itself,
+  when the Terraform creates it (`aws_subnet`) or reads it
+  (`data "aws_subnet"`), or takes the zones the Auto Scaling group names in
+  `availability_zones`. Subnet IDs passed in as variables say nothing about
+  zones, so `stack.regions`' zones are then listed as not compared, and targets
+  per zone are checked as the total over the file's zones.
+- **Use version 6 or later of the AWS provider.** It writes each resource's
+  region into the plan, which is how `loadbeam` tells the regions apart.
+  Terraform and OpenTofu both work.
+
+A value that is still unknown doesn't fail the check. It is listed with where
+it comes from, and Checking after apply covers it.
+
+#### Marking the stack in your Terraform
+
+A Terraform configuration often holds more than one load balancer. Mark the
+ones the stack file describes with the tag `loadbeam = "stack"`, in each
+resource's own `tags`. Tags from the provider's `default_tags` are only known
+after apply, so the plan can't see them:
+
+- the load balancer in each region of the stack (`aws_lb`), and
+- with `stack.entry: accelerator`, the accelerator
+  (`aws_globalaccelerator_accelerator`).
+
+```hcl
+resource "aws_lb" "web" {
+  name               = "web"
+  load_balancer_type = "application"
+  subnets            = var.subnet_ids
+
+  tags = {
+    loadbeam = "stack"
+  }
+}
+```
+
+`loadbeam` finds the rest from these through the plan's references: the
+listener and its target group, the Auto Scaling group or instances behind it,
+the scaling policy, and the Route 53 records and health checks that point to
+the load balancer. Nothing else needs a tag.
+
+A file exported from the simulator already has the tags.
+
+#### Checking a plan
+
+1. Save the plan as JSON:
+
+   ```sh
+   terraform plan -out tfplan
+   terraform show -json tfplan > plan.json
+   ```
+
+2. Run the stack with the plan:
+
+   ```sh
+   npx loadbeam run --plan plan.json
+   ```
+
+3. Read the first lines. When the file and the plan agree:
+
+   ```text
+   stack.yaml matches the Terraform plan: 14 settings compared.
+   Goal: recover within 90 s, and keep 99.9% availability.
+   ...
+   ```
+
+   When they don't:
+
+   ```text
+   stack.yaml does not match the Terraform plan:
+     stack.interval         30 in stack.yaml, 10 in the plan
+                            aws_lb_target_group.web, health_check.interval
+     stack.targetsPerZone   8 in stack.yaml, 7 in the plan
+                            aws_autoscaling_group.web, min_size 21 over 3 zones
+   Change stack.yaml or the Terraform so that they agree.
+   ```
+
+   The stack is not run, and the exit code is `3`.
+
+To bring the file in line with the plan, use `--set` with the plan's values to
+see what they do, then `--save` the ones you keep. See 6.5 Overriding a
+setting.
+
+#### What is compared
+
+| Setting | In the plan |
+|---|---|
+| `stack.regions` | The region of each tagged load balancer, and the zones its targets' subnets are in, read from the subnets |
+| `stack.balancer` | `aws_lb`: `load_balancer_type` |
+| `stack.entry` | A tagged accelerator, or the routing policy of the Route 53 records that point to the load balancers |
+| `stack.targetsPerZone` | The Auto Scaling group's `min_size`, or the number of instances attached, over the zones, or over the file's zones when the plan can't say |
+| `stack.scaling`, `stack.maxPerZone` | An Auto Scaling group, and its `max_size` over the zones |
+| `stack.instanceType` | The launch template's or instance's `instance_type` |
+| `stack.cpuTarget` | The scaling policy's `target_value` |
+| `stack.boot` | The Auto Scaling group's `default_instance_warmup` |
+| `stack.healthCheckType` | The Auto Scaling group's `health_check_type` |
+| `stack.certificate` | The `aws_acm_certificate` the listener uses: imported when it has a `certificate_body`, else issued by ACM. A certificate ARN from a variable, a literal or a data source can't say which, so it is listed as not compared |
+| `stack.interval`, `stack.timeout`, `stack.unhealthy` | The target group's `health_check` block |
+| `stack.algorithm`, `stack.crossZone` | The target group's algorithm and cross-zone setting |
+| `stack.routingPercent`, `stack.dnsPercent` | The target group's `target_group_health` block |
+| `stack.recordInterval`, `stack.recordFailures` | The Route 53 health check's `request_interval` and `failure_threshold` |
+| `stack.ttl` | The Route 53 record's `ttl` |
+
+`stack.capacity`, `load`, `goal` and `failures` are not in Terraform, so they
+are never compared. With more than one region, each region's settings are
+compared on their own, and a difference names its region, such as
+`stack.interval (us-west-2)`. A region in the plan but not in the file, or in
+the file but not the plan, is a difference too.
+
+#### Data sources and module outputs
+
+A value that comes from a data source or another module's output is compared
+like any other. Terraform reads data sources and works out module outputs during
+`plan`, so the plan holds their values. `loadbeam` follows the plan's references
+to them, and a difference names the resource where the value is used:
+
+```text
+  stack.instanceType     m7g.large in stack.yaml, c7g.large in the plan
+                         aws_launch_template.web, instance_type
+                         from data.aws_ssm_parameter.instance_type
+```
+
+#### Values the plan doesn't know yet
+
+A value that comes from a resource the same apply creates is only known after
+`terraform apply`. `loadbeam` can't compare it yet, so it lists the setting
+with where its value comes from, and carries on. These never change the exit
+code:
+
+```text
+stack.yaml matches the Terraform plan: 12 settings compared.
+Not compared, known only after apply:
+  stack.instanceType   aws_launch_template.web, instance_type
+                       from aws_ssm_parameter.instance_type, created in this plan
+Check these after apply with --state.
+```
+
+To compare it in the pull request instead, set it from something the plan
+knows, as Before you start describes.
+
+#### Checking after apply
+
+After `terraform apply`, the state holds every value. Compare `stack.yaml` with
+it to check what the plan couldn't:
+
+```sh
+terraform show -json > state.json
+npx loadbeam run --state state.json
+```
+
+`--state` compares the same settings, in the same way, and exits with `3` on a
+difference. It also catches a change that reached the state some other way,
+such as an apply from a laptop. Run it in the job that applies, after the
+apply, so a deployed stack that no longer matches its file fails that job.
+
+A setting the plan doesn't hold at all, such as a target group with no
+`target_group_health` block, is compared with AWS's default, as the simulator
+uses it. A record that aliases the load balancer is compared with the load
+balancer's own TTL, 60 s.
+
+Some things in a plan have no setting in a stack file. They are listed as not
+compared, and never change the exit code:
+
+- a routing policy other than failover or latency, such as weighted;
+- a `minimum_healthy_targets_count` other than 1, which the simulator uses;
+- a second target group behind the same load balancer: only the first is
+  compared.
+
+#### When the plan can't be used
+
+These exit with `2`, like any other file that can't be used:
+
+- The file is not a Terraform plan in JSON.
+- No load balancer has the tag `loadbeam = "stack"`.
+- Two tagged load balancers are in the same region, or two accelerators are
+  tagged.
+- A tagged load balancer has no region in the plan, because the AWS provider is
+  older than version 6.
+- `--plan` is given a state, or `--state` a plan.
+- `--plan` or `--state` is given with `--set`, `--vary` or `--save`. Those
+  test or save values that are in neither the file nor the plan, so check the
+  plan in its own run.
+- `--plan` and `--state` are given together.
+
+#### In a pipeline
+
+Run `terraform plan` before `loadbeam`, in the same job:
+
+```yaml
+      - run: terraform init -input=false
+      - run: terraform plan -input=false -out tfplan
+      - run: terraform show -json tfplan > plan.json
+      - uses: Loadbeam/sim.LoadBeam@v0.14.0
+        with:
+          plan: plan.json
+```
+
+And after the apply, in the job that deploys:
+
+```yaml
+      - run: terraform apply -input=false tfplan
+      - run: terraform show -json > state.json
+      - uses: Loadbeam/sim.LoadBeam@v0.14.0
+        with:
+          state: state.json
+```
+
+With `--summary`, the table lists the differences first, then the settings
+not compared and why. With `--json`, they are in `terraform.differences`, each with the
+setting, both values, and the resource and attribute they came from, and the
+settings not compared are in `terraform.notCompared`. When the file differs,
+`passed` is `null`, because nothing was run.
+
+### 6.10 CI/CD pipelines
 
 Add one step to the pipeline you already have. It reads `stack.yaml` from the
 repository, fails the job when the stack misses the goal (exit code `1`), and
 leaves the results and the report with the build. Pin the release, so results
-only change when you choose to upgrade.
+only change when you choose to upgrade. To fail the job when `stack.yaml` no
+longer matches your Terraform, add the plan: see 6.9 Checking the Terraform
+plan.
 
 #### GitHub Actions
 
@@ -1610,6 +1901,8 @@ jobs:
 |---|---|---|
 | `stack` | Yes | The path to the stack file |
 | `report` | No | `true` uploads the HTML report as an artifact, even when the goal is missed |
+| `plan` | No | A Terraform plan from `terraform show -json`. The step first checks the stack file against it, and fails with exit code `3` on a difference |
+| `state` | No | The same, for the state after `terraform apply`. Give `plan` or `state`, not both |
 | `report-name` | No | The artifact's name, `loadbeam-report` by default. Each run of the action in a workflow run needs its own, such as one per matrix job |
 | `version` | When pinned to a commit | The `loadbeam` release to run, such as `0.13.0` |
 
@@ -1669,14 +1962,14 @@ pipeline {
 #### Any other runner
 
 Any runner with Node.js 22.13 or newer runs the same command. The job fails on
-exit code `1` or `2`, like any other check, and `--summary` or `--report` write
+exit code `1`, `2` or `3`, like any other check, and `--summary` or `--report` write
 results for the build to keep.
 
 ```sh
 npx --yes loadbeam@0.13.0 run --report report.html
 ```
 
-### 6.10 Coding agents
+### 6.11 Coding agents
 
 Agents that can run commands, such as Claude Code or GitHub Copilot's agent,
 use the command line as it is. A server for agents without a shell is planned
@@ -1699,7 +1992,7 @@ values with `--vary <setting>=<values> --json`, and keep the best run with
 `--save best`. It saves only values that meet the goal.
 ```
 
-### 6.11 Upgrades
+### 6.12 Upgrades
 
 Files live in people's repositories, so an upgrade must never make them export
 again and lose their history. A file names its shape, `apiVersion:
@@ -1727,7 +2020,7 @@ results were checked on:
 The engine changelog, defaults for new settings, warnings in `--json` and
 `migrate` are built with the first change that needs them.
 
-### 6.12 When a file is refused
+### 6.13 When a file is refused
 
 The file is read as YAML 1.2, so words such as `off` stay words, and checked as
 strictly as a share link, because a typo that is quietly ignored would test a

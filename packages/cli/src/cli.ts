@@ -23,6 +23,15 @@ import {
   take,
 } from "./init.ts";
 import {
+  BadPlan,
+  type Checked,
+  check,
+  checkedJson,
+  checkedMarkdown,
+  checkedText,
+  readTerraform,
+} from "./plan.ts";
+import {
   type Paint,
   PLAIN,
   passed,
@@ -49,6 +58,8 @@ export const PASSED = 0;
 export const MISSED = 1;
 /** The file or the command could not be used. Nothing was run. */
 export const UNUSABLE = 2;
+/** The stack file doesn't match the Terraform plan or state. Nothing was run. */
+export const DRIFTED = 3;
 
 /** What the command touches, so tests can run it without a process. */
 export interface Io {
@@ -116,13 +127,17 @@ Options:
   --report <file>       Also write the report, one HTML page that works offline
   --json                Print the results as JSON, for scripts and agents
   --summary <file>      Also append a Markdown table, such as $GITHUB_STEP_SUMMARY
+  --plan <file>         First check the file against a Terraform plan, from
+                        terraform show -json. A difference exits 3 unrun
+  --state <file>        The same, against the state after terraform apply
   --no-color            Print without colours (also when NO_COLOR is set)
   --no-pace             Print the results at once. In a terminal they play
                         at the simulator's speed, and any key skips ahead
   --help                Print this help
 
 Exits 0 when the stack meets the goal in every failure, 1 when it misses
-in any, and 2 when the file or the command cannot be used. With --vary,
+in any, 2 when the file or the command cannot be used, and 3 when it doesn't
+match the plan or state. With --vary,
 0 when at least one run meets the goal.
 
 Make a stack.yaml with loadbeam init, or in the simulator: Finish, then
@@ -475,6 +490,8 @@ const parseRun = (args: readonly string[]) =>
       json: { type: "boolean" },
       summary: { type: "string" },
       report: { type: "string" },
+      plan: { type: "string" },
+      state: { type: "string" },
       "no-color": { type: "boolean" },
       "no-pace": { type: "boolean" },
       help: { type: "boolean", short: "h" },
@@ -530,6 +547,15 @@ async function run(args: readonly string[], io: Io): Promise<number> {
         save === undefined &&
         !(varying && io.interactive && !values.json),
       "--out names where --save writes. Add --save.",
+    ],
+    [
+      values.plan !== undefined && values.state !== undefined,
+      "Give --plan or --state, not both: check the plan in the pull request, and the state after apply.",
+    ],
+    [
+      (values.plan !== undefined || values.state !== undefined) &&
+        ((values.set ?? []).length > 0 || varying || save !== undefined),
+      `--${values.plan !== undefined ? "plan" : "state"} checks the file as it is, so it can't go with --set, --vary or --save. Check the Terraform in its own run.`,
     ],
     [
       values.out === "-" && values.json === true,
@@ -592,6 +618,51 @@ async function run(args: readonly string[], io: Io): Promise<number> {
     io.err(
       `${file} was checked on engine ${stack.engine}. This is engine ${ENGINE_VERSION}, so results may differ. When they look right, set engine: ${ENGINE_VERSION} in ${file}.\n`,
     );
+  }
+  const terraform = values.plan ?? values.state;
+  let checked: Checked | undefined;
+  if (terraform !== undefined) {
+    const wanted = values.plan !== undefined ? "plan" : "state";
+    try {
+      let source: string;
+      try {
+        source = io.read(terraform);
+      } catch {
+        throw new BadPlan(
+          io.exists(terraform)
+            ? `Cannot read ${terraform}.`
+            : `There's no ${terraform} here. Write it with terraform show -json.`,
+        );
+      }
+      const read = readTerraform(source, terraform);
+      if (read.kind !== wanted) {
+        throw new BadPlan(
+          `${terraform} is a Terraform ${read.kind}, not a ${wanted}. Give it with --${read.kind}.`,
+        );
+      }
+      checked = check(read, stack);
+    } catch (error) {
+      if (!(error instanceof BadPlan)) throw error;
+      io.err(`${error.message}\n`);
+      return UNUSABLE;
+    }
+    if (checked.differences.length > 0) {
+      if (values.json) {
+        print(
+          `${JSON.stringify({ loadbeam: io.version, engine: ENGINE_VERSION, terraform: checkedJson(checked), passed: null }, null, 2)}\n`,
+        );
+      } else print(checkedText(checked, file, paint));
+      if (values.summary !== undefined) {
+        try {
+          io.append(values.summary, checkedMarkdown(checked, file));
+        } catch {
+          io.err(`Cannot write the summary to ${values.summary}.\n`);
+          return UNUSABLE;
+        }
+      }
+      return DRIFTED;
+    }
+    say(checkedText(checked, file, paint));
   }
   let sets: Assignment[];
   let combos: Assignment[][];
@@ -678,7 +749,10 @@ async function run(args: readonly string[], io: Io): Promise<number> {
   try {
     tested = runStacks(base);
     if (values.json) {
-      print(`${JSON.stringify(toJson(base, tested, io.version), null, 2)}\n`);
+      const results = toJson(base, tested, io.version);
+      print(
+        `${JSON.stringify(checked ? { ...results, terraform: checkedJson(checked) } : results, null, 2)}\n`,
+      );
     } else if (
       io.watching &&
       !values["no-pace"] &&
@@ -690,7 +764,15 @@ async function run(args: readonly string[], io: Io): Promise<number> {
       print(toText(base, tested, paint));
     }
     if (values.summary !== undefined) {
-      io.append(values.summary, toMarkdown(base, tested));
+      const table = toMarkdown(base, tested);
+      // One heading: the check's, then the results under it.
+      io.append(
+        values.summary,
+        checked
+          ? checkedMarkdown(checked, file) +
+              table.replace("### Loadbeam\n\n", "")
+          : table,
+      );
     }
   } catch (error) {
     io.err(`The run stopped: ${message(error)}\n`);

@@ -330,7 +330,7 @@ test("the command line has its own section, and its old address leads there", as
   await expect(
     page.getByRole("heading", { level: 1, name: "6. Command line" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "6.9 CI/CD pipelines" }).click();
+  await page.getByRole("link", { name: "6.10 CI/CD pipelines" }).click();
   await expect(page).toHaveURL("/docs/command-line/ci-cd-pipelines/");
   // The two pages it replaced lead to it.
   await page.goto("/docs/command-line/github-actions/");
