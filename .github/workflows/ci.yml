@@ -438,7 +438,10 @@ jobs:
   release:
     name: Release
     needs: [checks]
+    # Checks alone decides: without !cancelled(), a job skipped by the path filter
+    # anywhere above would skip this one too.
     if: >-
+      !cancelled() && needs.checks.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       vars.RELEASES_ENABLED == 'true'
     runs-on: ubuntu-latest
@@ -467,6 +470,7 @@ jobs:
     name: Publish CLI
     needs: [release]
     if: >-
+      !cancelled() && needs.release.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       vars.NPM_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
