@@ -1,39 +1,104 @@
+.blog {
+  --topic: light-dark(#3a52b4, #8fa6ff);
+}
+
 .blog .top {
   position: sticky;
 }
 
 .posts,
 .post {
-  max-width: 81rem;
-  margin: 0 auto;
-  padding: clamp(2rem, 5vw, 4rem) var(--gutter) 8rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem) var(--gutter) 8rem;
 }
 
-/* The index: a heading with the feed beside it, the newest post large, the
-   others in two columns under it. */
+.blog .hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Covers are drawn at 1200 × 630, the size link previews use. */
+.cover-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Covers are near black, like the dark page, so a line keeps their edge. */
+  outline: 1px solid var(--line);
+}
+
+.cover {
+  display: block;
+}
+
+/* The index: the heading with its topics, then the newest post large with
+   the next ones beside it, then the rest in rows. */
 .intro {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 1.5rem 3rem;
-  padding-bottom: 1.75rem;
+  gap: 0.75rem 2rem;
+  padding-bottom: 1.25rem;
   border-bottom: 2px solid var(--ink);
 }
 
-.intro div {
-  max-width: 40rem;
+.intro-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.75rem;
 }
 
 .intro h1 {
-  margin: 0 0 0.75rem;
-  font-size: clamp(2.8rem, 6vw, 4rem);
+  margin: 0;
+  font-size: clamp(2.4rem, 5vw, 2.8rem);
   line-height: 1;
 }
 
-.intro p {
-  color: var(--quiet);
-  font-size: 1.25rem;
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  font-weight: 600;
+}
+
+.topics a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Links, in rising specificity, so each later rule wins where it should. */
+.topic a {
+  color: var(--topic);
+  text-decoration: none;
+}
+
+.follow-links a {
+  text-decoration: none;
+}
+
+.featured h2 a,
+.side-post h3 a,
+.grid-post h3 a {
+  text-decoration: none;
+}
+
+.topics a[aria-current] {
+  text-decoration-thickness: 3px;
+}
+
+.topic a:hover {
+  text-decoration: underline;
+}
+
+.featured h2 a:hover,
+.side-post h3 a:hover,
+.grid-post h3 a:hover {
+  text-decoration: underline;
 }
 
 .feed {
@@ -57,75 +122,131 @@
   stroke: none;
 }
 
-.list {
+.front {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 3.5rem;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 2.5rem 3.5rem;
+  padding-top: 2.5rem;
 }
 
-.list article {
+.blog article.featured,
+.blog article.side-post,
+.blog article.grid-post {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding-block: 2.5rem;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.side-post {
+  padding-bottom: 1.75rem;
   border-bottom: 1px solid var(--line);
 }
 
-.list .latest {
-  grid-column: 1 / -1;
-  padding-block: 3rem;
+.topic {
+  margin: 0.3rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
-/* The docs draw a rule over every h2 in an article; a list of posts has its
-   own rules between them. */
-.list h2,
-.list h3 {
+.featured h2,
+.side-post h3,
+.grid-post h3 {
   margin: 0;
   padding: 0;
   border: 0;
-  line-height: 1.1;
+  line-height: 1.08;
 }
 
-.list h2 {
-  max-width: 24ch;
-  font-size: clamp(2.2rem, 4.5vw, 3rem);
+.featured h2 {
+  font: 700 clamp(2.1rem, 4.2vw, 3.2rem) / 1.02 var(--display);
 }
 
-.list h3 {
-  font-size: clamp(1.6rem, 3vw, 1.9rem);
+.side-post h3,
+.grid-post h3 {
+  font-size: 1.45rem;
+  line-height: 1.15;
 }
 
-.list h2 a,
-.list h3 a {
-  text-decoration: none;
+.summary {
+  margin: 0;
+  color: var(--quiet);
 }
 
-.list h2 a:hover,
-.list h3 a:hover {
-  text-decoration: underline;
+.featured .summary {
+  max-width: 40rem;
+  font-size: 1.2rem;
 }
 
-.list p {
-  max-width: 44rem;
-  font-size: 1.15rem;
-}
-
-.meta {
+.byline {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem 1.2rem;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin: 0.2rem 0 0;
+}
+
+.byline img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.byline .name {
+  font-weight: 600;
+}
+
+.byline time,
+.byline .when {
   color: var(--quiet);
   font:
     400 0.9rem "Red Hat Mono",
     monospace;
 }
 
-.list .meta {
-  font-size: 0.9rem;
+.follow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.4rem 1.5rem;
+  border: 2px solid var(--ink);
 }
 
-/* A post: its heading across the top, then the text with "On this page"
-   beside it, which drops away on narrow screens. */
+.follow p {
+  margin: 0;
+  color: var(--quiet);
+}
+
+.follow .follow-title {
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.follow .follow-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.3rem;
+}
+
+.more-posts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 2.5rem;
+  margin-top: 3rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--line);
+}
+
+/* A post: its heading, the cover across the page, then the text with "On
+   this page" beside it, which drops away on narrow screens. */
 .post {
   display: grid;
   grid-template-columns: minmax(0, 45rem) 15rem;
@@ -133,30 +254,186 @@
   gap: 0 4rem;
 }
 
-.post .head {
+.post .head,
+.post-cover,
+.post .more {
   grid-column: 1 / -1;
-  max-width: 55rem;
-  padding-bottom: 2.5rem;
-  margin-bottom: 3rem;
-  border-bottom: 2px solid var(--ink);
+}
+
+.post .head {
+  max-width: 60rem;
 }
 
 .post h1 {
-  margin: 1rem 0 1.25rem;
-  font-size: clamp(2.6rem, 6vw, 4.5rem);
-  line-height: 1;
+  margin: 1rem 0 1.1rem;
+  font: 700 clamp(2.5rem, 5.5vw, 4rem) / 1.02 var(--display);
 }
 
 .lede {
+  max-width: 48rem;
   margin-bottom: 1.5rem;
   color: var(--quiet);
-  font-size: clamp(1.2rem, 2vw, 1.4rem);
+  font-size: clamp(1.15rem, 2vw, 1.3rem);
+}
+
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.byline.large {
+  margin: 0;
+}
+
+.byline.large > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.byline .when {
+  display: flex;
+  gap: 1rem;
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--quiet);
+}
+
+.by .share > span {
+  margin-right: 0.25rem;
+}
+
+.share .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.share .icon:hover {
+  border-color: var(--ink);
+}
+
+.share svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.share .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.post-cover {
+  margin: 2.25rem 0 3.25rem;
+}
+
+/* The docs draw a rule above each h2 in an article. These two have their own. */
+.post .written-by h2 {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+  color: var(--quiet);
+  font:
+    400 1rem Barlow,
+    sans-serif;
+}
+
+.post .more h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: 700 2rem var(--display);
 }
 
 .post article > h2:first-child {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
+}
+
+.chart {
+  margin: 2.5rem 0;
+  padding: 1.5rem 1.5rem 1rem;
+  border: 1px solid var(--line);
+}
+
+.chart-title {
+  margin: 0 0 0.75rem;
+  font-weight: 700;
+}
+
+/* Below this width the labels would shrink past reading, so the chart scrolls. */
+.chart svg {
+  display: block;
+  width: 100%;
+  min-width: 32rem;
+  height: auto;
+  font:
+    400 15px Barlow,
+    sans-serif;
+}
+
+.chart-label,
+.chart-value {
+  fill: var(--ink);
+}
+
+/* A value next to the goal line sits on a halo of the page, so both read. */
+.chart-value,
+.chart-goal-label {
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.chart-label {
+  font-family: "Red Hat Mono", monospace;
+}
+
+.chart-goal-label {
+  fill: var(--quiet);
+}
+
+.chart-bar {
+  fill: light-dark(#4c66c9, #7d95ee);
+}
+
+.chart-bar.miss {
+  fill: var(--fail);
+}
+
+.chart-goal {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.chart figcaption,
+.chart summary {
+  color: var(--quiet);
+  font-size: 0.95rem;
+}
+
+.chart summary {
+  margin-top: 0.5rem;
+  cursor: pointer;
 }
 
 .watch {
@@ -193,15 +470,57 @@
   text-decoration: none;
 }
 
-.engine,
-.byline {
+.engine {
   color: var(--quiet);
   font-size: 1rem;
 }
 
-.byline {
-  padding-top: 1.5rem;
+.written-by {
+  margin-top: 3.5rem;
+  padding-top: 1.75rem;
   border-top: 2px solid var(--ink);
+}
+
+.written-by > div {
+  display: flex;
+  gap: 1.1rem;
+  align-items: flex-start;
+}
+
+.written-by img {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.post .written-by p {
+  margin: 0.25rem 0 0;
+  color: var(--quiet);
+  font-size: 1.05rem;
+}
+
+.post .written-by .name {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.post .written-by .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  margin-top: 0.5rem;
+}
+
+.post .more {
+  margin-top: 5rem;
+}
+
+.post .more .more-posts {
+  margin-top: 1.5rem;
+  padding-top: 0;
+  border: 0;
 }
 
 /* The docs hide "On this page" below 1200 px too, so no empty column is left. */
@@ -215,8 +534,8 @@
   }
 }
 
-@media (max-width: 700px) {
-  .list {
+@media (max-width: 900px) {
+  .front {
     grid-template-columns: minmax(0, 1fr);
   }
 }

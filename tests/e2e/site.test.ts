@@ -157,6 +157,7 @@ for (const path of [
   "/docs/command-line/ci-cd-pipelines/",
   "/cli/",
   "/blog/",
+  "/blog/topic/dns/",
   "/blog/alb-failover-time/",
   "/blog/route-53-failover-vs-latency/",
 ]) {
@@ -988,7 +989,7 @@ test("every blog post opens from the blog, with its links working", async ({
   await page.goto("/blog/");
   await expect(page).toHaveURL("/blog/");
   const posts = await page
-    .locator(".list h2 a, .list h3 a")
+    .locator("main article h2 a, main article h3 a")
     .evaluateAll((all) =>
       all.map((link) => (link as HTMLAnchorElement).pathname),
     );
@@ -997,7 +998,9 @@ test("every blog post opens from the blog, with its links working", async ({
     expect((await page.goto(path))?.status(), path).toBe(200);
     await expect(page.locator("h1")).not.toBeEmpty();
     // Its tables hold the runs, and "On this page" finds each heading.
-    await expect(page.locator("article table tbody tr").first()).toBeVisible();
+    await expect(
+      page.locator('[aria-label$="run by run"] tbody tr').first(),
+    ).toBeVisible();
     for (const id of await page
       .locator(".on-page a[href^='#']")
       .evaluateAll((all) =>
@@ -1028,4 +1031,37 @@ test("every blog post opens from the blog, with its links working", async ({
   for (const path of posts)
     expect(await feed.text()).toContain(`https://loadbeam.io${path}`);
   expect(problems).toEqual([]);
+});
+
+test("a post shows its author's photo, and its topic leads to that topic's posts", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/blog/alb-failover-time/");
+  const photos = page.locator('img[src^="/blog/authors/"]');
+  await expect(photos.first()).toBeVisible();
+  for (const img of await photos.all()) {
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Load balancing" })
+    .click();
+  await expect(page).toHaveURL("/blog/topic/load-balancing/");
+  await expect(
+    page.getByRole("link", { name: "Load balancing" }).first(),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("main article")).toHaveCount(1);
+
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/blog/alb-failover-time/#every-combination");
+  await page
+    .getByRole("button", { name: "Copy the link to this post" })
+    .click();
+  await expect(page.locator(".copy-link .hidden")).toHaveText("Link copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    `${SITE}/blog/alb-failover-time/`,
+  );
 });

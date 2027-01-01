@@ -11,7 +11,9 @@
     <meta property="og:description" content="{{blog:description}}" />
     <meta property="og:type" content="article" />
     <meta property="og:url" content="{{blog:url}}" />
-    <meta property="og:image" content="https://loadbeam.io/share.png" />
+    <meta property="og:image" content="{{blog:image}}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta property="article:published_time" content="{{blog:date}}" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="{{blog:url}}" />
@@ -31,8 +33,8 @@
       <strong><a class="logo" href="/"><img src="/favicon.svg" alt="" width="28" height="28" />Loadbeam</a></strong>
       <div class="top-end">
         <nav aria-label="Main">
-          <a href="/docs/">Docs</a>
           <a href="/cli/">CLI</a>
+          <a href="/docs/">Docs</a>
           <a href="/blog/" aria-current="page">Blog</a>
           <a href="/#collaborate">Collaborate</a>
           <a class="brand" href="https://github.com/Loadbeam/sim.LoadBeam"
@@ -48,11 +50,20 @@
     </header>
     <main class="post">
       <div class="head">
-        <nav class="trail" aria-label="Breadcrumb"><ol><li><a href="/blog/">Blog</a></li><li aria-current="page">{{blog:headline}}</li></ol></nav>
+        <nav class="trail" aria-label="Breadcrumb"><ol><li><a href="/blog/">Blog</a></li><li><a href="{{blog:topicurl}}">{{blog:topic}}</a></li></ol></nav>
         <h1>{{blog:headline}}</h1>
         <p class="lede">{{blog:description}}</p>
-        <p class="meta"><span>{{blog:author}}</span><time datetime="{{blog:date}}">{{blog:longdate}}</time><span>{{blog:minutes}} min read</span></p>
+        <div class="by">
+          <p class="byline large"><img src="{{blog:photo}}" alt="" width="48" height="48" /><span><span class="name">{{blog:author}}</span><span class="when"><time datetime="{{blog:date}}">{{blog:longdate}}</time><span>{{blog:minutes}} min read</span></span></span></p>
+          <div class="share">
+            <span>Share</span>
+            <a class="icon" href="{{blog:linkedin}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3.6v11H4zM5.8 3.5a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2zM10 9h3.4v1.5h.1c.5-.9 1.7-1.8 3.4-1.8 3.6 0 4.3 2.4 4.3 5.5V20h-3.6v-5.1c0-1.2 0-2.8-1.7-2.8s-2 1.3-2 2.7V20H10z" /></svg><span class="hidden">Share on LinkedIn</span></a>
+            <a class="icon" href="{{blog:x}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L1.9 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z" /></svg><span class="hidden">Share on X</span></a>
+            <button class="icon copy-link" type="button" aria-label="Copy the link to this post"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg><span class="hidden" aria-live="polite"></span></button>
+          </div>
+        </div>
       </div>
+      <div class="post-cover">{{blog:cover}}</div>
       <article>
         {{blog:body}}
         <aside class="watch" aria-label="Try it in the simulator">
@@ -63,14 +74,23 @@
           <a class="solid" href="{{blog:simulator}}">Open in the simulator</a>
         </aside>
         <p class="engine">Every number in this post comes from Loadbeam's engine {{blog:engine}}, run on the post's stack when this page was built. The simulator link opens the same stacks.</p>
-        <p class="byline">Written by {{blog:author}}, who builds Loadbeam. <a href="https://github.com/Loadbeam/sim.LoadBeam">Follow the project on GitHub</a>, or the blog's <a href="/blog/feed.xml">RSS feed</a>.</p>
-        <nav class="pager" aria-label="Older and newer posts">{{blog:pager}}</nav>
+        <section class="written-by" aria-labelledby="written-by">
+          <h2 id="written-by">Written by</h2>
+          <div>
+            <img src="{{blog:photo}}" alt="{{blog:author}}" width="72" height="72" />
+            <div>
+              <p class="name">{{blog:author}}</p>
+              <p>{{blog:bio}}</p>
+              <p class="links">{{blog:authorlinks}}<a href="/blog/feed.xml">RSS feed</a></p>
+            </div>
+          </div>
+        </section>
       </article>
       <aside class="on-page" aria-label="On this page">
         <h2>On this page</h2>
         <ol>{{blog:onpage}}</ol>
-        <p><a href="/blog/feed.xml">RSS feed</a></p>
       </aside>
+      {{blog:more}}
     </main>
     <nav class="up-rail" aria-label="Back to the top">
       <a class="up" href="#top"><span>Back to the top</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18V3M3 10l7-7 7 7" /></svg></a>

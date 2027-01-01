@@ -3,6 +3,9 @@ title: How long does an ALB take to stop sending traffic to a dead target?
 description: With AWS's default health checks, an Application Load Balancer keeps sending requests to a crashed target for close to a minute. Two settings decide it, and changing them adds nothing to the bill.
 date: 2027-01-01
 author: Mrudul Kandoth
+topic: Load balancing
+cover: alb-failover-time.svg
+coverAlt: An ALB sends requests to twelve targets in three zones. One has crashed and still gets requests.
 stack: alb-failover-time.yaml
 proposed:
   - stack.interval=10
@@ -19,6 +22,12 @@ A target group checks each target on a schedule, and removes a target only after
 - **Unhealthy threshold** (`UnhealthyThresholdCount`): how many failed checks in a row remove a target. The default is 2, and it can be set from 2 to 10.
 
 A crash can land anywhere between two checks, so the wait is at most the interval times the threshold. With the defaults that is 30 × 2, up to 60 seconds of requests sent to a target that isn't there.
+
+Here is how the interval alone moves it, with the threshold left at 2:
+
+```chart
+stack.interval=5,10,15,30
+```
 
 The check timeout (`HealthCheckTimeoutSeconds`, 5 seconds by default) matters less here. In this crash the target refuses connections, so each check fails at once. A target that stops answering altogether makes each check wait out the timeout, and a slow target is a story for another post.
 

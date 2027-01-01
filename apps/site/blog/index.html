@@ -4,14 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Blog | Loadbeam</title>
-    <meta name="description" content="How outages spread, what failover really costs, and how Loadbeam is built. Each post opens the failure it talks about in the simulator." />
-    <meta property="og:title" content="Loadbeam blog" />
+    <title>{{blog:title}}</title>
+    <meta name="description" content="{{blog:description}}" />
+    <meta property="og:title" content="{{blog:title}}" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://loadbeam.io/blog/" />
+    <meta property="og:url" content="{{blog:url}}" />
     <meta property="og:image" content="https://loadbeam.io/share.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="canonical" href="https://loadbeam.io/blog/" />
+    <link rel="canonical" href="{{blog:url}}" />
     <link rel="alternate" type="application/rss+xml" title="Loadbeam blog" href="/blog/feed.xml" />
     <!-- The first screen uses these. Loading them early stops the text jumping. -->
     <link rel="preload" href="/@ui/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -26,8 +26,8 @@
       <strong><a class="logo" href="/"><img src="/favicon.svg" alt="" width="28" height="28" />Loadbeam</a></strong>
       <div class="top-end">
         <nav aria-label="Main">
-          <a href="/docs/">Docs</a>
           <a href="/cli/">CLI</a>
+          <a href="/docs/">Docs</a>
           <a href="/blog/" aria-current="page">Blog</a>
           <a href="/#collaborate">Collaborate</a>
           <a class="brand" href="https://github.com/Loadbeam/sim.LoadBeam"
@@ -43,15 +43,13 @@
     </header>
     <main class="posts">
       <div class="intro">
-        <div>
+        <div class="intro-start">
           <h1>Blog</h1>
-          <p>How outages spread, what failover really costs, and how Loadbeam is built. Each post opens the failure it talks about in the simulator.</p>
+          <nav class="topics" aria-label="Topics">{{blog:topics}}</nav>
         </div>
         <a class="feed" href="/blog/feed.xml"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3a10 10 0 0 1 10 10M3 7.5A5.5 5.5 0 0 1 8.5 13" /><circle cx="3.5" cy="12.5" r="1" /></svg>RSS feed</a>
       </div>
-      <div class="list">
-        {{blog:list}}
-      </div>
+      {{blog:list}}
     </main>
   </body>
 </html>

@@ -3,6 +3,9 @@ title: "Route 53 failover or latency routing: what happens when a region goes do
 description: Failover and latency routing recover from a lost region at the same speed, because both wait on the same health checks and DNS caches. What differs is how many of your customers notice.
 date: 2027-01-01
 author: Mrudul Kandoth
+topic: DNS
+cover: route-53-failover-vs-latency.svg
+coverAlt: Customers move from a lost us-east-1 to eu-central-1.
 stack: route-53-failover-vs-latency.yaml
 proposed:
   - stack.entry=latency
@@ -27,6 +30,12 @@ Both policies rely on the same two steps before a client moves.
 2. **Clients forget the old answer.** Resolvers and clients cache a DNS answer until its TTL runs out, so they keep sending requests to the lost region until then.
 
 Detection plus the TTL is how long a client can keep going to the lost region, whichever policy you choose.
+
+With failover routing and the default checks, here is what the TTL alone does to this outage:
+
+```chart
+stack.ttl=10,30,60,120,300
+```
 
 The records here are CNAMEs rather than aliases for one reason: an alias record to a load balancer takes the load balancer's TTL of 60 seconds, and these examples change the TTL. Alias queries to a load balancer are free, and with Evaluate Target Health on, an alias record follows the health of the load balancer's target groups instead of a Route 53 health check.
 

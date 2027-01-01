@@ -63,7 +63,8 @@ test("every post page is filled in, with its data for search engines", () => {
   expect([...pages.keys()]).toEqual(blogPaths(posts));
   for (const [path, html] of pages) {
     expect(html).not.toMatch(/\{\{/);
-    if (path === "/blog/") continue;
+    // The index and the topic pages list posts; only a post is an article.
+    if (!posts.some((post) => post.path === path)) continue;
     expect(html).toContain(
       `<link rel="canonical" href="https://loadbeam.io${path}" />`,
     );
@@ -93,7 +94,10 @@ const FRONT = `---
 title: A title
 description: A description.
 date: 2027-01-01
-author: Someone
+author: Mrudul Kandoth
+topic: Load balancing
+cover: alb-failover-time.svg
+coverAlt: A picture.
 stack: alb-failover-time.yaml
 proposed:
   - stack.interval=10
@@ -115,6 +119,12 @@ test("a post without everything its page needs is refused", () => {
   expect(() =>
     readPost("x", FRONT.replace("stack.interval=10", "stack.interval=1")),
   ).toThrow();
+  expect(() =>
+    readPost("x", FRONT.replace("Mrudul Kandoth", "Someone Else")),
+  ).toThrow(/not in authors\.yaml/);
+  expect(() =>
+    readPost("x", FRONT.replace("alb-failover-time.svg", "../x.svg")),
+  ).toThrow(/\.svg file beside the post/);
 });
 
 test("a number the build doesn't know stops the build", () => {
@@ -188,7 +198,11 @@ test("a vary table has a row for each run, with that run's numbers", () => {
   if (!post) throw new Error("The ALB post is missing.");
   const pages = renderBlog(INDEX_TEMPLATE, POST_TEMPLATE, [post]);
   const html = pages.get(post.path) ?? "";
-  const rows = [...html.matchAll(/<tbody>([\s\S]*?)<\/tbody>/g)]
+  const rows = [
+    ...html.matchAll(
+      /run by run" tabindex="0"><table>[\s\S]*?<tbody>([\s\S]*?)<\/tbody>/g,
+    ),
+  ]
     .flatMap(([, body]) => (body ?? "").split("</tr>"))
     .filter((row) => row.includes("<td>"));
   expect(rows).toHaveLength(12);
@@ -228,3 +242,47 @@ test("the link keeps the post's traffic, goal and counts", () => {
     expect(opened?.counts).toEqual(post.current.counts);
   }
 });
+
+test("every post has a cover that only draws, and a preview image from it", () => {
+  for (const post of posts) {
+    expect(post.cover.startsWith("<svg ")).toBe(true);
+    expect(post.cover).not.toMatch(/<script|<style|\son[a-z]+=|href=/i);
+    const png = readFileSync(`apps/site/public/blog/covers/${post.slug}.png`);
+    // PNG's header holds its width and height: link previews want 1200 × 630.
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+  }
+});
+
+test("each topic has a page listing its posts, in the sitemap", () => {
+  const pages = renderBlog(INDEX_TEMPLATE, POST_TEMPLATE, posts);
+  const topics = [...new Set(posts.map(({ about }) => about.topic))];
+  for (const topic of topics) {
+    const path = `/blog/topic/${topic.toLowerCase().replace(/[^a-z0-9]+/g, "-")}/`;
+    expect(blogPaths(posts)).toContain(path);
+    const html = pages.get(path) ?? "";
+    for (const post of posts) {
+      expect(html.includes(`href="${post.path}"`)).toBe(
+        post.about.topic === topic,
+      );
+    }
+  }
+}, 60_000);
+
+test("a post shows its author, cover and a chart with its table", () => {
+  const post = posts.find(({ slug }) => slug === "alb-failover-time");
+  if (!post) throw new Error("The ALB post is missing.");
+  const html =
+    renderBlog(INDEX_TEMPLATE, POST_TEMPLATE, [post]).get(post.path) ?? "";
+  expect(html).toContain(`src="${post.author.photo}"`);
+  expect(html).toContain(post.author.bio);
+  expect(html).toContain(`aria-label="${post.about.coverAlt}"`);
+  expect(html).toContain(
+    `content="https://loadbeam.io/blog/covers/${post.slug}.png"`,
+  );
+  const chart =
+    html.match(/<figure class="chart">[\s\S]*?<\/figure>/)?.[0] ?? "";
+  // One bar and one table row for each interval, the ones that miss saying so.
+  expect(chart.match(/<rect class="chart-bar/g)).toHaveLength(4);
+  expect(chart.match(/<tr><td>/g)).toHaveLength(4);
+  expect(chart).toContain("51 s, misses");
+}, 60_000);

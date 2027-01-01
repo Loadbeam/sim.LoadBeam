@@ -42,3 +42,22 @@ if (headings.length) {
 for (const pre of document.querySelectorAll<HTMLPreElement>("article pre")) {
   if (!pre.querySelector("code.language-text")) addCopyButton(pre);
 }
+
+// Copy the link: the page's own address, without any # it was opened at.
+const copyLink = document.querySelector<HTMLButtonElement>(".copy-link");
+const said = copyLink?.querySelector(".hidden");
+copyLink?.addEventListener("click", () => {
+  const url = `${window.location.origin}${window.location.pathname}`;
+  navigator.clipboard.writeText(url).then(
+    () => {
+      if (said) said.textContent = "Link copied";
+    },
+    () => {
+      if (said)
+        said.textContent = "Couldn't copy. The address bar has the link.";
+    },
+  );
+  window.setTimeout(() => {
+    if (said) said.textContent = "";
+  }, 3000);
+});
