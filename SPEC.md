@@ -2129,7 +2129,15 @@ with a reason that names the check or test showing it cannot happen.
 build every time, and the rest by the files it touches (`scripts/changes.mjs`):
 the site's browser tests for `apps/site`, `SPEC.md` or its diagrams; the
 simulator's for `apps/sim`; the command line's build and run for
-`packages/cli` or `action.yml`; and Terraform export for the engine. A change to
+`packages/cli` or `action.yml`; and Terraform export for the engine. The
+command line and the engine also run two Terraform jobs, as a user's pipeline
+would. Terraform pipeline plans each fixture stack with real Terraform and
+checks it with `loadbeam run --plan`: a matching stack passes and a drifted
+one exits 3 (`scripts/terraform-pipeline.sh`). Terraform apply applies the
+failover stack against the AWS emulator, from AWS's package pinned by version
+and SHA-256, and checks the state with `--state`: the matching file passes,
+and a wrong zone count and a changed health check exit 3
+(`scripts/terraform-apply.sh`). A change to
 a package checks everything that uses it, and a change to CI, scripts, fixtures
 or shared configuration checks everything. Lighthouse runs whenever browser
 tests do. A push to `main` is judged the same way, by the commits it adds.
