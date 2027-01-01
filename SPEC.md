@@ -601,9 +601,11 @@ Rules for drawing:
   Route 53 is not, because it only answers lookups.
 - Failure is the only loud colour. Failure reasons also differ by pattern and
   label.
-- The arcs of the logo run around beside the simulation that is running. They follow
-  the clock of the run, then close around a tick. The tick says that it has run, not
-  that it met the goal.
+- Beside each simulation, a mark says where it is, as in a CI run: a grey ring
+  while it waits, an amber ring that turns while it runs, then a green tick if the
+  proposed stack meets the goal or a red cross if it misses. The current stack's
+  result does not change it. The ring follows the clock of the run, so it stops
+  when the run pauses, and it stays still when motion is turned off.
 - No metric tiles, gauges or decorative animation. The report's SLO cards,
   with their error budget bar, are the one exception. The tour below is the only
   tour.
