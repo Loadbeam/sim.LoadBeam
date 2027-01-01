@@ -75,10 +75,10 @@
             <span class="cli-step">1 of 5: install</span>
             <span class="hidden">
               A terminal, on a loop, installs loadbeam and makes a stack file with init: two regions, three zones each and a
-              90 second recovery goal. The first run meets the goal when a target crashes but misses it when a zone is lost,
-              so it exits with 1. A run with a 10 second health check interval and 9 targets per zone meets it in both and
-              exits with 0. Then 8 combinations of interval and targets are compared, and the cheapest that meets the goal
-              is saved.
+              60 second recovery goal. The first run meets the goal when a target crashes but misses it when a zone is lost,
+              because through DNS that takes about 90 seconds, so it exits with 1. A run with Global Accelerator and a 10
+              second health check interval meets it in both and exits with 0. Then 4 combinations of entry point and
+              interval are compared, and the cheapest that meets the goal is saved.
             </span>
             <button type="button" class="cli-pause" aria-pressed="false">Pause</button>
           </figcaption>

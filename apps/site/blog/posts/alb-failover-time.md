@@ -37,7 +37,7 @@ An ALB is several nodes, one in each zone you enable, and AWS's guide says each 
 
 ## What the defaults cost
 
-Take one region with three zones, serving 1,000 requests a second, with three targets in each zone, as `loadbeam init` sizes it. The goal is to recover within 30 seconds. One target crashes.
+Take one region with three zones, serving 1,000 requests a second, with four targets in each zone, as `loadbeam init` sizes it. The goal is to recover within 30 seconds. One target crashes.
 
 With AWS's defaults, the stack recovers in {{recovery:current}} and fails {{failed:current}} requests, so it {{goal:current}}. Change only the interval, to 10 seconds, and it recovers in {{recovery:proposed}} with {{failed:proposed}} failed requests: it {{goal:proposed}}.
 

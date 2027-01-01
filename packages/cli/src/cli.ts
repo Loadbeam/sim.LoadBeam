@@ -17,6 +17,7 @@ import {
   type Answers,
   BadAnswer,
   BUSY_AT_PEAK,
+  BUSY_WITH_A_ZONE_LOST,
   build,
   QUESTIONS,
   sized,
@@ -155,7 +156,7 @@ Options:
                         The first is the main region: with failover it takes
                         all traffic, and Lose 1 region takes it out
   --zones <n>           Zones: one number for every region, or one for each,
-                        such as 3,3,6 (2)
+                        such as 3,3,6 (3)
   --traffic <n>         Requests a second on a normal day, load.traffic
                         (commented out with 1000 if not given)
   --shares <list>       Customer locations, load.shares: worldwide, or
@@ -163,10 +164,10 @@ Options:
                         (worldwide)
   --balancer <type>     ALB or NLB (ALB)
   --entry <type>        alias, failover, latency or accelerator
-  --recovery <s>        Recover within this many seconds, goal.recovery (60)
+  --recovery <s>        Recover within this many seconds, goal.recovery (120)
   --availability <n>    0.99, 0.999, 0.9995 or 0.9999, goal.availability (0.999)
   --failures <list>     The failures to test, in the order to run them
-                        (target,zone,surge)
+                        (target,zone)
   -f <file>             The file to write, when it isn't stack.yaml
   --out -               Print the file instead of writing it, for a dry run
   --force               Replace a file that is already there
@@ -408,12 +409,16 @@ async function init(args: readonly string[], io: Io): Promise<number> {
   const each = `It has ${perZone} ${perZone === 1 ? "target" : "targets"} in each zone`;
   const nearest =
     file.stack.entry === "latency" || file.stack.entry === "accelerator";
+  // A region of one zone has none to lose, so that promise is left out.
+  const lost = file.stack.regions.every(({ zones }) => zones > 1)
+    ? ` busy, or ${BUSY_WITH_A_ZONE_LOST * 100}% with a zone lost`
+    : " busy";
   lines.push(
     busy > BUSY_AT_PEAK + 1e-9
       ? `${each}, the most it can have, so at peak its busiest targets are ${Math.round(busy * 100)}% busy. Add zones or regions, or raise stack.capacity if a target serves more.`
       : nearest
-        ? `${each}, so at peak each region serves the customers nearest it with its targets at most ${BUSY_AT_PEAK * 100}% busy.`
-        : `${each}, so at peak the main region serves every customer with its targets at most ${BUSY_AT_PEAK * 100}% busy.`,
+        ? `${each}, so at peak each region serves the customers nearest it with its targets at most ${BUSY_AT_PEAK * 100}%${lost}.`
+        : `${each}, so at peak the main region serves every customer with its targets at most ${BUSY_AT_PEAK * 100}%${lost}.`,
   );
   const assumed = file.assumed ?? [];
   if (assumed.length > 0) {

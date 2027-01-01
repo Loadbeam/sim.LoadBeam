@@ -17,11 +17,11 @@ stack:
   regions:
     - id: us-east-1
       zones: 3
-  targetsPerZone: 3 # Targets per zone: 1 to 5000
+  targetsPerZone: 4 # Targets per zone: 1 to 5000
   # Requests a second one target handles on m7g.large. Uncomment once measured.
   # capacity: 220
   instanceType: m7g.large # Instance type: an EC2 type the simulator offers
-  scaling: false # Auto scaling: false, true
+  scaling: true # Auto scaling: false, true
   maxPerZone: 8 # Most per zone (MaxSize): 1 to 5000
   cpuTarget: 50 # CPU target (TargetValue), %: 10 to 90
   boot: 60 # Boot time, s: 10 to 600

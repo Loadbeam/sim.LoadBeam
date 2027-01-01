@@ -35,17 +35,19 @@ npx loadbeam explain stack.interval  # what a setting means, and its AWS name
 ```
 
 ```text
-Goal: recover within 60 s, and keep 99.9% availability.
-Cost: $2,059 a month.
+Goal: recover within 120 s, and keep 99.9% availability.
+Cost: $1,940 a month.
 
 1 target crashes
    +0.0s  1 target crashes begins
   +33.0s  1 target removed in us-east-1  UnhealthyThresholdCount 2
-  The stack recovers in 36 s, 24 s inside the goal. 3,206 failed requests: connection refused. Meets the goal.
+  The stack recovers in 55 s, 65 s inside the goal. 4,989 failed requests: connection refused. Meets the goal.
 
-Traffic doubles
-   +0.0s  Traffic doubles begins
-  The stack loses no requests. Meets the goal.
+Lose 1 zone
+   +0.0s  Lose 1 zone begins
+  +30.0s  us-east-1a leaves DNS  nodeFailover 30
+  +43.6s  4 targets removed in us-east-1  UnhealthyThresholdCount 2
+  The stack recovers in 87 s, 33 s inside the goal. 40,586 failed requests: timed out. Meets the goal.
 
 Meets the goal in both failures tested.
 ```
