@@ -70,12 +70,17 @@ One caution: these runs assume every client honours the TTL. In the real world s
 
 If both regions serve customers day to day, latency routing limits a regional outage to the customers near it. If the second region is a standby, or your data can only be written in one region at a time, failover keeps every customer on the primary until it fails. Either way, the settings that decide how long an outage lasts are the TTL and the health checks, not the policy.
 
-## Try it on your own stack
+## Run it yourself
 
-The [Loadbeam CLI](/cli/) runs the same comparison on your own stack file:
+The [Loadbeam CLI](/cli/) makes the same stack and prints the same table:
 
 ```bash
-npx loadbeam run --vary stack.entry=failover,latency --vary stack.ttl=10,60,300
+npx loadbeam init --regions us-east-1,eu-central-1 --zones 3 --traffic 1000 --shares us-east=60,germany=40 --balancer ALB --entry failover --recovery 120 --failures region
+npx loadbeam run --vary stack.entry=failover,latency --vary stack.ttl=10,60,300 --vary stack.recordInterval=10,30
 ```
+
+`init` leaves the peak and each target's capacity at their defaults and says so, as you haven't measured them. The numbers here use the same defaults. You can also [download the stack file](stack) instead of running `init`.
+
+For your own service, run `npx loadbeam init` without the options and answer its questions. Its results are for your stack, so they'll differ from these.
 
 Or [open this outage in the simulator](simulator), with failover on Current and latency routing on Proposed, and watch where each customer goes.

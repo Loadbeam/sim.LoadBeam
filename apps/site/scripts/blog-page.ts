@@ -450,14 +450,21 @@ export function renderPost(post: Post) {
       },
       link({ href, tokens }) {
         const text = this.parser.parseInline(tokens);
-        // [words](simulator) opens the post's stacks in the simulator.
-        const to = href === "simulator" ? link : href;
+        // [words](simulator) opens the post's stacks in the simulator, and
+        // [words](stack) downloads its stack file.
+        const to =
+          href === "simulator"
+            ? link
+            : href === "stack"
+              ? `${post.path}stack.yaml`
+              : href;
+        const save = href === "stack" ? " download" : "";
         if (!/^(?:https:\/\/|\/|#)/.test(to)) {
           throw new Error(
             `${post.slug}.md: the link ${to} is not https, a path or a #.`,
           );
         }
-        return `<a href="${safe(to)}">${text}</a>`;
+        return `<a href="${safe(to)}"${save}>${text}</a>`;
       },
     },
   });
@@ -757,6 +764,14 @@ export function blogPage(): Plugin {
             type: "asset",
             fileName: `${path.slice(1)}index.html`,
             source: html,
+          });
+        }
+        // Each post's stack, so readers run exactly what the post ran.
+        for (const each of posts) {
+          this.emitFile({
+            type: "asset",
+            fileName: `${each.path.slice(1)}stack.yaml`,
+            source: readFileSync(join(POSTS, each.about.stack), "utf8"),
           });
         }
         this.emitFile({

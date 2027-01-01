@@ -37,7 +37,7 @@ An ALB is several nodes, one in each zone you enable, and AWS's guide says each 
 
 ## What the defaults cost
 
-Take one region with three zones, four targets in each, serving 1,000 requests a second. The goal is to recover within 30 seconds. One target crashes.
+Take one region with three zones, serving 1,000 requests a second, with three targets in each zone, as `loadbeam init` sizes it. The goal is to recover within 30 seconds. One target crashes.
 
 With AWS's defaults, the stack recovers in {{recovery:current}} and fails {{failed:current}} requests, so it {{goal:current}}. Change only the interval, to 10 seconds, and it recovers in {{recovery:proposed}} with {{failed:proposed}} failed requests: it {{goal:proposed}}.
 
@@ -63,13 +63,17 @@ A shorter interval finds failures sooner, but it has two costs of its own.
 
 An interval of 10 seconds with a threshold of 2 or 3 is a reasonable place to start. Whatever you pick, test it against the failures you care about rather than reasoning it out.
 
-## Try it on your own stack
+## Run it yourself
 
-The [Loadbeam CLI](/cli/) runs the same comparison on your own stack file, with the simulator's engine:
+The [Loadbeam CLI](/cli/) makes the same stack and prints the same table, with the simulator's engine:
 
 ```bash
-npx loadbeam init
+npx loadbeam init --regions us-east-1 --zones 3 --traffic 1000 --shares us-east=100 --balancer ALB --entry alias --recovery 30 --failures target
 npx loadbeam run --vary stack.interval=5,10,15,30 --vary stack.unhealthy=2,3,5
 ```
+
+`init` leaves the peak and each target's capacity at their defaults and says so, as you haven't measured them. The numbers here use the same defaults. You can also [download the stack file](stack) instead of running `init`.
+
+For your own service, run `npx loadbeam init` without the options and answer its questions. Its results are for your stack, so they'll differ from these.
 
 Or [open this crash in the simulator](simulator) and watch both stacks side by side: the defaults on Current, a 10 second interval on Proposed.

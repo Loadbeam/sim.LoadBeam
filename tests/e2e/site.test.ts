@@ -1026,6 +1026,12 @@ test("every blog post opens from the blog, with its links working", async ({
       );
     }
   }
+  // Each post offers the stack file its numbers come from.
+  for (const path of posts) {
+    const stack = await request.get(`${path}stack.yaml`);
+    expect(stack.ok(), `${path}stack.yaml`).toBe(true);
+    expect(await stack.text()).toContain("apiVersion: loadbeam/v1");
+  }
   const feed = await request.get("/blog/feed.xml");
   expect(feed.ok()).toBe(true);
   for (const path of posts)

@@ -11,6 +11,7 @@ import {
   renderBlog,
 } from "../../apps/site/scripts/blog-page.ts";
 import { apply, readSet } from "../../packages/cli/src/change.ts";
+import { cli } from "../../packages/cli/src/cli.ts";
 import {
   failedInAll,
   monthlyCost,
@@ -18,6 +19,7 @@ import {
   runStacks,
   slowest,
 } from "../../packages/cli/src/run.ts";
+import { readStacks } from "../../packages/cli/src/stacks.ts";
 
 const posts = readPosts();
 const POST_TEMPLATE = readFileSync("apps/site/blog/post.html", "utf8");
@@ -284,5 +286,66 @@ test("a post shows its author, cover and a chart with its table", () => {
   // One bar and one table row for each interval, the ones that miss saying so.
   expect(chart.match(/<rect class="chart-bar/g)).toHaveLength(4);
   expect(chart.match(/<tr><td>/g)).toHaveLength(4);
-  expect(chart).toContain("51 s, misses");
+  const defaults = outcomeOf(
+    apply(post.current, [readSet("stack.interval=30")]).file,
+  );
+  expect(chart).toContain(`${Math.round(defaults.recovery)} s, misses`);
 }, 60_000);
+
+// A reader runs the post's command on the post's stack file, so its --vary
+// values must be the ones behind the post's table.
+test("a post's command runs the same comparison its table shows", () => {
+  for (const post of posts) {
+    const table = post.markdown
+      .match(/```vary\n([\s\S]*?)```/)?.[1]
+      ?.trim()
+      .split("\n")
+      .map((line) => line.trim());
+    const command = post.markdown
+      .match(/npx loadbeam run ((?:--vary \S+ ?)+)/)?.[1]
+      ?.trim()
+      .split(/\s*--vary\s+/)
+      .filter(Boolean);
+    expect(command, post.slug).toEqual(table);
+  }
+});
+
+// The post shows the init command that writes its stack, so a reader who runs
+// it gets the stack every number in the post came from.
+test("a post's init command writes the post's stack", async () => {
+  for (const post of posts) {
+    const args = post.markdown
+      .match(/npx loadbeam init ([^\n]+)/)?.[1]
+      ?.trim()
+      .split(/\s+/);
+    expect(args, post.slug).toBeDefined();
+    const out: string[] = [];
+    const code = await cli(["init", ...(args ?? []), "--out", "-"], {
+      read: () => {
+        throw new Error("missing");
+      },
+      append: () => {},
+      write: () => {},
+      exists: () => false,
+      now: () => new Date(2027, 0, 1),
+      out: (text) => out.push(text),
+      err: () => {},
+      interactive: false,
+      ask: async () => null,
+      paint: { quiet: (t) => t, bad: (t) => t, strong: (t) => t },
+      version: "0.0.0",
+      watching: false,
+      keys: () => ({ wait: async () => {}, stop: () => {} }),
+    });
+    expect(code, post.slug).toBe(0);
+    const written = readStacks(out.join(""), "stack.yaml");
+    const { stack, load, goal, failures, counts } = post.current;
+    expect({
+      stack: written.stack,
+      load: written.load,
+      goal: written.goal,
+      failures: written.failures,
+      counts: written.counts,
+    }).toEqual({ stack, load, goal, failures, counts });
+  }
+});
