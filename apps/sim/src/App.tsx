@@ -152,7 +152,7 @@ export function App() {
     tabBefore.current = null;
     if (pausedForTour.current) playback.play();
     pausedForTour.current = false;
-    moveTo.current = "Take the tour";
+    setMoveTo({ label: "Take the tour" });
   };
   const showPanel = useCallback(
     (panel: Panel) => dispatch({ do: "panel", panel }),
@@ -183,18 +183,22 @@ export function App() {
     before: Side | null;
   } | null>(null);
   const open = focus ?? layout;
-  /** A control that hides takes keyboard focus with it, so its partner gets it. */
-  const moveTo = useRef<string | null>(null);
+  /**
+   * A control that hides takes keyboard focus with it, so its partner gets it.
+   * The request is state, set with the change that hides the control, so it
+   * is acted on after that render and not by one that was already pending.
+   */
+  const [moveTo, setMoveTo] = useState<{ label: string } | null>(null);
   useEffect(() => {
-    const label = moveTo.current;
-    moveTo.current = null;
-    if (label) {
-      document.querySelector<HTMLElement>(`[aria-label="${label}"]`)?.focus();
+    if (moveTo) {
+      document
+        .querySelector<HTMLElement>(`[aria-label="${moveTo.label}"]`)
+        ?.focus();
     }
-  });
+  }, [moveTo]);
   const toggle = (panel: "stacks" | "failures") => {
     const name = panel === "stacks" ? "Customers and stacks" : "Simulations";
-    moveTo.current = open[panel] ? `Show ${name}` : `Fold ${name}`;
+    setMoveTo({ label: open[panel] ? `Show ${name}` : `Fold ${name}` });
     if (focus) setFocus({ ...focus, [panel]: !focus[panel] });
     else setLayout({ ...layout, [panel]: !layout[panel] });
   };
@@ -202,7 +206,7 @@ export function App() {
   inFocus.current = focus !== null;
   const enterFocus = () => {
     setFocus({ stacks: false, failures: false, before: large });
-    moveTo.current = "Leave focus";
+    setMoveTo({ label: "Leave focus" });
     // Full screen is a bonus: Focus works in a window where it is refused.
     if (document.fullscreenEnabled && !document.fullscreenElement) {
       document.documentElement
@@ -218,7 +222,7 @@ export function App() {
     if (!focus) return;
     setLarge(focus.before);
     setFocus(null);
-    moveTo.current = "Focus on the diagrams";
+    setMoveTo({ label: "Focus on the diagrams" });
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
   const leave = useRef(leaveFocus);
