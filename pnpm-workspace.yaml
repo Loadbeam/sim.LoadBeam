@@ -11,3 +11,9 @@ engineStrict: true
 allowBuilds:
   esbuild: false
   workerd: false
+
+# Two dev tools bring ws versions with a known flaw (GHSA-25qv-j4h4-x525):
+# wrangler's miniflare pins 8.23.1 exactly, and Lighthouse's puppeteer has
+# 8.23.3 locked. Neither ships to users. Remove once miniflare allows 8.23.4.
+overrides:
+  ws: 8.23.4
