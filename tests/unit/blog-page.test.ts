@@ -302,7 +302,7 @@ test("a post's command runs the same comparison its table shows", () => {
       .split("\n")
       .map((line) => line.trim());
     const command = post.markdown
-      .match(/npx loadbeam run ((?:--vary \S+ ?)+)/)?.[1]
+      .match(/npx loadbeam@latest run ((?:--vary \S+ ?)+)/)?.[1]
       ?.trim()
       .split(/\s*--vary\s+/)
       .filter(Boolean);
@@ -315,7 +315,7 @@ test("a post's command runs the same comparison its table shows", () => {
 test("a post's init command writes the post's stack", async () => {
   for (const post of posts) {
     const args = post.markdown
-      .match(/npx loadbeam init ([^\n]+)/)?.[1]
+      .match(/npx loadbeam@latest init ([^\n]+)/)?.[1]
       ?.trim()
       .split(/\s+/);
     expect(args, post.slug).toBeDefined();

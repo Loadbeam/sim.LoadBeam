@@ -68,8 +68,8 @@ An interval of 10 seconds with a threshold of 2 or 3 is a reasonable place to st
 The [Loadbeam CLI](/cli/) makes the same stack and prints the same table, with the simulator's engine:
 
 ```bash
-npx loadbeam init --regions us-east-1 --zones 3 --traffic 1000 --shares us-east=100 --balancer ALB --entry alias --recovery 30 --failures target
-npx loadbeam run --vary stack.interval=5,10,15,30 --vary stack.unhealthy=2,3,5
+npx loadbeam@latest init --regions us-east-1 --zones 3 --traffic 1000 --shares us-east=100 --balancer ALB --entry alias --recovery 30 --failures target
+npx loadbeam@latest run --vary stack.interval=5,10,15,30 --vary stack.unhealthy=2,3,5
 ```
 
 `init` leaves the peak and each target's capacity at their defaults and says so, as you haven't measured them. The numbers here use the same defaults. You can also [download the stack file](stack) instead of running `init`.
