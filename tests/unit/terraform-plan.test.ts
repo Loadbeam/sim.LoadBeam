@@ -6,6 +6,7 @@ import { cli, DRIFTED, UNUSABLE } from "../../packages/cli/src/cli.ts";
 import {
   check,
   checkedMarkdown,
+  dnsName,
   readTerraform,
 } from "../../packages/cli/src/plan.ts";
 import { readStacks } from "../../packages/cli/src/stacks.ts";
@@ -114,15 +115,76 @@ test("a changed plan names each difference, where it is and where it comes from"
   ]);
 });
 
-test("a state is checked the same way, through depends_on", () => {
-  expect(
-    checked("failover/state.json", "failover/stack.yaml").differences,
-  ).toEqual([]);
-  const result = checked("drift/state.json", "failover/stack.yaml");
+// States from a real terraform apply, against the AWS emulator.
+test.each([
+  ["alias", 18],
+  ["failover", 41],
+])("the %s stack matches its own applied state", (name, compared) => {
+  const result = checked(`applied/${name}-state.json`, `${name}/stack.yaml`);
   expect(result.kind).toBe("state");
+  expect(result.differences).toEqual([]);
   expect(result.pending).toEqual([]);
-  expect(result.differences.map(({ setting }) => setting)).toContain(
-    "stack.interval (us-east-1)",
+  expect(result.compared).toBe(compared);
+  // Only the certificate, whose ARN came from a variable.
+  for (const { setting } of result.missing) {
+    expect(setting).toMatch(
+      /^stack\.certificate(?: \(us-(?:east-1|west-2)\))?$/,
+    );
+  }
+});
+
+test.each([
+  ["alias", "stack.interval"],
+  ["failover", "stack.interval (us-east-1)"],
+])(
+  "a changed health check in the applied %s state exits 3",
+  async (name, setting) => {
+    const result = checked(
+      `applied/${name}-drifted-state.json`,
+      `${name}/stack.yaml`,
+    );
+    expect(result.differences).toEqual([
+      expect.objectContaining({ setting, file: 30, found: 10 }),
+    ]);
+    const { code, out } = await run(["run", "--state", "state.json"], {
+      "stack.yaml": fixture(`${name}/stack.yaml`),
+      "state.json": fixture(`applied/${name}-drifted-state.json`),
+    });
+    expect(code).toBe(DRIFTED);
+    expect(out).toMatch(
+      /^stack\.yaml does not match the Terraform state: 1 of \d+ settings differs\.\n/,
+    );
+  },
+);
+
+test("an applied state reads each subnet's zone", () => {
+  const file = fixture("failover/stack.yaml").replace(
+    /(id: us-west-2\n\s+zones: )3/,
+    "$12",
+  );
+  expect(file).not.toBe(fixture("failover/stack.yaml"));
+  expect(
+    against(fixture("applied/failover-state.json"), file).differences,
+  ).toContainEqual(
+    expect.objectContaining({
+      setting: "stack.regions (us-west-2)",
+      file: "2 zones",
+      found: "3 zones",
+      attribute: "the zones of its 3 subnets",
+    }),
+  );
+});
+
+test("an alias record is linked to its load balancer as Route 53 writes the name", () => {
+  // The emulator's load balancer is 127.0.0.1:38239, which Route 53 stores
+  // as 127.0.0.1\07238239.
+  const result = checked("applied/alias-state.json", "alias/stack.yaml");
+  expect(result.missing.map(({ setting }) => setting)).not.toContain(
+    "stack.entry",
+  );
+  expect(dnsName("127.0.0.1\\07238239")).toBe("127.0.0.1:38239");
+  expect(dnsName("dualstack.Web-123.us-east-1.ELB.amazonaws.com.")).toBe(
+    "web-123.us-east-1.elb.amazonaws.com",
   );
 });
 
@@ -202,7 +264,7 @@ test.each([
   const { code, err } = await run(["run", ...args], {
     "stack.yaml": stack,
     "plan.json": fixture("failover/plan.json"),
-    "state.json": fixture("failover/state.json"),
+    "state.json": fixture("applied/failover-state.json"),
   });
   expect(code).toBe(UNUSABLE);
   expect(err).toContain(message);

@@ -225,7 +225,7 @@ jobs:
             </p>
             <pre class="cli-error"><span class="cli-prompt">$ terraform show -json tfplan &gt; plan.json</span>
 <span class="cli-prompt">$ npx loadbeam run --plan plan.json</span>
-stack.yaml does not match the Terraform plan:
+stack.yaml does not match the Terraform plan: 2 of 17 settings differ.
   stack.interval    30 in stack.yaml, 10 in the plan
                     aws_lb_target_group.api, health_check.interval
   stack.unhealthy   2 in stack.yaml, 3 in the plan

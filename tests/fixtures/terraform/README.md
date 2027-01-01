@@ -24,14 +24,28 @@ tofu plan -out tfplan
 tofu show -json tfplan > plan.json
 ```
 
-The `state.json` files stand in for `terraform show -json` after an apply,
-until one can be applied against an emulator. They are made from the plans:
-
-```sh
-node tests/fixtures/terraform/state-from-plan.mjs failover/plan.json > failover/state.json
-```
+`applied/` holds states from a real `terraform apply`, written with
+`terraform show -json` after applying `alias` and `failover` against the
+[AWS emulator](https://github.com/aws/aws-emulator) (commit `116d8f3`), with
+Terraform 1.17.3 and version 6.75.0 of the AWS provider. The emulator needs
+real IDs, so a separate root made the VPCs, certificates, hosted zone and the
+`alias` subnets first, and `failover` was changed to create its own subnets,
+so its state holds each subnet's zone. Each `-drifted` state is the same stack
+applied again with the us-east-1 health check interval changed from 30 to 10.
+The emulator names a load balancer `127.0.0.1:<port>`, which Route 53 stores
+escaped in the `alias` record. Account IDs and ARNs are the emulator's.
 
 `scripts/terraform-pipeline.sh` runs every fixture as a user's pipeline would:
 Terraform plans it, then `loadbeam run --plan` checks it. CI runs it with real
 Terraform on every change to the command line or the export. Run it locally
 after `pnpm build:cli`, with `TERRAFORM=tofu` to use OpenTofu.
+
+`scripts/terraform-apply.sh` goes one step further, as a deploy job would. It
+starts the [AWS emulator](https://github.com/aws/aws-emulator) and applies
+`apply/prereq`: the VPCs, internet gateways, AMIs, imported certificates and
+hosted zone the stack needs. Then it applies `failover` with the files in
+`apply/stack`, which point it at the emulator and give each region three
+subnets. It checks the state with `loadbeam run --state`: the matching file
+passes, and a wrong zone count and a later health check change both exit 3.
+CI runs it with AWS's emulator package, pinned by version and SHA-256. Run it
+locally with the path to an emulator binary, after `pnpm build:cli`.
