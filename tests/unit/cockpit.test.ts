@@ -17,7 +17,11 @@ import {
 } from "@loadbeam/cockpit/words.ts";
 import { assess } from "@loadbeam/engine/engine/goal.ts";
 import { simulate } from "@loadbeam/engine/engine/simulate.ts";
-import { EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import {
+  DEFAULT_LOAD,
+  EXAMPLES,
+  FIRST_LOAD,
+} from "@loadbeam/engine/scenarios/examples.ts";
 import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
 import { DEFAULT_SETUP, type Setup } from "@loadbeam/engine/scenarios/setup.ts";
 import { GLOBAL_ACCELERATOR_DEFAULTS } from "@loadbeam/engine/vendors/aws-global-accelerator.ts";
@@ -382,8 +386,13 @@ test("removing a target shows at once, and nothing fails early", () => {
   }
 });
 
+test("a fresh page's customers are worldwide", () => {
+  expect(INITIAL.plan.load).toEqual({ ...DEFAULT_LOAD, split: "worldwide" });
+  expect(FIRST_LOAD).toEqual(INITIAL.plan.load);
+});
+
 test("a surge doubles what clients send", () => {
-  const { load } = INITIAL.plan;
+  const load = DEFAULT_LOAD;
   expect(ratesAt(load, "surge", 59)).toEqual([650, 325, 325]);
   expect(ratesAt(load, "surge", 60)).toEqual([1300, 650, 650]);
   expect(ratesAt(load, "region", 60)).toEqual([650, 325, 325]);

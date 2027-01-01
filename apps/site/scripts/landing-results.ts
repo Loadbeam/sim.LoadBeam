@@ -3,7 +3,7 @@
 
 import { bill } from "@loadbeam/engine/cost/bill.ts";
 import { simulate } from "@loadbeam/engine/engine/simulate.ts";
-import { DEFAULT_LOAD, EXAMPLES } from "@loadbeam/engine/scenarios/examples.ts";
+import { EXAMPLES, FIRST_LOAD } from "@loadbeam/engine/scenarios/examples.ts";
 import { FAILURES } from "@loadbeam/engine/scenarios/failures.ts";
 import {
   buildScenario,
@@ -26,11 +26,11 @@ export function landingResults(): LandingResults {
   const option = (name: string, setup: Setup) => {
     const stack = buildStack(setup);
     const scenario = {
-      ...buildScenario(DEFAULT_LOAD),
+      ...buildScenario(FIRST_LOAD),
       failures: failure.build(stack),
     };
     const { timeToRecovery } = simulate(scenario, stack);
-    const usage = buildUsage(DEFAULT_LOAD);
+    const usage = buildUsage(FIRST_LOAD);
     return {
       name,
       recovery: timeToRecovery === null ? null : Math.round(timeToRecovery),
