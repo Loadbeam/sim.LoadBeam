@@ -38,7 +38,12 @@ const children = SITES.map(([name, config, port, inspector]) => {
     if (!seen && String(chunk).includes("Ready on")) {
       seen = true;
       process.stdout.write(`The ${name} is ready on port ${port}.\n`);
-      if (++ready === SITES.length) process.stdout.write("Both sites ready\n");
+      if (++ready === SITES.length) {
+        process.stdout.write("Both sites ready\n");
+        process.stdout.write(
+          "  Site:      http://localhost:4174/\n  Simulator: http://localhost:4173/app/\n",
+        );
+      }
     }
   });
   child.on("exit", (code) => {
