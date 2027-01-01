@@ -320,6 +320,8 @@ test("a post's init command writes the post's stack", async () => {
       .split(/\s+/);
     expect(args, post.slug).toBeDefined();
     const out: string[] = [];
+    // As in a terminal, where init asks for anything the options leave out.
+    const asked: string[] = [];
     const code = await cli(["init", ...(args ?? []), "--out", "-"], {
       read: () => {
         throw new Error("missing");
@@ -330,13 +332,17 @@ test("a post's init command writes the post's stack", async () => {
       now: () => new Date(2027, 0, 1),
       out: (text) => out.push(text),
       err: () => {},
-      interactive: false,
-      ask: async () => null,
+      interactive: true,
+      ask: async (question) => {
+        asked.push(question);
+        return null;
+      },
       paint: { quiet: (t) => t, bad: (t) => t, strong: (t) => t },
       version: "0.0.0",
       watching: false,
       keys: () => ({ wait: async () => {}, stop: () => {} }),
     });
+    expect(asked, `${post.slug} asks nothing`).toEqual([]);
     expect(code, post.slug).toBe(0);
     const written = readStacks(out.join(""), "stack.yaml");
     const { stack, load, goal, failures, counts } = post.current;

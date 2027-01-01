@@ -68,7 +68,7 @@ An interval of 10 seconds with a threshold of 2 or 3 is a reasonable place to st
 The [Loadbeam CLI](/cli/) makes the same stack and prints the same table, with the simulator's engine:
 
 ```bash
-npx loadbeam@latest init --regions us-east-1 --zones 3 --traffic 1000 --shares us-east=100 --balancer ALB --entry alias --recovery 30 --failures target
+npx loadbeam@latest init --regions us-east-1 --zones 3 --traffic 1000 --shares us-east=100 --balancer ALB --entry alias --recovery 30 --availability 0.999 --failures target
 npx loadbeam@latest run --vary stack.interval=5,10,15,30 --vary stack.unhealthy=2,3,5
 ```
 

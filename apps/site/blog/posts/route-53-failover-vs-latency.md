@@ -75,7 +75,7 @@ If both regions serve customers day to day, latency routing limits a regional ou
 The [Loadbeam CLI](/cli/) makes the same stack and prints the same table:
 
 ```bash
-npx loadbeam@latest init --regions us-east-1,eu-central-1 --zones 3 --traffic 1000 --shares us-east=60,germany=40 --balancer ALB --entry failover --recovery 120 --failures region
+npx loadbeam@latest init --regions us-east-1,eu-central-1 --zones 3 --traffic 1000 --shares us-east=60,germany=40 --balancer ALB --entry failover --recovery 120 --availability 0.999 --failures region
 npx loadbeam@latest run --vary stack.entry=failover,latency --vary stack.ttl=10,60,300 --vary stack.recordInterval=10,30
 ```
 
