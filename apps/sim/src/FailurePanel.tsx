@@ -201,7 +201,9 @@ export function FailurePanel(props: Props) {
                     <Mark
                       state={
                         tested
-                          ? "done"
+                          ? missed
+                            ? "missed"
+                            : "met"
                           : id === selected
                             ? "playing"
                             : "waiting"

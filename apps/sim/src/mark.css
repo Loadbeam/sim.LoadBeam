@@ -1,52 +1,47 @@
 .mark {
   position: absolute;
   top: 50%;
-  right: 14px;
-  width: 26px;
-  margin-top: -13px;
+  right: 16px;
+  width: 22px;
+  margin-top: -11px;
   fill: none;
-  stroke-width: 5;
   pointer-events: none;
 }
 
-.mark circle {
-  stroke: var(--quiet);
+.mark .ring {
+  stroke: light-dark(#8c8f96, #7d8089);
+  stroke-width: 1.6;
+}
+
+/* Lighter than GitHub's amber in dark, or it fades into the highlighted row. */
+.mark .track {
+  stroke: light-dark(#d8b75a, #a0822a);
+  stroke-width: 2.4;
+}
+
+.mark .arc {
+  stroke: light-dark(#9a6700, #f2c744);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 12 35;
+  transform-origin: 10px 10px;
+}
+
+.mark .dot {
+  fill: light-dark(#9a6700, #f2c744);
+}
+
+.mark.met .disc {
+  fill: light-dark(#1a7f37, #3fb950);
+}
+
+.mark.missed .disc {
+  fill: var(--fail);
+}
+
+.mark .glyph {
+  stroke: var(--ground);
   stroke-width: 2;
-  stroke-dasharray: 2 5;
-}
-
-.mark g {
-  transform-origin: 20px 20px;
-}
-
-/* The colours of the logo, strong enough for thin lines on either ground. */
-.mark g path {
-  stroke: light-dark(#4c66c9, #7d95ee);
-  stroke-dasharray: 100 100;
-  transition:
-    stroke-dasharray 0.4s,
-    stroke-dashoffset 0.4s;
-}
-
-.mark g path:last-child {
-  stroke: light-dark(#b98900, #d9a91c);
-}
-
-.mark.playing g path {
-  stroke-dasharray: 78 100;
-  stroke-dashoffset: -11;
-}
-
-.mark .tick {
-  stroke: var(--ink);
-  stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 1 2;
-  transition: stroke-dashoffset 0.4s;
-}
-
-/* Beyond its start, or the round end would show as a dot. */
-.mark.playing .tick {
-  stroke-dashoffset: 1.4;
 }
