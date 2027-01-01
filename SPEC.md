@@ -439,6 +439,15 @@ visitor uses the switch:
   abridged, and a test keeps them so. Without motion it shows the whole run at
   once, and a text says what it shows. The rest shows how it fits a pipeline, and links to the
   guide and to npm. Its source is `cli.html`.
+- `/blog/` lists posts, newest first, and `/blog/<post>/` is one post. Each post
+  is Markdown in `apps/site/blog/posts`, beside a stack file that is Current in
+  the simulator; its front matter gives the `--set` values that make Proposed.
+  The build runs both stacks with the engine, so every number a post quotes, and
+  every table of runs it shows, is the simulator's own, and a link opens both
+  stacks in the simulator. Each post has a description, a canonical address,
+  article data for search engines, and an entry in the sitemap and in the RSS
+  feed at `/blog/feed.xml`. Posts may be shared elsewhere, always with a link
+  back, so that `loadbeam.io` stays the original.
 - `sim.loadbeam.io/app/` is the simulator, described below. Share links point
   to it.
 

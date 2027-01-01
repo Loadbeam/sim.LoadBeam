@@ -1,0 +1,222 @@
+.blog .top {
+  position: sticky;
+}
+
+.posts,
+.post {
+  max-width: 81rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 4rem) var(--gutter) 8rem;
+}
+
+/* The index: a heading with the feed beside it, the newest post large, the
+   others in two columns under it. */
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+  padding-bottom: 1.75rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.intro div {
+  max-width: 40rem;
+}
+
+.intro h1 {
+  margin: 0 0 0.75rem;
+  font-size: clamp(2.8rem, 6vw, 4rem);
+  line-height: 1;
+}
+
+.intro p {
+  color: var(--quiet);
+  font-size: 1.25rem;
+}
+
+.feed {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 24px;
+}
+
+.feed svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.feed circle {
+  fill: currentColor;
+  stroke: none;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 3.5rem;
+}
+
+.list article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-block: 2.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.list .latest {
+  grid-column: 1 / -1;
+  padding-block: 3rem;
+}
+
+/* The docs draw a rule over every h2 in an article; a list of posts has its
+   own rules between them. */
+.list h2,
+.list h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  line-height: 1.1;
+}
+
+.list h2 {
+  max-width: 24ch;
+  font-size: clamp(2.2rem, 4.5vw, 3rem);
+}
+
+.list h3 {
+  font-size: clamp(1.6rem, 3vw, 1.9rem);
+}
+
+.list h2 a,
+.list h3 a {
+  text-decoration: none;
+}
+
+.list h2 a:hover,
+.list h3 a:hover {
+  text-decoration: underline;
+}
+
+.list p {
+  max-width: 44rem;
+  font-size: 1.15rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.2rem;
+  color: var(--quiet);
+  font:
+    400 0.9rem "Red Hat Mono",
+    monospace;
+}
+
+.list .meta {
+  font-size: 0.9rem;
+}
+
+/* A post: its heading across the top, then the text with "On this page"
+   beside it, which drops away on narrow screens. */
+.post {
+  display: grid;
+  grid-template-columns: minmax(0, 45rem) 15rem;
+  justify-content: space-between;
+  gap: 0 4rem;
+}
+
+.post .head {
+  grid-column: 1 / -1;
+  max-width: 55rem;
+  padding-bottom: 2.5rem;
+  margin-bottom: 3rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.post h1 {
+  margin: 1rem 0 1.25rem;
+  font-size: clamp(2.6rem, 6vw, 4.5rem);
+  line-height: 1;
+}
+
+.lede {
+  margin-bottom: 1.5rem;
+  color: var(--quiet);
+  font-size: clamp(1.2rem, 2vw, 1.4rem);
+}
+
+.post article > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 3rem;
+  padding: 1.5rem 1.75rem;
+  border: 2px solid var(--ink);
+}
+
+.watch div {
+  flex: 1 1 18rem;
+}
+
+.watch p {
+  margin: 0;
+}
+
+.watch-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.watch p + p {
+  color: var(--quiet);
+  font-size: 1.05rem;
+}
+
+.watch .solid {
+  padding: 0.75rem 1.3rem;
+  text-decoration: none;
+}
+
+.engine,
+.byline {
+  color: var(--quiet);
+  font-size: 1rem;
+}
+
+.byline {
+  padding-top: 1.5rem;
+  border-top: 2px solid var(--ink);
+}
+
+/* The docs hide "On this page" below 1200 px too, so no empty column is left. */
+@media (max-width: 1200px) {
+  .post {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .post .on-page {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

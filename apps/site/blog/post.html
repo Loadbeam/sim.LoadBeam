@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{{blog:title}}</title>
+    <meta name="description" content="{{blog:description}}" />
+    <meta name="author" content="{{blog:author}}" />
+    <meta property="og:title" content="{{blog:headline}}" />
+    <meta property="og:description" content="{{blog:description}}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="{{blog:url}}" />
+    <meta property="og:image" content="https://loadbeam.io/share.png" />
+    <meta property="article:published_time" content="{{blog:date}}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="{{blog:url}}" />
+    <link rel="alternate" type="application/rss+xml" title="Loadbeam blog" href="/blog/feed.xml" />
+    <!-- The first screen uses these. Loading them early stops the text jumping. -->
+    <link rel="preload" href="/@ui/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/@ui/fonts/barlow-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/@ui/fonts/barlow-semi-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <script src="/theme.js"></script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="/src/blog/blog.ts"></script>
+    <!-- For search engines. Data, never run, so the page's policy allows it. -->
+    <script type="application/ld+json">{{blog:data}}</script>
+  </head>
+  <body class="blog">
+    <header class="top">
+      <strong><a class="logo" href="/"><img src="/favicon.svg" alt="" width="28" height="28" />Loadbeam</a></strong>
+      <div class="top-end">
+        <nav aria-label="Main">
+          <a href="/docs/">Docs</a>
+          <a href="/cli/">CLI</a>
+          <a href="/blog/" aria-current="page">Blog</a>
+          <a href="/#collaborate">Collaborate</a>
+          <a class="brand" href="https://github.com/Loadbeam/sim.LoadBeam"
+            ><img class="mark-light" src="/@ui/brands/github-black.svg" alt="" width="20" height="20" /><img
+              class="mark-dark" src="/@ui/brands/github-white.svg" alt="" width="20" height="20" />GitHub</a
+          >
+          <a class="solid" href="https://sim.loadbeam.io/app/" aria-label="Open simulator"><span class="wide">Open</span> <span>simulator</span></a>
+        </nav>
+        <button type="button" role="switch" class="switch" aria-checked="true">
+          Dark <i aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+    <main class="post">
+      <div class="head">
+        <nav class="trail" aria-label="Breadcrumb"><ol><li><a href="/blog/">Blog</a></li><li aria-current="page">{{blog:headline}}</li></ol></nav>
+        <h1>{{blog:headline}}</h1>
+        <p class="lede">{{blog:description}}</p>
+        <p class="meta"><span>{{blog:author}}</span><time datetime="{{blog:date}}">{{blog:longdate}}</time><span>{{blog:minutes}} min read</span></p>
+      </div>
+      <article>
+        {{blog:body}}
+        <aside class="watch" aria-label="Try it in the simulator">
+          <div>
+            <p class="watch-title">Watch this failure play out</p>
+            <p>{{blog:watch}}</p>
+          </div>
+          <a class="solid" href="{{blog:simulator}}">Open in the simulator</a>
+        </aside>
+        <p class="engine">Every number in this post comes from Loadbeam's engine {{blog:engine}}, run on the post's stack when this page was built. The simulator link opens the same stacks.</p>
+        <p class="byline">Written by {{blog:author}}, who builds Loadbeam. <a href="https://github.com/Loadbeam/sim.LoadBeam">Follow the project on GitHub</a>, or the blog's <a href="/blog/feed.xml">RSS feed</a>.</p>
+        <nav class="pager" aria-label="Older and newer posts">{{blog:pager}}</nav>
+      </article>
+      <aside class="on-page" aria-label="On this page">
+        <h2>On this page</h2>
+        <ol>{{blog:onpage}}</ol>
+        <p><a href="/blog/feed.xml">RSS feed</a></p>
+      </aside>
+    </main>
+    <nav class="up-rail" aria-label="Back to the top">
+      <a class="up" href="#top"><span>Back to the top</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18V3M3 10l7-7 7 7" /></svg></a>
+    </nav>
+  </body>
+</html>

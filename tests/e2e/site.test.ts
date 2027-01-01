@@ -48,6 +48,7 @@ test("robots.txt points search engines at a sitemap of every page", async ({
     (m) => new URL(m[1] ?? "").pathname,
   );
   expect(urls).toContain("/docs/interface/requirements/");
+  expect(urls).toContain("/blog/alb-failover-time/");
   for (const path of urls) expect((await request.get(path)).status()).toBe(200);
 });
 
@@ -155,6 +156,9 @@ for (const path of [
   "/docs/simulation-engine/architecture/",
   "/docs/command-line/ci-cd-pipelines/",
   "/cli/",
+  "/blog/",
+  "/blog/alb-failover-time/",
+  "/blog/route-53-failover-vs-latency/",
 ]) {
   for (const theme of ["dark", "light"] as const) {
     test(`${path} has no accessibility violations in ${theme}`, async ({
@@ -968,3 +972,60 @@ for (const [path, player] of GLOBE_PAGES) {
     expect(await picture(page)).toBe(first);
   });
 }
+
+test("every blog post opens from the blog, with its links working", async ({
+  page,
+  request,
+}) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  // A phone's menu shows the simulator alone, so the link is checked, then followed.
+  await page.goto("/");
+  await expect(page.locator('.top nav a[href="/blog/"]')).toHaveCount(1);
+  await page.goto("/blog/");
+  await expect(page).toHaveURL("/blog/");
+  const posts = await page
+    .locator(".list h2 a, .list h3 a")
+    .evaluateAll((all) =>
+      all.map((link) => (link as HTMLAnchorElement).pathname),
+    );
+  expect(posts.length).toBeGreaterThan(1);
+  for (const path of posts) {
+    expect((await page.goto(path))?.status(), path).toBe(200);
+    await expect(page.locator("h1")).not.toBeEmpty();
+    // Its tables hold the runs, and "On this page" finds each heading.
+    await expect(page.locator("article table tbody tr").first()).toBeVisible();
+    for (const id of await page
+      .locator(".on-page a[href^='#']")
+      .evaluateAll((all) =>
+        all.map((link) => (link as HTMLAnchorElement).hash.slice(1)),
+      )) {
+      await expect(
+        page.locator(`article [id="${id}"]`),
+        `${path}#${id}`,
+      ).toHaveCount(1);
+    }
+    const simulator = page.getByRole("link", { name: "Open in the simulator" });
+    await expect(simulator).toHaveAttribute(
+      "href",
+      /^https:\/\/sim\.loadbeam\.io\/app\/#v1\./,
+    );
+    for (const link of await page
+      .locator("article a[href^='/']")
+      .evaluateAll((all) =>
+        all.map((each) => (each as HTMLAnchorElement).pathname),
+      )) {
+      expect((await request.get(link)).status(), `${path} links ${link}`).toBe(
+        200,
+      );
+    }
+  }
+  const feed = await request.get("/blog/feed.xml");
+  expect(feed.ok()).toBe(true);
+  for (const path of posts)
+    expect(await feed.text()).toContain(`https://loadbeam.io${path}`);
+  expect(problems).toEqual([]);
+});

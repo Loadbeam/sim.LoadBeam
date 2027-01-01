@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { sharedFiles } from "@loadbeam/ui/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { blogPage, blogPaths } from "./scripts/blog-page.ts";
 import { highlight, unescapeHtml } from "./scripts/highlight.mjs";
 import { landingResultsPlugin } from "./scripts/landing-results.ts";
 import { specPage } from "./scripts/spec-page.mjs";
@@ -63,12 +64,13 @@ function cliPage(): Plugin {
 }
 
 export default defineConfig({
-  // loadbeam.io: the landing page, the command line page and the docs.
+  // loadbeam.io: the landing page, the command line page, the docs and the blog.
   root: import.meta.dirname,
   plugins: [
     react(),
     sharedFiles(),
-    specPage(),
+    specPage(blogPaths),
+    blogPage(),
     landingResultsPlugin(),
     cliPage(),
   ],
@@ -81,9 +83,14 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     rolldownOptions: {
-      input: ["index.html", "docs/index.html", "cli.html", "404.html"].map(
-        (page) => join(import.meta.dirname, page),
-      ),
+      input: [
+        "index.html",
+        "docs/index.html",
+        "blog/index.html",
+        "blog/post.html",
+        "cli.html",
+        "404.html",
+      ].map((page) => join(import.meta.dirname, page)),
     },
   },
 });

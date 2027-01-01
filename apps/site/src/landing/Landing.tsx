@@ -76,6 +76,7 @@ export function Landing() {
           <nav aria-label="Main">
             <a href={DOCS}>Docs</a>
             <a href="/cli/">CLI</a>
+            <a href="/blog/">Blog</a>
             <a href="#collaborate">Collaborate</a>
             <a className="brand" href={REPOSITORY}>
               <img

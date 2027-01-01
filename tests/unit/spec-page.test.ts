@@ -118,13 +118,16 @@ test("the real specification makes pages with unique addresses and ids", () => {
   }
 });
 
-test("the sitemap lists the landing page, the CLI page and every docs page", () => {
+test("the sitemap lists the landing page, the CLI page, the blog and every docs page", () => {
   const pages = renderSpec(readFileSync("SPEC.md", "utf8"), "{{spec:url}}");
-  const xml = sitemap([...pages.keys()]);
+  const blog = ["/blog/", "/blog/a-post/"];
+  const xml = sitemap([...pages.keys()], blog);
   const listed = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   expect(listed).toEqual([
     "https://loadbeam.io/",
     "https://loadbeam.io/cli/",
+    "https://loadbeam.io/blog/",
+    "https://loadbeam.io/blog/a-post/",
     ...[...pages.keys()].map((path) => `https://loadbeam.io${path}`),
   ]);
   // Each address is also the canonical address its page declares.
