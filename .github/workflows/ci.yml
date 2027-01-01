@@ -283,6 +283,7 @@ jobs:
         lighthouse,
         terraform,
         terraform-pipeline,
+        terraform-apply,
         secrets,
       ]
     if: ${{ !cancelled() }}
@@ -367,6 +368,45 @@ jobs:
         run: |
           mkdir -p "$TF_PLUGIN_CACHE_DIR"
           scripts/terraform-pipeline.sh
+
+  # A user's deploy job: Terraform applies the failover fixture against the AWS
+  # emulator, and loadbeam run --state checks what it made. The emulator comes
+  # from AWS's own package, pinned by version and SHA-256, checked before use.
+  terraform-apply:
+    name: Terraform apply
+    needs: [changes]
+    if: needs.changes.outputs.cli == 'true' || needs.changes.outputs.terraform == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      EMULATOR_VERSION: 1.0.1528-1
+      EMULATOR_SHA256: bc0c6677378f960092711e93081d2c722bf7b1e3a7e21b8ada53c628c8f1d9fd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:cli
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: Download the AWS emulator
+        run: |
+          deb="$RUNNER_TEMP/aws-emulator.deb"
+          curl -fsSL -o "$deb" \
+            "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator_${EMULATOR_VERSION}_amd64.deb"
+          echo "$EMULATOR_SHA256  $deb" | sha256sum -c
+          # Unpacked, not installed, so the job needs no root.
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/aws-emulator"
+      - name: Apply the stack and check its state
+        run: scripts/terraform-apply.sh "$RUNNER_TEMP/aws-emulator/opt/aws-emulator/bin/aws-emulator"
 
   secrets:
     name: Secret scan

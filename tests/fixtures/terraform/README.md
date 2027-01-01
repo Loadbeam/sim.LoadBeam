@@ -39,3 +39,13 @@ escaped in the `alias` record. Account IDs and ARNs are the emulator's.
 Terraform plans it, then `loadbeam run --plan` checks it. CI runs it with real
 Terraform on every change to the command line or the export. Run it locally
 after `pnpm build:cli`, with `TERRAFORM=tofu` to use OpenTofu.
+
+`scripts/terraform-apply.sh` goes one step further, as a deploy job would. It
+starts the [AWS emulator](https://github.com/aws/aws-emulator) and applies
+`apply/prereq`: the VPCs, internet gateways, AMIs, imported certificates and
+hosted zone the stack needs. Then it applies `failover` with the files in
+`apply/stack`, which point it at the emulator and give each region three
+subnets. It checks the state with `loadbeam run --state`: the matching file
+passes, and a wrong zone count and a later health check change both exit 3.
+CI runs it with AWS's emulator package, pinned by version and SHA-256. Run it
+locally with the path to an emulator binary, after `pnpm build:cli`.
