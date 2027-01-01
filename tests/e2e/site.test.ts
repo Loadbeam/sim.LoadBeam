@@ -1060,7 +1060,10 @@ test("a post shows its author's photo, and its topic leads to that topic's posts
   await page
     .getByRole("button", { name: "Copy the link to this post" })
     .click();
-  await expect(page.locator(".copy-link .hidden")).toHaveText("Link copied");
+  // Shown beside the button, and read out, as the icon turns to a tick.
+  await expect(page.getByRole("status")).toHaveText("Link copied");
+  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator(".copy-link .done-icon")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     `${SITE}/blog/alb-failover-time/`,
   );

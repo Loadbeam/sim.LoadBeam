@@ -300,6 +300,7 @@
 
 .share {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   color: var(--quiet);
@@ -330,6 +331,27 @@
   width: 18px;
   height: 18px;
   fill: currentColor;
+}
+
+.share .done-icon,
+.share .done .link-icon {
+  display: none;
+}
+
+.share .done .done-icon {
+  display: block;
+}
+
+.copied {
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+/* Room for the words is kept where it fits, so the buttons don't move. */
+@media (min-width: 600px) {
+  .copied {
+    min-width: 6.5rem;
+  }
 }
 
 .share .line {

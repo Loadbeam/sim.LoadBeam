@@ -43,21 +43,25 @@ for (const pre of document.querySelectorAll<HTMLPreElement>("article pre")) {
   if (!pre.querySelector("code.language-text")) addCopyButton(pre);
 }
 
-// Copy the link: the page's own address, without any # it was opened at.
+// Copy the link: the page's own address, without any # it was opened at. The
+// icon turns to a tick and the words show beside it, for a moment.
 const copyLink = document.querySelector<HTMLButtonElement>(".copy-link");
-const said = copyLink?.querySelector(".hidden");
+const said = document.querySelector(".copied");
+let timer: number | undefined;
+const show = (words: string, done: boolean) => {
+  if (!said || !copyLink) return;
+  said.textContent = words;
+  copyLink.classList.toggle("done", done);
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => {
+    said.textContent = "";
+    copyLink.classList.remove("done");
+  }, 2500);
+};
 copyLink?.addEventListener("click", () => {
   const url = `${window.location.origin}${window.location.pathname}`;
   navigator.clipboard.writeText(url).then(
-    () => {
-      if (said) said.textContent = "Link copied";
-    },
-    () => {
-      if (said)
-        said.textContent = "Couldn't copy. The address bar has the link.";
-    },
+    () => show("Link copied", true),
+    () => show("Couldn't copy. The address bar has the link.", false),
   );
-  window.setTimeout(() => {
-    if (said) said.textContent = "";
-  }, 3000);
 });
