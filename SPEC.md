@@ -438,7 +438,15 @@ visitor uses the switch:
   changes, and the next run meets it. Its lines are the command's own output,
   abridged, and a test keeps them so. Without motion it shows the whole run at
   once, and a text says what it shows. The rest shows how it fits a pipeline, and links to the
-  guide and to npm. Its source is `cli.html`.
+  guide and to npm. Its required check is a pull request's Resilience job, as
+  GitHub Actions shows it, in two commits the visitor picks: the Terraform
+  drifts from the approved `stack.yaml` and the check stops with exit code 3,
+  then it follows `stack.yaml` again and the stack meets its goal. The job plays
+  once when it comes into view, in under five seconds; without motion it shows
+  finished. Its lines and job summary are the command's own output for the
+  failover Terraform fixture, changed as each commit changes it, and a test
+  keeps them so. Its source is
+  `cli.html`.
 - `/blog/` shows the newest post large, with its cover, and the next three
   beside it, then the rest. Each topic has its own page at
   `/blog/topic/<topic>/`, and `/blog/<post>/` is one post. Each post is
