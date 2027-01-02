@@ -355,12 +355,13 @@ export function renderSpec(markdown, template) {
 }
 
 /**
- * A sitemap of the landing page, the CLI page and every docs page, so search
- * engines find the docs without having to follow the tree.
+ * A sitemap of the landing page, the CLI page, every docs page and the blog,
+ * so search engines find them without having to follow links.
  * @param {string[]} docs Addresses of the docs pages, such as /docs/engine/.
+ * @param {string[]} blog Addresses of the blog and its posts.
  */
-export function sitemap(docs) {
-  const urls = ["/", "/cli/", ...docs]
+export function sitemap(docs, blog = []) {
+  const urls = ["/", "/cli/", ...blog, ...docs]
     .map((path) => `  <url><loc>https://loadbeam.io${path}</loc></url>`)
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -370,8 +371,11 @@ ${urls}
 `;
 }
 
-/** @returns {import("vite").Plugin} */
-export function specPage() {
+/**
+ * @param {() => string[]} blog The blog's addresses, for the sitemap.
+ * @returns {import("vite").Plugin}
+ */
+export function specPage(blog = () => []) {
   const TEMPLATE = "docs/index.html";
   return {
     name: "spec-page",
@@ -412,7 +416,7 @@ export function specPage() {
         this.emitFile({
           type: "asset",
           fileName: "sitemap.xml",
-          source: sitemap([...pages.keys()]),
+          source: sitemap([...pages.keys()], blog()),
         });
         for (const [path, html] of pages) {
           if (path === "/docs/") {

@@ -439,6 +439,30 @@ visitor uses the switch:
   abridged, and a test keeps them so. Without motion it shows the whole run at
   once, and a text says what it shows. The rest shows how it fits a pipeline, and links to the
   guide and to npm. Its source is `cli.html`.
+- `/blog/` shows the newest post large, with its cover, and the next three
+  beside it, then the rest. Each topic has its own page at
+  `/blog/topic/<topic>/`, and `/blog/<post>/` is one post. Each post is
+  Markdown in `apps/site/blog/posts`, beside a stack file that is Current in
+  the simulator; its front matter gives the `--set` values that make Proposed,
+  its topic, and its cover. The build runs both stacks with the engine, so
+  every number a post quotes, every table of runs and every chart it shows is
+  the simulator's own, and a link opens both stacks in the simulator. A chart
+  also shows its numbers as a table.
+  - **Covers** are SVG, 1200 × 630, drawn for each post in the site's colours:
+    its main number or idea in large type beside a small picture of the failure.
+    For each new post, a few drawn options are offered and the author picks one.
+    A cover holds shapes and text only, and goes into the page so it uses the
+    page's fonts. `apps/site/scripts/cover-png.mjs` renders it to the PNG that
+    links to the post show, and the build stops if one is missing.
+  - **Authors** are listed in `apps/site/blog/authors.yaml`, with a photo, a
+    one-line bio and links. A post names its author, shows their photo and name
+    under the title, and ends with "Written by".
+  - **For search engines and sharing**, each post has a description, a
+    canonical address, article data, its cover as the preview image, and
+    buttons to share it on LinkedIn or X or copy its link. The blog, its topics
+    and its posts are in the sitemap, and the posts in the RSS feed at
+    `/blog/feed.xml`. Posts may be shared elsewhere, always with a link back, so
+    that `loadbeam.io` stays the original.
 - `sim.loadbeam.io/app/` is the simulator, described below. Share links point
   to it.
 

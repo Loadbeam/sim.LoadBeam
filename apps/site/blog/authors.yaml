@@ -1,0 +1,8 @@
+# People who write posts, by the name a post's front matter gives as author.
+# photo is served from apps/site/public; bio is one line under "Written by".
+Mrudul Kandoth:
+  photo: /blog/authors/mrudul-kandoth.jpg
+  bio: "Infrastructure architect, building Loadbeam: a free, open outage simulator for the whole infrastructure stack."
+  links:
+    - name: GitHub
+      url: https://github.com/mrkandoth
