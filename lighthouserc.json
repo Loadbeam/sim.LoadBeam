@@ -5,6 +5,8 @@
         "http://localhost:4174/",
         "http://localhost:4174/docs/",
         "http://localhost:4174/cli/",
+        "http://localhost:4174/blog/",
+        "http://localhost:4174/blog/alb-failover-time/",
         "http://localhost:4173/app/"
       ],
       "startServerCommand": "node scripts/serve.mjs",
