@@ -101,6 +101,22 @@ test("sends the security and caching headers", async ({ page, request }) => {
   );
 });
 
+// pnpm preview serves both sites here, built as they deploy, so their links to
+// each other name the live domains. Locally they stay on this computer.
+test("a local preview's links between the two sites stay local", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .locator('a[href="https://sim.loadbeam.io/app/"]')
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(`${SIM}/app/`);
+  await page.locator("a.logo").click();
+  await expect(page).toHaveURL(`${SITE}/`);
+});
+
 test("unknown addresses return a 404 page that runs terraform", async ({
   page,
 }) => {
