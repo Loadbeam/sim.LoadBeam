@@ -30,8 +30,9 @@ const EVERYTHING = [
 const PACKAGES = {
   engine: ["site", "sim", "cli", "terraform"],
   ui: ["site", "sim", "cli"],
-  cockpit: ["sim", "cli"],
-  cli: ["cli"],
+  // The blog's build judges runs with the cockpit, and its tests run the CLI.
+  cockpit: ["site", "sim", "cli"],
+  cli: ["site", "cli"],
 };
 
 /**
