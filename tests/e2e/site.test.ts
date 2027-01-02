@@ -807,7 +807,7 @@ test("the CLI page's terminal makes a stack file, misses, meets, then compares",
   await expect(screen).toContainText("Misses the goal in 1 of 2");
   await expect(status).toHaveText("Exit 0", { timeout: 30_000 });
   await expect(screen).toContainText("Meets the goal in both failures tested.");
-  await expect(screen).toContainText("Saved run #2 to stack.yaml", {
+  await expect(screen).toContainText("Saved run #3 to stack.yaml", {
     timeout: 30_000,
   });
   // Then it starts again.

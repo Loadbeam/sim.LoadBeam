@@ -160,9 +160,9 @@ export function readRegions(text: string): RegionId[] {
   return regions;
 }
 
-/** Two zones in a region, or all it has when that is fewer. */
+/** Three zones in a region, or all it has when that is fewer. */
 const defaultZones = (regions: readonly RegionId[]): number =>
-  Math.min(2, zonesIn(...regions));
+  Math.min(3, zonesIn(...regions));
 
 /** "a and b", "a, b and c". */
 const and = (items: readonly string[]) =>
@@ -322,7 +322,7 @@ export const QUESTIONS: Question[] = [
   {
     key: "recovery",
     ask: () => "Recover within, in seconds",
-    fallback: () => "60",
+    fallback: () => String(DEFAULT_RECOVERY),
   },
   {
     key: "availability",
@@ -406,10 +406,17 @@ export function take(
 /** How busy targets are at peak in the stack init writes: room to spare. */
 export const BUSY_AT_PEAK = 0.7;
 
+/** How busy they may be at peak with one of the region's zones lost. */
+export const BUSY_WITH_A_ZONE_LOST = 0.9;
+
+/** Seconds to recover in the goal init writes: DNS failover can meet it. */
+export const DEFAULT_RECOVERY = 120;
+
 /**
  * Targets per zone for the traffic: each region serves the customers nearest
  * it, or with one region or Route 53 failover the main one serves them all,
- * at peak, with its targets at most 70% busy.
+ * at peak, with its targets at most 70% busy, and at most 90% busy with one
+ * of its zones lost, so a first run passes Lose 1 zone.
  */
 export function sized(
   setup: Setup,
@@ -428,6 +435,11 @@ export function sized(
   for (const { id, zones } of setup.regions) {
     const needed = (served.get(id) ?? 0) / (setup.capacity * BUSY_AT_PEAK);
     wanted = Math.max(wanted, Math.ceil(needed / zones));
+    if (zones > 1) {
+      const left =
+        (served.get(id) ?? 0) / (setup.capacity * BUSY_WITH_A_ZONE_LOST);
+      wanted = Math.max(wanted, Math.ceil(left / (zones - 1)));
+    }
   }
   // A stack has at most MOST_TARGETS targets, however many it needs.
   const zones = setup.regions.reduce((sum, { zones }) => sum + zones, 0);
@@ -459,6 +471,8 @@ export function build(
       zones: zones[index] ?? defaultZones(regions),
     })),
     balancer: sofar.balancer ?? "ALB",
+    // Scaling out is how a stack recovers when traffic doubles.
+    scaling: true,
     entry: sofar.entry ?? entriesFor(regions.length)[0] ?? "alias",
   });
   const customers = sofar.shares ?? readShares("worldwide");
@@ -485,10 +499,12 @@ export function build(
     }),
     load,
     goal: {
-      recovery: sofar.recovery ?? 60,
+      recovery: sofar.recovery ?? DEFAULT_RECOVERY,
       availability: sofar.availability ?? 0.999,
     },
-    failures: sofar.failures ?? ["target", "zone", "surge"],
+    // Traffic doubling is left to --failures: even scaling out takes longer
+    // than the default goal, so a first run would miss.
+    failures: sofar.failures ?? ["target", "zone"],
     counts: ONE,
     assumed,
   };

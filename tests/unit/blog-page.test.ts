@@ -143,6 +143,8 @@ test("what the ALB post says about its numbers still holds", () => {
   if (!post) throw new Error("The ALB post is missing.");
   const current = outcomeOf(post.current);
   const proposed = outcomeOf(post.proposed);
+  // "four targets in each zone"
+  expect(post.current.stack.targetsPerZone).toBe(4);
   // "close to a minute"
   expect(current.recovery).toBeGreaterThan(40);
   expect(current.recovery).toBeLessThanOrEqual(60);

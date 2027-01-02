@@ -54,7 +54,7 @@ An engineer who has never seen the site can, without reading docs:
 | Topologies | Single-AZ, multi-AZ, multi-region, global anycast |
 | Global routing | Route 53, AWS Global Accelerator |
 | Regional load balancers | AWS ALB, AWS NLB |
-| Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default |
+| Auto scaling | An EC2 Auto Scaling group per region, with target tracking on average CPU, off by default in the simulator and on in the stack `loadbeam init` writes |
 | Failures | Targets crash, targets slow down, zones are lost, regions are lost (each with a count, from one up to all the larger stack has), traffic doubles, an imported certificate expires. Lost regions start with each stack's main one; any other region is lost in Custom |
 | Regions | Any of the 34 commercial AWS regions, 1 to 4 per stack, each with its own number of zones up to what AWS has there. The first is the main region. Route 53 failover routing only with exactly two; latency routing and Global Accelerator with two to four |
 | Main view | One-screen cockpit comparing two stacks, Current and Proposed |
@@ -1038,9 +1038,18 @@ Generate a stack.yaml from what you know about your service.
 regions, traffic, load balancer and recovery goal. It sizes the targets so that
 at peak each region serves the customers nearest it, or with one region or
 Route 53 failover the main region serves them all, with its targets at most 70%
-busy. Every other setting takes the simulator's default, with a comment that
-says what it is and the values it takes. You can change any value later, by
-editing the file or with `--set`.
+busy, and at most 90% busy in the zones left when one is lost. Every other
+setting takes the simulator's default, with a comment that says what it is and
+the values it takes. You can change any value later, by editing the file or
+with `--set`.
+
+A first run of the stack `init` writes meets its goal, so a new user starts
+from a stack that works and explores from there. So its defaults are three
+zones, auto scaling on, a goal of 120 s, which DNS failover can meet, and two
+failures: a target crashes and a zone is lost. Traffic doubling takes longer
+than that goal even with auto scaling, because scaling waits for CPU to stay
+high and then for new targets to boot, so it is left for you to add with
+`--failures target,zone,surge`.
 
 `init` never replaces an existing file unless you add `--force`. To write
 another file, add `-f`, such as `-f checkout.yaml`. To see the file without
@@ -1059,13 +1068,13 @@ writing it, add `--out -`.
 
    ```text
    Regions, the main one first [us-east-1]: us-east-1, us-west-2
-   Zones in each region: one number, or one for each [2]:
+   Zones in each region: one number, or one for each [3]:
    Requests a second on a normal day [1000]: 2400
    Customers, load.shares: worldwide, or locations with shares [worldwide]: us 60, germany 25, japan 15
      us is 3 locations in a stack file. Split by population: us-east 22.8, us-central 22.8, us-west 14.4.
    Load balancer: ALB or NLB [ALB]:
    Entry point: failover, latency or accelerator [failover]: accelerator
-   Recover within, in seconds [60]: 45
+   Recover within, in seconds [120]: 45
    Availability: 0.99, 0.999, 0.9995 or 0.9999 [0.999]:
    ```
 
@@ -1073,7 +1082,7 @@ writing it, add `--out -`.
 
    ```text
    Wrote stack.yaml: 2 regions, 2,400 requests a second, recover within 45 s at 99.9%.
-   It has 8 targets in each zone, so at peak each region serves the customers nearest it with its targets at most 70% busy.
+   It has 6 targets in each zone, so at peak each region serves the customers nearest it with its targets at most 70% busy, or 90% with a zone lost.
    2 values are defaults, commented out. Measure each and uncomment it before you rely on a result:
      load.peak       The busiest hour's traffic against a normal hour's
      stack.capacity  Requests a second one target handles
@@ -1096,14 +1105,14 @@ npx loadbeam init \
 | Option | Sets | Default |
 |---|---|---|
 | `--regions <list>` | Regions. The first is the main region: with `failover` it takes all traffic, and Lose 1 region takes it out | `us-east-1` |
-| `--zones <n>` | Zones: one number for every region, or one for each, such as `3,3,6` | `2` |
+| `--zones <n>` | Zones: one number for every region, or one for each, such as `3,3,6` | `3`, or all a region has when fewer |
 | `--traffic <n>` | `load.traffic`: requests a second on a normal day | `1000`, commented out |
 | `--shares <list>` | `load.shares`: `worldwide`, or customer locations with shares, such as `us=60,germany=40` | `worldwide` |
 | `--balancer <type>` | `stack.balancer`: `ALB` or `NLB` | `ALB` |
 | `--entry <type>` | `stack.entry`: `alias` or `accelerator` with one region; `failover`, `latency` or `accelerator` with two; `latency` or `accelerator` with more | The first listed |
-| `--recovery <s>` | `goal.recovery`: recover within this many seconds | `60` |
+| `--recovery <s>` | `goal.recovery`: recover within this many seconds | `120` |
 | `--availability <n>` | `goal.availability`: `0.99`, `0.999`, `0.9995` or `0.9999` | `0.999` |
-| `--failures <list>` | The failures to test, in the order to run them. Add `region` to test losing one | `target,zone,surge` |
+| `--failures <list>` | The failures to test, in the order to run them. Add `surge` to test traffic doubling, and `region` to test losing one | `target,zone` |
 | `-f <file>` | The file to write | `stack.yaml` |
 | `--out -` | Prints the file instead of writing it, for a dry run | Off |
 | `--force` | Replaces a file that already exists | Off |

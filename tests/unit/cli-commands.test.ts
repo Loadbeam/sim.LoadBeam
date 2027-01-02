@@ -442,7 +442,7 @@ test("init writes a stack file from options, without asking anywhere but a termi
   expect(file.stack.entry).toBe("accelerator");
   expect(file.load).toMatchObject({ traffic: 2400, split: "worldwide" });
   expect(file.goal.recovery).toBe(45);
-  expect(file.failures).toEqual(["target", "zone", "surge"]);
+  expect(file.failures).toEqual(["target", "zone"]);
   expect(file.assumed).toEqual(["load.peak", "stack.capacity"]);
   expect(disk.get("s.yaml")).toMatch(/^ {2}# peak: 1\.3$/m);
   expect(disk.get("s.yaml")).toMatch(/^ {2}# capacity: \d+$/m);
@@ -483,12 +483,12 @@ test("init asks in a terminal, and Enter keeps each default", async () => {
   expect(code).toBe(PASSED);
   expect(asked).toEqual([
     "Regions, the main one first [us-east-1]: ",
-    "Zones in each region: one number, or one for each [2]: ",
+    "Zones in each region: one number, or one for each [3]: ",
     "Requests a second on a normal day [1000]: ",
     "Customers, load.shares: worldwide, or locations with shares [worldwide]: ",
     "Load balancer: ALB or NLB [ALB]: ",
     "Entry point: failover, latency or accelerator [failover]: ",
-    "Recover within, in seconds [60]: ",
+    "Recover within, in seconds [120]: ",
     "Availability: 0.99, 0.999, 0.9995 or 0.9999 [0.999]: ",
   ]);
   const file = readStacks(disk.get("new.yaml") ?? "", "new.yaml");
@@ -578,15 +578,29 @@ test("init sizes the stack so each region serves its customers at peak", () => {
       { country: "germany" as const, share: 1 },
     ],
   };
+  // Enough targets for the peak at most 70% busy, and at most 90% busy in the
+  // zones left when one is lost: with two zones, one zone carries it all.
+  const enough = (served: number) =>
+    Math.max(
+      Math.ceil((served * 1.3) / (220 * 0.7) / 2),
+      Math.ceil((served * 1.3) / (220 * 0.9) / 1),
+    );
   const nearest = change(DEFAULT_SETUP, { regions, entry: "latency" });
-  // 1,000 a second each, at peak 1.3, on 220 a target at most 70% busy.
-  expect(sized(nearest, load).perZone).toBe(
-    Math.ceil((1000 * 1.3) / (220 * 0.7) / 2),
-  );
+  // 1,000 a second each.
+  expect(sized(nearest, load).perZone).toBe(enough(1000));
   // With failover the main region serves everyone.
   const failover = change(DEFAULT_SETUP, { regions, entry: "failover" });
-  expect(sized(failover, load).perZone).toBe(
-    Math.ceil((2000 * 1.3) / (220 * 0.7) / 2),
+  expect(sized(failover, load).perZone).toBe(enough(2000));
+  // With three zones, two are left when one is lost.
+  const three = change(DEFAULT_SETUP, {
+    regions: regions.map(({ id }) => ({ id, zones: 3 })),
+    entry: "failover",
+  });
+  expect(sized(three, load).perZone).toBe(
+    Math.max(
+      Math.ceil((2000 * 1.3) / (220 * 0.7) / 3),
+      Math.ceil((2000 * 1.3) / (220 * 0.9) / 2),
+    ),
   );
 });
 
@@ -1138,3 +1152,44 @@ test("a new instance type keeps an unmeasured capacity commented out, for the ne
   expect(saved).toMatch(/^ {2}# capacity: \d+$/m);
   expect(saved).not.toMatch(/^ {2}capacity:/m);
 });
+
+// A first run should show a stack that works, so a new user starts from a pass
+// and explores from there: init's stack meets its goal in its own failures.
+test("a first run of init's stack meets the goal", async () => {
+  for (const options of [
+    [],
+    ["--regions", "us-east-1,us-west-2"],
+    ["--regions", "us-east-1,eu-west-1", "--entry", "latency"],
+    ["--regions", "us-east-1,eu-west-1", "--entry", "accelerator"],
+    ["--balancer", "NLB"],
+    ["--traffic", "20000"],
+  ]) {
+    const made = await run(["init", "--force", ...options]);
+    expect(made.code, options.join(" ")).toBe(PASSED);
+    const file = made.disk.get("stack.yaml") ?? "";
+    const { code, out } = await run(["run"], { "stack.yaml": file });
+    expect(code, `${options.join(" ")}: ${out}`).toBe(PASSED);
+  }
+}, 120_000);
+
+// The README shows what npx loadbeam init, then run, print: each line it shows
+// comes from the commands, in order.
+test("the README's first run is the one init and run give", async () => {
+  const made = await run(["init", "--force"]);
+  const { out } = await run(["run"], {
+    "stack.yaml": made.disk.get("stack.yaml") ?? "",
+  });
+  const readme = readFileSync("packages/cli/README.md", "utf8");
+  const shown =
+    readme
+      .match(/```text\n(Goal: [\s\S]*?)```/)?.[1]
+      ?.split("\n")
+      .filter(Boolean) ?? [];
+  expect(shown.length).toBeGreaterThan(5);
+  let from = 0;
+  for (const line of shown) {
+    const at = out.indexOf(line, from);
+    expect(at, line).toBeGreaterThanOrEqual(from);
+    from = at + line.length;
+  }
+}, 60_000);
