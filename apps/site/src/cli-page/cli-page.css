@@ -9,6 +9,9 @@
   --term-line: #2a2c31;
   --term-bad: #ff6b84;
   --term-good: #4cc38a;
+  --run: light-dark(#9a6700, #e3b341);
+  --added: light-dark(#dafbe1, #16261b);
+  --removed: light-dark(#ffebe9, #3a1620);
 }
 
 .cli-page code,
@@ -406,40 +409,192 @@
   cursor: pointer;
 }
 
-/* A pull request's checks, and the summary the action writes. */
-.cli-checks {
+/* The pull request's commits, its Terraform change, and its Resilience job. */
+.cli-head-words {
+  display: grid;
+  gap: 1rem;
+}
+
+.cli-commits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+}
+
+.cli-commits button {
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cli-commits button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.cli-caption {
+  margin: 0 0 0 0.5rem;
+  color: var(--quiet);
+}
+
+.cli-code-note,
+.cli-diff-head,
+.cli-diff-note {
+  margin: 0;
+  padding: 0.75rem 1.1rem;
+  color: var(--quiet);
+  font-size: 0.95rem;
+}
+
+.cli-code-note,
+.cli-diff-note {
+  border-top: 1px solid var(--line);
+}
+
+.cli-diff {
+  margin-top: 1.5rem;
   border: 1px solid var(--line);
   background: var(--ground);
 }
 
-.cli-checks-title,
-.cli-check {
+.cli-diff-head {
+  border-bottom: 1px solid var(--line);
+}
+
+.cli-diff-head b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.cli-diff-body {
+  margin: 0;
+  padding: 0.8rem 0;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.cli-diff-line {
+  display: block;
+  padding: 0 1.1rem;
+}
+
+.cli-diff-at {
+  color: var(--quiet);
+}
+
+.cli-diff-from {
+  background: var(--removed);
+}
+
+.cli-diff-to {
+  background: var(--added);
+}
+
+.cli-job {
+  border: 1px solid var(--line);
+  background: var(--ground);
+}
+
+.cli-job-head {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0;
   padding: 0.85rem 1rem;
   border-bottom: 1px solid var(--line);
 }
 
-.cli-checks-title {
-  background: var(--empty);
-  font-weight: 600;
+.cli-job-what {
+  flex: 1;
 }
 
-.cli-check {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.cli-check:last-child {
-  border-bottom: 0;
-}
-
-.cli-check b,
-.cli-check small {
+.cli-job-head b,
+.cli-job-head small {
   display: block;
 }
 
-.cli-check small {
+.cli-job-head small {
   color: var(--quiet);
   font-size: 0.95rem;
+}
+
+.cli-job-time,
+.cli-job-took {
+  color: var(--quiet);
+  font: 600 0.85rem var(--mono);
+}
+
+.cli-job-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cli-job-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--quiet);
+  font: 500 0.875rem var(--mono);
+}
+
+.cli-job-step:last-child {
+  border-bottom: 0;
+}
+
+.cli-job-step.now,
+.cli-job-step.done {
+  color: var(--ink);
+}
+
+.cli-job-step.now {
+  background: var(--empty);
+}
+
+.cli-job-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The step's log is dark in either theme, as the hero's terminal is. */
+.cli-log {
+  box-sizing: border-box;
+  flex-basis: calc(100% + 2rem);
+  margin: 0.3rem -1rem -0.55rem;
+  padding: 0.75rem 1rem 0.9rem 2.75rem;
+  background: var(--term);
+  color: var(--term-ink);
+  font: 500 0.8125rem / 1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cli-log .quiet {
+  color: var(--term-quiet);
+}
+
+.cli-log .bad {
+  color: var(--term-bad);
+}
+
+.cli-log .good {
+  color: var(--term-good);
+}
+
+.cli-log .strong {
+  font-weight: 700;
 }
 
 .cli-mark {
@@ -461,6 +616,38 @@
 
 .cli-mark.good {
   background: var(--pass);
+}
+
+.cli-mark.wait,
+.cli-mark.run {
+  box-sizing: border-box;
+  background: none;
+}
+
+.cli-mark.wait {
+  border: 1.5px dashed var(--quiet);
+}
+
+.cli-mark.run {
+  border: 2px solid var(--line);
+  border-top-color: var(--run);
+  animation: cli-turn 1s linear infinite;
+}
+
+.cli-job-step > .cli-mark {
+  margin-top: 0;
+}
+
+@keyframes cli-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cli-mark.run {
+    animation: none;
+  }
 }
 
 .cli-summary {
@@ -497,6 +684,21 @@
 .cli-page th {
   border-bottom: 2px solid var(--ink);
   font-weight: 600;
+}
+
+.cli-setting {
+  font: 600 0.85rem var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.cli-resource {
+  display: block;
+  color: var(--quiet);
+  font-weight: 500;
+}
+
+.cli-meet {
+  color: var(--pass);
 }
 
 .cli-miss {
@@ -650,6 +852,10 @@ ul.cli-list span {
   .cli-head,
   .cli-two {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cli-log {
+    padding-left: 1rem;
   }
 
   .cli-hero {

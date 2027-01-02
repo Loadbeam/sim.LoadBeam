@@ -854,6 +854,61 @@ test("without motion the CLI page's terminal shows the whole run at once", async
   );
 });
 
+test("the CLI page's required check stops drifted Terraform, then passes", async ({
+  page,
+}) => {
+  await page.goto("/cli/");
+  const section = page.locator(".cli-pipeline");
+  const job = section.locator(".cli-job");
+  const summary = section.locator(".cli-summary");
+  await job.scrollIntoViewIfNeeded();
+  await expect(job.locator(".cli-job-verdict")).toHaveText(
+    "Failing: the Terraform plan does not match stack.yaml",
+    { timeout: 10_000 },
+  );
+  await expect(job.locator(".cli-log")).toContainText(
+    "2 of 39 settings differ",
+  );
+  await expect(job.locator(".cli-mark.bad")).toHaveCount(2);
+  await expect(summary).toBeVisible();
+  await expect(summary.locator("tbody tr")).toHaveCount(2);
+  await expect(summary).toContainText("10 in stack.yaml, 30 in the plan");
+
+  const second = section.getByRole("button", {
+    name: "Commit 2: the Terraform follows stack.yaml",
+  });
+  await second.click();
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(section.locator(".cli-diff-to")).toHaveText(
+    "+    interval            = 10",
+  );
+  await expect(job.locator(".cli-job-verdict")).toHaveText(
+    "Successful: meets the goal in 2 of 2 failures",
+    { timeout: 10_000 },
+  );
+  await expect(job.locator(".cli-mark.bad")).toHaveCount(0);
+  await expect(job.locator(".cli-log")).toContainText(
+    "Meets the goal in both failures tested.",
+  );
+  await expect(summary).toContainText("Recovers in 82 s");
+});
+
+test("without motion the CLI page's required check shows finished", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/cli/");
+  const job = page.locator(".cli-pipeline .cli-job");
+  await expect(job.locator(".cli-mark.run")).toHaveCount(0);
+  await expect(job.locator(".cli-job-step")).toHaveCount(7);
+  await expect(job.locator(".cli-job-time")).toHaveText("28s");
+  await expect(page.locator(".cli-pipeline .cli-summary")).toBeVisible();
+  // A screen reader hears what the job shows.
+  await expect(page.locator(".cli-pipeline p.hidden")).toContainText(
+    "exit code 3",
+  );
+});
+
 test("the CLI page copies its commands and files, and links to the guide", async ({
   page,
   context,
@@ -880,14 +935,13 @@ test("the CLI page's terminal pauses, and plays on from where it was", async ({
   await expect(screen).toContainText("npx loadbeam", { timeout: 10_000 });
   const pause = page.getByRole("button", { name: "Pause" });
   await pause.click();
-  await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    page.getByRole("button", { name: "Play", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   const held = await screen.textContent();
   await page.waitForTimeout(2000);
   expect(await screen.textContent()).toBe(held);
-  await page.getByRole("button", { name: "Play" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(screen).not.toHaveText(held ?? "", { timeout: 5_000 });
   await expect(page.getByRole("button", { name: "Pause" })).toHaveAttribute(
     "aria-pressed",

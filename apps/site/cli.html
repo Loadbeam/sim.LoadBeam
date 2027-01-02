@@ -118,19 +118,32 @@
         </ol>
       </section>
 
-      <section class="band cli-rule cli-alt" aria-labelledby="check-title">
+      <section class="band cli-rule cli-alt cli-pipeline" aria-labelledby="check-title">
         <div class="cli-head">
           <h2 id="check-title">A required check on every pull request.</h2>
-          <p>
-            Resilience testing stops being a scheduled game day. It runs before every deployment, in the pipeline that
-            ships the change, so a failover regression fails a check instead of production. GitHub Actions, GitLab CI,
-            Jenkins or any runner with Node.js.
-          </p>
+          <div class="cli-head-words">
+            <p>
+              Resilience testing stops being a scheduled game day. It runs in the pipeline that ships the change, so a
+              failover regression fails a check instead of production.
+            </p>
+            <p>
+              Keep <code>stack.yaml</code> as the stack you approved, in the simulator or with <code>loadbeam run</code>.
+              Give the check the Terraform plan, and a change that drifts from it fails before anything runs. GitHub
+              Actions, GitLab CI, Jenkins or any runner with Node.js.
+            </p>
+          </div>
+        </div>
+        <div class="cli-commits">
+          <button type="button" data-commit="0" aria-pressed="true">Commit 1: the Terraform drifts</button>
+          <button type="button" data-commit="1" aria-pressed="false">Commit 2: the Terraform follows stack.yaml</button>
+          <button type="button" class="cli-replay">Replay</button>
+          <p class="cli-caption">stack.yaml was approved at 10 s. This change sets 30 s in the Terraform.</p>
         </div>
         <div class="cli-two">
-          <div class="cli-code">
-            <p class="cli-name">.github/workflows/resilience.yml</p>
-            <pre><code class="language-yaml">name: Resilience
+          <div>
+            <div class="cli-code">
+              <p class="cli-name">.github/workflows/resilience.yml</p>
+              <pre><code class="language-yaml">name: Resilience
 on: pull_request
 permissions:
   contents: read
@@ -141,29 +154,51 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: Loadbeam/sim.LoadBeam@v0.13.0
+      - uses: hashicorp/setup-terraform@v4
+      - run: terraform init -input=false
+      - run: terraform plan -input=false -out tfplan
+      - run: terraform show -json tfplan &gt; plan.json
+      - uses: Loadbeam/sim.LoadBeam@v0.17.0
         with:
           stack: stack.yaml
+          plan: plan.json
           report: true</code></pre>
+              <p class="cli-code-note">Loadbeam reads only <code>plan.json</code>: it needs no credentials and calls no AWS API.</p>
+            </div>
+            <div class="cli-diff">
+              <p class="cli-diff-head"><b class="cli-diff-title">Lengthen the health check interval</b> terraform/main.tf</p>
+              <pre class="cli-diff-body"><span class="cli-diff-line cli-diff-at">@@ resource "aws_lb_target_group" "us_east_1" @@</span><span class="cli-diff-line cli-diff-from">-    interval            = 10</span><span class="cli-diff-line cli-diff-to">+    interval            = 30</span></pre>
+              <p class="cli-diff-note">And the same in us_west_2. stack.yaml, approved at 10, is not in this change.</p>
+            </div>
           </div>
           <div>
-            <div class="cli-checks" role="img" aria-label="A pull request's checks: Resilience, loadbeam, failing because the stack misses the goal in 2 of 2 failures, and CI checks passing">
-              <p class="cli-checks-title">Some checks were not successful</p>
-              <p class="cli-check"><span class="cli-mark bad" aria-hidden="true">×</span><span><b>Resilience / loadbeam</b><small>Failing: misses the goal in 2 of 2 failures</small></span></p>
-              <p class="cli-check"><span class="cli-mark good" aria-hidden="true">✓</span><span><b>CI / checks</b><small>Successful</small></span></p>
+            <div class="cli-job" aria-hidden="true">
+              <p class="cli-job-head">
+                <span class="cli-job-mark cli-mark bad">×</span>
+                <span class="cli-job-what"><b>Resilience / loadbeam</b><small class="cli-job-verdict">Failing: the Terraform plan does not match stack.yaml</small></span>
+                <span class="cli-job-time">28s</span>
+              </p>
+              <ol class="cli-job-steps"></ol>
             </div>
+            <p class="hidden">
+              The pull request's Resilience job, as GitHub Actions shows it. It checks out the code, runs terraform init,
+              plan and show, then the Loadbeam step. For commit 1 it fails with exit code 3, because stack.yaml was
+              approved with a 10 second health check interval and the plan sets 30 in both regions, so nothing is run. For
+              commit 2 the plan matches all 39 settings, and the stack meets its 90 second goal when traffic doubles and
+              when a zone is lost.
+            </p>
             <div class="cli-summary">
               <h3>Loadbeam</h3>
-              <p><b>Misses the goal.</b> Recover within 60 s, 99.9% availability.</p>
+              <p><b class="cli-summary-head">stack.yaml does not match the Terraform plan.</b> <span class="cli-summary-rest">2 of 39 settings differ. Nothing was run.</span></p>
               <table>
-                <thead><tr><th scope="col">Failure</th><th scope="col">Goal</th><th scope="col">Result</th></tr></thead>
+                <thead><tr><th scope="col">Setting</th><th scope="col">Result</th></tr></thead>
                 <tbody>
-                  <tr><td>6 targets crash</td><td class="cli-miss">Misses</td><td>Did not recover</td></tr>
-                  <tr><td>Lose 1 zone</td><td class="cli-miss">Misses</td><td>Recovers in 61 s</td></tr>
+                  <tr><td class="cli-setting">stack.interval (us-east-1)<small class="cli-resource">aws_lb_target_group.us_east_1</small></td><td class="cli-miss">10 in stack.yaml, 30 in the plan</td></tr>
+                  <tr><td class="cli-setting">stack.interval (us-west-2)<small class="cli-resource">aws_lb_target_group.us_west_2</small></td><td class="cli-miss">10 in stack.yaml, 30 in the plan</td></tr>
                 </tbody>
               </table>
             </div>
-            <p class="cli-note">The job summary the action writes. The full report is in the run's artifacts.</p>
+            <p class="cli-note cli-summary-note">The job summary the action writes. Exit code 3: the plan is not the stack that was approved, so nothing was run.</p>
           </div>
         </div>
       </section>
@@ -183,6 +218,7 @@ jobs:
                 <tr><td>0</td><td>Meets the goal in every failure</td></tr>
                 <tr><td>1</td><td>Misses it in at least one</td></tr>
                 <tr><td>2</td><td>The file or command can't be used</td></tr>
+                <tr><td>3</td><td>The file doesn't match the Terraform plan or state, so nothing was run</td></tr>
               </tbody>
             </table>
           </div>

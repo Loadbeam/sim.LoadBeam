@@ -5,6 +5,7 @@ import "./cli-page.css";
 import { currentTheme, onThemeChange, setTheme } from "@loadbeam/ui/theme.ts";
 import { addCopyButton } from "../copy.ts";
 import { startGlobe } from "../globe/globe.ts";
+import { playPipeline } from "./pipeline.ts";
 import { playTerminal } from "./terminal.ts";
 
 const toggle = document.querySelector<HTMLButtonElement>(".switch");
@@ -35,3 +36,6 @@ const globe = hero && field && words ? startGlobe(field, hero, words) : null;
 
 const terminal = document.querySelector<HTMLElement>(".cli-term");
 if (terminal) playTerminal(terminal, (paused) => globe?.setPaused(paused));
+
+const pipeline = document.querySelector<HTMLElement>(".cli-pipeline");
+if (pipeline) playPipeline(pipeline);

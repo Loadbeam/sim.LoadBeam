@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { ACTION, COMMITS } from "../../apps/site/src/cli-page/pipeline.ts";
 import {
   ANSWERS,
   INIT,
@@ -100,3 +102,117 @@ test("the CLI page's terminal shows the command's own output, abridged", async (
   expect(printed[1]).toContain("Misses the goal in 1 of 2: Lose 1 zone.");
   expect(printed[2]).toContain("Meets the goal in both failures tested.");
 }, 120_000);
+
+/** One exact change to the fixture's text, which fails if the text moved. */
+function swap(text: string, from: RegExp, to: string): string {
+  expect(text, String(from)).toMatch(from);
+  return text.replace(from, to);
+}
+
+/**
+ * The failover fixture's plan with the stack's health check interval and six
+ * targets per zone, as Terraform would plan main.tf with those values. Each
+ * resource is in the plan twice: as planned, and as the change to make.
+ */
+function planWith(interval: number): string {
+  const plan = JSON.parse(
+    readFileSync("tests/fixtures/terraform/failover/plan.json", "utf8"),
+  );
+  let intervals = 0;
+  let sizes = 0;
+  const change = (type: unknown, values: unknown) => {
+    if (typeof values !== "object" || values === null) return;
+    const v = values as Record<string, unknown>;
+    if (type === "aws_lb_target_group" && Array.isArray(v.health_check)) {
+      for (const check of v.health_check) {
+        check.interval = interval;
+        intervals++;
+      }
+    }
+    if (type === "aws_autoscaling_group") {
+      v.min_size = 18;
+      v.desired_capacity = 18;
+      sizes++;
+    }
+  };
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (typeof node !== "object" || node === null) return;
+    const n = node as Record<string, unknown>;
+    change(n.type, n.values);
+    if (typeof n.change === "object" && n.change !== null) {
+      change(n.type, (n.change as Record<string, unknown>).after);
+    }
+    Object.values(n).forEach(walk);
+  };
+  walk(plan);
+  // Two regions, each with one target group and one Auto Scaling group.
+  expect([intervals, sizes]).toEqual([4, 4]);
+  return JSON.stringify(plan);
+}
+
+test("the required check shows the command's own output for each commit", async () => {
+  // The stack approved in the simulator: the failover fixture with six targets
+  // per zone, a 10 s interval, and Traffic doubles in place of a target crash.
+  let stack = readFileSync(
+    "tests/fixtures/terraform/failover/stack.yaml",
+    "utf8",
+  );
+  stack = swap(stack, /^ {2}targetsPerZone: 4 /m, "  targetsPerZone: 6 ");
+  stack = swap(stack, /^ {2}interval: 30 /m, "  interval: 10 ");
+  stack = swap(stack, /^ {2}- target$/m, "  - surge");
+  for (const commit of COMMITS) {
+    const plan = planWith(commit.interval);
+    const disk = new Map([
+      ["stack.yaml", stack],
+      ["plan.json", plan],
+    ]);
+    let summary = "";
+    const said: string[] = [];
+    const code = await cli(
+      ["run", "--plan", "plan.json", "--summary", "summary.md"],
+      {
+        read: (path) => {
+          const text = disk.get(path);
+          if (text === undefined) throw new Error("missing");
+          return text;
+        },
+        append: (_, text) => {
+          summary += text;
+        },
+        write: (path, text) => disk.set(path, text),
+        exists: (path) => disk.has(path),
+        now: () => new Date(2027, 0, 2),
+        out: (text) => said.push(text),
+        err: (text) => said.push(text),
+        interactive: false,
+        ask: async () => "",
+        watching: false,
+        keys: () => ({ wait: async () => {}, stop: () => {} }),
+        paint: PLAIN,
+        version: "0.17.0",
+      },
+    );
+    expect(code, commit.button).toBe(commit.passes ? 0 : 3);
+    // GitHub's own last line, not the command's.
+    const shown = commit.log
+      .map(([line]) => line.trim())
+      .filter((line) => !line.startsWith("Error: Process completed"));
+    const printed = said.join("");
+    let from = 0;
+    for (const line of shown) {
+      const at = printed.indexOf(line, from);
+      expect(at, `${commit.button}: ${line}`).toBeGreaterThanOrEqual(from);
+      from = at + line.length;
+    }
+    const { head, rest, rows } = commit.summary;
+    for (const words of [head, ...rest.split(". "), ...rows.flat()]) {
+      expect(summary, `${commit.button}: ${words}`).toContain(
+        words.replace(/\.$/, ""),
+      );
+    }
+  }
+  const page = readFileSync("apps/site/cli.html", "utf8");
+  expect(page).toContain(`uses: ${ACTION.replace(/^Run /, "")}`);
+  expect(page).toContain("plan: plan.json");
+});
