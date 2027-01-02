@@ -81,11 +81,12 @@ jobs:
         run: |
           branch="prices/$(date -u +%F)"
           title="fix: update AWS prices"
-          gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA" --silent
+          # The file is too big for one command-line argument, so jq reads it.
+          base64 -w0 aws-prices.json > "$RUNNER_TEMP/contents"
           # Committing through the API makes GitHub sign the commit.
           jq -n \
             --arg repo "$GH_REPO" --arg branch "$branch" --arg head "$GITHUB_SHA" \
-            --arg title "$title" --arg contents "$(base64 -w0 aws-prices.json)" \
+            --arg title "$title" --rawfile contents "$RUNNER_TEMP/contents" \
             '{
               query: "mutation ($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { url } } }",
               variables: { input: {
@@ -94,7 +95,10 @@ jobs:
                 message: { headline: $title },
                 fileChanges: { additions: [{ path: "packages/engine/src/vendors/aws-prices.json", contents: $contents }] }
               } }
-            }' | gh api graphql --input -
+            }' > "$RUNNER_TEMP/commit.json"
+          # Made after the commit is ready, so a failure leaves no empty branch.
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA" --silent
+          gh api graphql --input "$RUNNER_TEMP/commit.json"
           gh pr create --base main --head "$branch" --title "$title" --body "AWS changed at least one price we use. The diff shows the old and new values.
 
           The unit tests passed with the new prices. GitHub does not start checks on a pull request that a workflow opens, so close and reopen this one to run them."
