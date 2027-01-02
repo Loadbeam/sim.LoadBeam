@@ -142,7 +142,7 @@ test("a stack that cannot run says why, until it can", async ({ page }) => {
   await peak.fill("11");
   await peak.press("Enter");
   await expect(page.locator(".finding")).toContainText(
-    "Requests per second from United States (East) must be a number from 0.1 to 1000000",
+    "Requests per second from India (North) and 2 more must be a number from 0.1 to 1000000",
   );
   await tabTo(page, "Attempts");
   await page.getByRole("button", { name: /^First run/ }).click();

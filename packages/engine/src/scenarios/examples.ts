@@ -24,6 +24,12 @@ export const DEFAULT_LOAD: Load = {
   responseKb: 5,
 };
 
+/**
+ * The customers a fresh simulator opens on, and the landing page's numbers
+ * use. The split above stays, as the one "Your own split" starts from.
+ */
+export const FIRST_LOAD: Load = { ...DEFAULT_LOAD, split: "worldwide" };
+
 const one = DEFAULT_SETUP;
 const accelerated = change(one, {
   regions: [...one.regions, { id: "us-west-2", zones: 2 }],

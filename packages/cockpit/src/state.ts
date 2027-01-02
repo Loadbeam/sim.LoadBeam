@@ -1,9 +1,9 @@
 import type { Goal } from "@loadbeam/engine/engine/goal.ts";
 import { STAYS_RECOVERED_FOR } from "@loadbeam/engine/engine/measure.ts";
 import {
-  DEFAULT_LOAD,
   EXAMPLES,
   type Example,
+  FIRST_LOAD,
 } from "@loadbeam/engine/scenarios/examples.ts";
 import {
   COUNTED,
@@ -161,7 +161,7 @@ const BUILT_IN = listed().filter((id) => id !== OWN);
 export const testsAll = (ticked: string[]): boolean =>
   BUILT_IN.every((id) => ticked.includes(id));
 export const INITIAL: State = {
-  plan: planOf(first, DEFAULT_LOAD, { recovery: 60, availability: 0.999 }),
+  plan: planOf(first, FIRST_LOAD, { recovery: 60, availability: 0.999 }),
   ticked: BUILT_IN,
   failure: BUILT_IN[0] as string,
   ran: false,
