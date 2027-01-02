@@ -15,6 +15,8 @@ test keys and turns off its calls, and `terraform.tfvars` fills in the network.
 | `alias` | One region, two zones, a Route 53 alias |
 | `nlb` | Network Load Balancers |
 | `module` | `alias`, inside a module. Checked against `alias/stack.yaml` |
+| `cli-page` | The CLI page's approved stack: `failover` with six targets per zone, a 10 s health check interval, and Traffic doubles and Lose 1 zone. Its `stack.yaml` meets the goal in both |
+| `cli-page-drift` | `cli-page` with the interval set to 30 s in the Terraform. Checked against `cli-page/stack.yaml`, it differs in both regions |
 
 To make a plan again, in its folder:
 

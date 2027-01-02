@@ -64,6 +64,8 @@ latency latency/stack.yaml passes
 alias alias/stack.yaml passes
 nlb nlb/stack.yaml passes
 module alias/stack.yaml passes
+cli-page cli-page/stack.yaml passes
+cli-page-drift cli-page/stack.yaml drifts
 CASES
 
 exit "$failed"
